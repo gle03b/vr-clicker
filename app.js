@@ -1,537 +1,786 @@
+// VR Clicker & Meta Store - Complete Self-Contained Core (app.js)
 (function() {
-  if (window.__VR_CLICKER_STARTED__) return;
-  window.__VR_CLICKER_STARTED__ = true;
-
-  const HEADSETS = [
-    { id: 'cardboard', name: 'Google Cardboard', price: 0, cpc: 1, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><rect x="30" y="65" width="140" height="75" rx="8" fill="#d4a373" stroke="#8d5b4c" stroke-width="4"/><path d="M85 140 L100 122 L115 140 Z" fill="#fefae0" stroke="#8d5b4c" stroke-width="3"/><circle cx="68" cy="100" r="18" fill="#2b2d42" stroke="#5c4033" stroke-width="3"/><circle cx="132" cy="100" r="18" fill="#2b2d42" stroke="#5c4033" stroke-width="3"/><circle cx="63" cy="95" r="5" fill="#fff" opacity="0.5"/><circle cx="127" cy="95" r="5" fill="#fff" opacity="0.5"/></svg>' },
-    { id: 'gearvr', name: 'Samsung Gear VR', price: 150, cpc: 4, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M25 85 Q100 50 175 85" fill="none" stroke="#1e293b" stroke-width="10"/><rect x="28" y="65" width="144" height="72" rx="22" fill="#f8fafc" stroke="#334155" stroke-width="4"/><rect x="38" y="74" width="124" height="54" rx="16" fill="#0f172a"/><circle cx="150" cy="101" r="7" fill="#38bdf8"/></svg>' },
-    { id: 'oculusgo', name: 'Oculus Go', price: 650, cpc: 12, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M25 85 Q100 52 175 85" fill="none" stroke="#94a3b8" stroke-width="9"/><rect x="30" y="66" width="140" height="70" rx="24" fill="#cbd5e1" stroke="#64748b" stroke-width="4"/><rect x="38" y="74" width="124" height="54" rx="18" fill="#e2e8f0"/><text x="100" y="106" font-size="14" font-family="sans-serif" font-weight="bold" fill="#475569" text-anchor="middle">OCULUS</text></svg>' },
-    { id: 'psvr2', name: 'PlayStation VR2', price: 2400, cpc: 35, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M20 75 Q100 40 180 75" fill="none" stroke="#0f172a" stroke-width="12"/><rect x="26" y="64" width="148" height="72" rx="28" fill="#ffffff" stroke="#1e293b" stroke-width="4"/><rect x="36" y="74" width="128" height="52" rx="22" fill="#0f172a"/><circle cx="48" cy="84" r="5" fill="#38bdf8"/><circle cx="152" cy="84" r="5" fill="#38bdf8"/><circle cx="48" cy="116" r="5" fill="#38bdf8"/><circle cx="152" cy="116" r="5" fill="#38bdf8"/></svg>' },
-    { id: 'quest2', name: 'Meta Quest 2', price: 8500, cpc: 95, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M22 85 Q100 50 178 85" fill="none" stroke="#cbd5e1" stroke-width="10"/><rect x="28" y="64" width="144" height="74" rx="26" fill="#ffffff" stroke="#94a3b8" stroke-width="4"/><circle cx="44" cy="78" r="5" fill="#0f172a"/><circle cx="156" cy="78" r="5" fill="#0f172a"/><circle cx="44" cy="122" r="5" fill="#0f172a"/><circle cx="156" cy="122" r="5" fill="#0f172a"/><path d="M88 100 C88 92 98 92 100 100 C102 108 112 108 112 100 C112 92 102 92 100 100 C98 108 88 108 88 100 Z" fill="none" stroke="#0082fb" stroke-width="3"/></svg>' },
-    { id: 'quest3', name: 'Meta Quest 3', price: 28000, cpc: 260, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M22 85 Q100 48 178 85" fill="none" stroke="#cbd5e1" stroke-width="10"/><rect x="26" y="66" width="148" height="68" rx="24" fill="#f8fafc" stroke="#64748b" stroke-width="4"/><rect x="52" y="82" width="18" height="36" rx="9" fill="#0f172a"/><rect x="91" y="82" width="18" height="36" rx="9" fill="#0f172a"/><rect x="130" y="82" width="18" height="36" rx="9" fill="#0f172a"/><circle cx="61" cy="92" r="4" fill="#38bdf8"/><circle cx="139" cy="92" r="4" fill="#38bdf8"/></svg>' },
-    { id: 'index', name: 'Valve Index', price: 95000, cpc: 720, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M22 85 Q100 45 178 85" fill="none" stroke="#0f172a" stroke-width="11"/><rect x="26" y="64" width="148" height="74" rx="22" fill="#1e293b" stroke="#0f172a" stroke-width="4"/><rect x="36" y="74" width="128" height="54" rx="16" fill="#090d16"/><circle cx="65" cy="101" r="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><circle cx="135" cy="101" r="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><path d="M92 74 L92 128 M108 74 L108 128" stroke="#38bdf8" stroke-width="2.5"/></svg>' },
-    { id: 'vivepro2', name: 'HTC Vive Pro 2', price: 320000, cpc: 1950, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M22 82 Q100 45 178 82" fill="none" stroke="#1e1b4b" stroke-width="11"/><rect x="26" y="64" width="148" height="74" rx="22" fill="#1e3a8a" stroke="#172554" stroke-width="4"/><circle cx="66" cy="101" r="12" fill="#0f172a" stroke="#60a5fa" stroke-width="2.5"/><circle cx="134" cy="101" r="12" fill="#0f172a" stroke="#60a5fa" stroke-width="2.5"/><polygon points="100,76 112,96 88,96" fill="none" stroke="#93c5fd" stroke-width="2.5"/></svg>' },
-    { id: 'bigscreen', name: 'Bigscreen Beyond', price: 1100000, cpc: 5400, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M26 95 Q100 72 174 95" fill="none" stroke="#18181b" stroke-width="8"/><rect x="36" y="76" width="128" height="48" rx="20" fill="#09090b" stroke="#3f3f46" stroke-width="3"/><rect x="44" y="82" width="112" height="36" rx="15" fill="#18181b"/><path d="M50 88 L150 88" stroke="#a855f7" stroke-width="2.5" opacity="0.8"/></svg>' },
-    { id: 'varjo', name: 'Varjo XR-4', price: 3800000, cpc: 14500, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><path d="M20 80 Q100 42 180 80" fill="none" stroke="#09090b" stroke-width="12"/><rect x="24" y="62" width="152" height="78" rx="18" fill="#18181b" stroke="#52525b" stroke-width="4"/><circle cx="68" cy="101" r="15" fill="#09090b" stroke="#f59e0b" stroke-width="3"/><circle cx="132" cy="101" r="15" fill="#09090b" stroke="#f59e0b" stroke-width="3"/><circle cx="68" cy="101" r="6" fill="#fbbf24"/><circle cx="132" cy="101" r="6" fill="#fbbf24"/></svg>' },
-    { id: 'visionpro', name: 'Apple Vision Pro', price: 12500000, cpc: 42000, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><defs><linearGradient id="vpGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#020617"/><stop offset="50%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs><path d="M20 92 Q100 58 180 92" fill="none" stroke="#f97316" stroke-width="11"/><rect x="26" y="66" width="148" height="68" rx="32" fill="#e2e8f0" stroke="#94a3b8" stroke-width="4"/><rect x="31" y="70" width="138" height="60" rx="28" fill="url(#vpGlass)"/><path d="M45 80 Q100 72 155 80" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.75"/></svg>' },
-    { id: 'neural', name: 'Neural VR X-9000', price: 45000000, cpc: 125000, svg: '<svg viewBox="0 0 200 200" width="195" height="195"><circle cx="100" cy="100" r="72" fill="none" stroke="#06b6d4" stroke-width="3" stroke-dasharray="10 6"/><rect x="28" y="66" width="144" height="68" rx="30" fill="#090d16" stroke="#22d3ee" stroke-width="4"/><path d="M44 100 L78 100 L90 82 L110 118 L122 100 L156 100" fill="none" stroke="#38bdf8" stroke-width="4"/></svg>' }
+  const DEFAULT_HEADSETS = [
+    {
+      id: 0,
+      name: "Google Cardboard",
+      price: 0,
+      clickBonus: 1,
+      desc: "Картонный VR-шлем для смартфона",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="cbFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e2b887"/>
+            <stop offset="100%" stop-color="#c69663"/>
+          </linearGradient>
+          <linearGradient id="cbSide" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#b58350"/>
+            <stop offset="100%" stop-color="#8c5f32"/>
+          </linearGradient>
+        </defs>
+        <path d="M35 72 L52 55 L148 55 L165 72 Z" fill="#d9ad7c" stroke="#6e4722" stroke-width="2.5"/>
+        <rect x="30" y="72" width="140" height="68" rx="8" fill="url(#cbFront)" stroke="#6e4722" stroke-width="3"/>
+        <path d="M84 140 Q100 120 116 140" fill="#f0f4f8" stroke="#6e4722" stroke-width="2.5"/>
+        <circle cx="68" cy="105" r="19" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+        <circle cx="64" cy="100" r="5" fill="#94a3b8" opacity="0.6"/>
+        <circle cx="132" cy="105" r="19" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+        <circle cx="128" cy="100" r="5" fill="#94a3b8" opacity="0.6"/>
+        <rect x="155" y="64" width="16" height="22" rx="4" fill="#475569" stroke="#1e293b" stroke-width="2"/>
+        <path d="M30 92 Q15 92 15 105 Q15 118 30 118" fill="none" stroke="#334155" stroke-width="5"/>
+        <path d="M170 92 Q185 92 185 105 Q185 118 170 118" fill="none" stroke="#334155" stroke-width="5"/>
+      </svg>`
+    },
+    {
+      id: 1,
+      name: "Samsung Gear VR",
+      price: 150,
+      clickBonus: 3,
+      desc: "Мобильная гарнитура с сенсорной панелью",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M25 90 Q12 90 12 105 Q12 120 25 120" fill="none" stroke="#1e293b" stroke-width="7"/>
+        <path d="M175 90 Q188 90 188 105 Q188 120 175 120" fill="none" stroke="#1e293b" stroke-width="7"/>
+        <rect x="26" y="68" width="148" height="72" rx="22" fill="#f8fafc" stroke="#94a3b8" stroke-width="3"/>
+        <rect x="36" y="76" width="128" height="56" rx="16" fill="#0f172a"/>
+        <text x="100" y="108" fill="#38bdf8" font-family="sans-serif" font-size="13" font-weight="bold" text-anchor="middle">GEAR VR</text>
+        <path d="M84 140 Q100 125 116 140" fill="#cbd5e1"/>
+      </svg>`
+    },
+    {
+      id: 2,
+      name: "Oculus Go",
+      price: 600,
+      clickBonus: 8,
+      desc: "Первый автономный VR-шлем без проводов",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M28 88 Q10 88 10 104 Q10 120 28 120" fill="none" stroke="#cbd5e1" stroke-width="8"/>
+        <path d="M172 88 Q190 88 190 104 Q190 120 172 120" fill="none" stroke="#cbd5e1" stroke-width="8"/>
+        <rect x="28" y="66" width="144" height="74" rx="24" fill="#e2e8f0" stroke="#64748b" stroke-width="3"/>
+        <rect x="35" y="73" width="130" height="60" rx="20" fill="#cbd5e1"/>
+        <circle cx="100" cy="103" r="14" fill="none" stroke="#0082fb" stroke-width="2.5" opacity="0.7"/>
+        <path d="M84 140 Q100 124 116 140" fill="#475569"/>
+      </svg>`
+    },
+    {
+      id: 3,
+      name: "PlayStation VR2",
+      price: 2200,
+      clickBonus: 20,
+      desc: "OLED 4K HDR с отслеживанием глаз",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 72 Q100 42 178 72" fill="none" stroke="#f8fafc" stroke-width="11" stroke-linecap="round"/>
+        <path d="M22 72 Q100 42 178 72" fill="none" stroke="#0082fb" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="26" y="72" width="148" height="68" rx="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+        <rect x="34" y="80" width="132" height="52" rx="22" fill="#0f172a"/>
+        <circle cx="48" cy="92" r="4" fill="#38bdf8"/>
+        <circle cx="152" cy="92" r="4" fill="#38bdf8"/>
+        <circle cx="48" cy="120" r="4" fill="#38bdf8"/>
+        <circle cx="152" cy="120" r="4" fill="#38bdf8"/>
+        <path d="M84 140 Q100 124 116 140" fill="#1e293b"/>
+      </svg>`
+    },
+    {
+      id: 4,
+      name: "Meta Quest 2",
+      price: 7500,
+      clickBonus: 55,
+      desc: "Легендарный автономный шлем с 4 камерами",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M26 88 Q10 88 10 104 Q10 120 26 120" fill="none" stroke="#e2e8f0" stroke-width="9"/>
+        <path d="M174 88 Q190 88 190 104 Q190 120 174 120" fill="none" stroke="#e2e8f0" stroke-width="9"/>
+        <rect x="26" y="66" width="148" height="74" rx="24" fill="#ffffff" stroke="#94a3b8" stroke-width="3"/>
+        <circle cx="42" cy="80" r="5" fill="#0f172a"/>
+        <circle cx="158" cy="80" r="5" fill="#0f172a"/>
+        <circle cx="42" cy="126" r="5" fill="#0f172a"/>
+        <circle cx="158" cy="126" r="5" fill="#0f172a"/>
+        <path d="M84 140 Q100 123 116 140" fill="#334155"/>
+      </svg>`
+    },
+    {
+      id: 5,
+      name: "Meta Quest 3",
+      price: 25000,
+      clickBonus: 140,
+      desc: "Тонкие линзы Pancake и цветная смешанная реальность",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24 90 Q10 90 10 105 Q10 120 24 120" fill="none" stroke="#cbd5e1" stroke-width="9"/>
+        <path d="M176 90 Q190 90 190 105 Q190 120 176 120" fill="none" stroke="#cbd5e1" stroke-width="9"/>
+        <rect x="24" y="68" width="152" height="70" rx="25" fill="#ffffff" stroke="#64748b" stroke-width="3"/>
+        <rect x="52" y="84" width="16" height="36" rx="8" fill="#0f172a"/>
+        <circle cx="60" cy="94" r="4" fill="#38bdf8"/>
+        <circle cx="60" cy="110" r="3" fill="#94a3b8"/>
+        <rect x="93" y="86" width="14" height="32" rx="7" fill="#0f172a"/>
+        <circle cx="100" cy="102" r="4" fill="#38bdf8"/>
+        <rect x="132" y="84" width="16" height="36" rx="8" fill="#0f172a"/>
+        <circle cx="140" cy="94" r="4" fill="#38bdf8"/>
+        <circle cx="140" cy="110" r="3" fill="#94a3b8"/>
+        <path d="M84 138 Q100 122 116 138" fill="#334155"/>
+      </svg>`
+    },
+    {
+      id: 6,
+      name: "Valve Index",
+      price: 85000,
+      clickBonus: 360,
+      desc: "144 Гц дисплей и максимальный угол обзора",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M24 88 Q10 88 10 104 Q10 120 24 120" fill="none" stroke="#1e293b" stroke-width="9"/>
+        <path d="M176 88 Q190 88 190 104 Q190 120 176 120" fill="none" stroke="#1e293b" stroke-width="9"/>
+        <rect x="24" y="66" width="152" height="74" rx="22" fill="#1e293b" stroke="#0f172a" stroke-width="3"/>
+        <rect x="34" y="74" width="132" height="58" rx="16" fill="#0f172a"/>
+        <circle cx="54" cy="103" r="10" fill="#0284c7" opacity="0.8"/>
+        <circle cx="146" cy="103" r="10" fill="#0284c7" opacity="0.8"/>
+        <line x1="68" y1="98" x2="132" y2="98" stroke="#38bdf8" stroke-width="2"/>
+        <line x1="68" y1="108" x2="132" y2="108" stroke="#38bdf8" stroke-width="2"/>
+        <path d="M84 140 Q100 124 116 140" fill="#020617"/>
+      </svg>`
+    },
+    {
+      id: 7,
+      name: "HTC Vive Pro 2",
+      price: 260000,
+      clickBonus: 950,
+      desc: "5K разрешение для полного погружения",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <rect x="24" y="66" width="152" height="74" rx="20" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="3"/>
+        <polygon points="45,82 85,82 75,124 45,124" fill="#0f172a"/>
+        <polygon points="155,82 115,82 125,124 155,124" fill="#0f172a"/>
+        <circle cx="100" cy="103" r="9" fill="#38bdf8"/>
+        <path d="M84 140 Q100 124 116 140" fill="#0f172a"/>
+      </svg>`
+    },
+    {
+      id: 8,
+      name: "Bigscreen Beyond",
+      price: 750000,
+      clickBonus: 2400,
+      desc: "Ультралёгкий OLED-шлем весом всего 127 грамм",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <path d="M22 95 Q10 95 10 105 Q10 115 22 115" fill="none" stroke="#334155" stroke-width="6"/>
+        <path d="M178 95 Q190 95 190 105 Q190 115 178 115" fill="none" stroke="#334155" stroke-width="6"/>
+        <rect x="26" y="78" width="148" height="52" rx="18" fill="#090d16" stroke="#38bdf8" stroke-width="2.5"/>
+        <rect x="34" y="84" width="132" height="40" rx="14" fill="#1e293b"/>
+        <path d="M86 130 Q100 118 114 130" fill="#020617"/>
+      </svg>`
+    },
+    {
+      id: 9,
+      name: "Varjo XR-4",
+      price: 2200000,
+      clickBonus: 6200,
+      desc: "Профессиональная гарнитура с лидаром и автофокусом",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <rect x="22" y="64" width="156" height="78" rx="22" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <rect x="34" y="74" width="132" height="58" rx="16" fill="#0f172a"/>
+        <circle cx="66" cy="103" r="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+        <circle cx="134" cy="103" r="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+        <rect x="94" y="88" width="12" height="30" rx="4" fill="#f59e0b"/>
+        <path d="M84 142 Q100 124 116 142" fill="#020617"/>
+      </svg>`
+    },
+    {
+      id: 10,
+      name: "Apple Vision Pro",
+      price: 6500000,
+      clickBonus: 16500,
+      desc: "Пространственный компьютер со стеклом 3D и EyeSight",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="avpGlass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1e293b"/>
+            <stop offset="50%" stop-color="#0f172a"/>
+            <stop offset="100%" stop-color="#0284c7"/>
+          </linearGradient>
+        </defs>
+        <path d="M24 88 Q8 88 8 105 Q8 122 24 122" fill="none" stroke="#f97316" stroke-width="10"/>
+        <path d="M176 88 Q192 88 192 105 Q192 122 176 122" fill="none" stroke="#f97316" stroke-width="10"/>
+        <rect x="22" y="66" width="156" height="74" rx="34" fill="#cbd5e1" stroke="#64748b" stroke-width="3"/>
+        <rect x="28" y="71" width="144" height="64" rx="30" fill="url(#avpGlass)"/>
+        <path d="M44 82 Q100 74 156 82" fill="none" stroke="#7dd3fc" stroke-width="2.5" opacity="0.6"/>
+        <path d="M84 138 Q100 122 116 138" fill="#e2e8f0"/>
+      </svg>`
+    },
+    {
+      id: 11,
+      name: "Neural VR X-9000",
+      price: 20000000,
+      clickBonus: 48000,
+      desc: "Нейроинтерфейс полного погружения будущего",
+      svg: `<svg width="195" height="195" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <rect x="20" y="64" width="160" height="76" rx="30" fill="#090d16" stroke="#a855f7" stroke-width="3.5"/>
+        <path d="M36 102 Q100 78 164 102 Q100 126 36 102 Z" fill="#3b0764" stroke="#e879f9" stroke-width="2"/>
+        <circle cx="100" cy="102" r="11" fill="#f0abfc"/>
+        <path d="M84 140 Q100 122 116 140" fill="#1e1b4b"/>
+      </svg>`
+    }
   ];
 
-  const AUTOCLICKERS = [
-    { id: 'ac1', name: 'Мини-скрипт кликов', baseCost: 50, cps: 1 },
-    { id: 'ac2', name: 'VR-контроллер на резинках', baseCost: 250, cps: 5 },
-    { id: 'ac3', name: 'Базовая станция SteamVR', baseCost: 1200, cps: 22 },
-    { id: 'ac4', name: 'Авто-ферма Quest 2', baseCost: 5500, cps: 90 },
-    { id: 'ac5', name: 'Бот-фармер в Gorilla Tag', baseCost: 24000, cps: 360 },
-    { id: 'ac6', name: 'ИИ-тестировщик Meta Lab', baseCost: 110000, cps: 1400 },
-    { id: 'ac7', name: 'Облачный VR-сервер', baseCost: 480000, cps: 5500 },
-    { id: 'ac8', name: 'Квантовый рендер-кластер', baseCost: 2100000, cps: 21000 },
-    { id: 'ac9', name: 'Нейросеть Метавселенной', baseCost: 9500000, cps: 82000 },
-    { id: 'ac10', name: 'Симуляция реальности', baseCost: 42000000, cps: 320000 }
+  const DEFAULT_AUTOCLICKERS = [
+    { id: 0, name: "Картонный палец", basePrice: 25, cps: 1, icon: "👆" },
+    { id: 1, name: "Скрипт авто-тапа", basePrice: 120, cps: 5, icon: "🖱️" },
+    { id: 2, name: "Контроллер Touch", basePrice: 550, cps: 18, icon: "🎮" },
+    { id: 3, name: "Трекер движения", basePrice: 2400, cps: 65, icon: "📡" },
+    { id: 4, name: "Базовая станция", basePrice: 9500, cps: 220, icon: "🗼" },
+    { id: 5, name: "VR-перчатки", basePrice: 38000, cps: 780, icon: "🧤" },
+    { id: 6, name: "Беговая платформа", basePrice: 150000, cps: 2600, icon: "🏃" },
+    { id: 7, name: "Костюм тактильной отдачи", basePrice: 620000, cps: 8800, icon: "🦺" },
+    { id: 8, name: "ИИ-аватар фармер", basePrice: 2500000, cps: 29000, icon: "🤖" },
+    { id: 9, name: "Квантовый VR-сервер", basePrice: 10000000, cps: 98000, icon: "🌐" }
   ];
 
-  const UPGRADES = [
-    { id: 'u1', name: 'Улучшенные линзы', desc: '+100% к доходу за клик', cost: 200, mult: 2 },
-    { id: 'u2', name: 'Кабель Oculus Link', desc: 'Автокликеры работают в 2 раза быстрее', cost: 1000, cpsMult: 2 },
-    { id: 'u3', name: 'Трекинг пальцев Hand Tracking', desc: '+100% к доходу за клик', cost: 4500, mult: 2 },
-    { id: 'u4', name: 'Аккумулятор Elite Strap', desc: 'Офлайн-доход увеличивается в 2 раза', cost: 18000, offlineMult: 2 },
-    { id: 'u5', name: '120 Гц дисплей', desc: '+100% к доходу за клик', cost: 75000, mult: 2 },
-    { id: 'u6', name: 'Беспроводной Wi-Fi 6E роутер', desc: 'Автокликеры работают в 2 раза быстрее', cost: 300000, cpsMult: 2 },
-    { id: 'u7', name: 'Отслеживание глаз Eye Tracking', desc: '+150% к доходу за клик', cost: 1200000, mult: 2.5 },
-    { id: 'u8', name: 'Тактильный костюм bHaptics', desc: 'Автокликеры работают в 2.5 раза быстрее', cost: 5000000, cpsMult: 2.5 },
-    { id: 'u9', name: 'Микро-OLED матрицы 8K', desc: 'Доход за клик x3', cost: 20000000, mult: 3 },
-    { id: 'u10', name: 'Прямой нейроинтерфейс', desc: 'Весь доход (клики и авто) x3', cost: 85000000, mult: 3, cpsMult: 3 }
+  const DEFAULT_UPGRADES = [
+    { id: 0, name: "Усиленные линзы", basePrice: 50, mult: 1.5, desc: "Клик сильнее в 1.5 раза", icon: "🔍" },
+    { id: 1, name: "Антибликовое покрытие", basePrice: 250, mult: 1.5, desc: "Клик сильнее в 1.5 раза", icon: "✨" },
+    { id: 2, name: "120 Гц герцовка", basePrice: 1100, mult: 1.6, desc: "Клик сильнее в 1.6 раза", icon: "⚡" },
+    { id: 3, name: "Кабель Link 5 Гбит/с", basePrice: 4800, mult: 1.6, desc: "Клик сильнее в 1.6 раза", icon: "🔌" },
+    { id: 4, name: "Wi-Fi 6E роутер", basePrice: 19000, mult: 1.7, desc: "Клик сильнее в 1.7 раза", icon: "📶" },
+    { id: 5, name: "Оптика Pancake Pro", basePrice: 75000, mult: 1.8, desc: "Клик сильнее в 1.8 раза", icon: "👓" },
+    { id: 6, name: "Трекинг пальцев", basePrice: 300000, mult: 1.9, desc: "Клик сильнее в 1.9 раза", icon: "🖐️" },
+    { id: 7, name: "Микро-OLED матрицы", basePrice: 1200000, mult: 2.0, desc: "Клик сильнее в 2 раза", icon: "💎" },
+    { id: 8, name: "Чип M2 + R1", basePrice: 5000000, mult: 2.2, desc: "Клик сильнее в 2.2 раза", icon: "🧠" },
+    { id: 9, name: "Прямой нейро-канал", basePrice: 20000000, mult: 2.5, desc: "Клик сильнее в 2.5 раза", icon: "🚀" }
   ];
 
-  const QUESTS = [
-    { id: 'q1', name: 'Первые шаги в VR', desc: 'Сделай 50 кликов по гарнитуре', target: 50, type: 'clicks', reward: 100 },
-    { id: 'q2', name: 'Коллекционер', desc: 'Купи 3 разных VR-шлема', target: 3, type: 'headsets', reward: 1500 },
-    { id: 'q3', name: 'Охотник в лесу', desc: 'Осаль 5 ботов или игроков в Gorilla Tag', target: 5, type: 'tags', reward: 5000 },
-    { id: 'q4', name: 'Магнат VR', desc: 'Накопи $50,000 на балансе', target: 50000, type: 'money', reward: 25000 }
-  ];
+  const HEADSETS = (Array.isArray(window.HEADSETS) && window.HEADSETS.length >= 12) ? window.HEADSETS : DEFAULT_HEADSETS;
+  const AUTOCLICKERS = (Array.isArray(window.AUTOCLICKERS) && window.AUTOCLICKERS.length >= 10) ? window.AUTOCLICKERS : DEFAULT_AUTOCLICKERS;
+  const UPGRADES = (Array.isArray(window.UPGRADES) && window.UPGRADES.length >= 10) ? window.UPGRADES : DEFAULT_UPGRADES;
+
+  window.HEADSETS = HEADSETS;
+  window.AUTOCLICKERS = AUTOCLICKERS;
+  window.UPGRADES = UPGRADES;
 
   let state = {
     money: 0,
     totalClicks: 0,
-    tags: 0,
-    ownedHeadsets: ['cardboard'],
-    equippedHeadset: 'cardboard',
-    autoclickers: {},
-    purchasedUpgrades: [],
-    claimedQuests: [],
+    totalTags: 0,
+    equippedHeadset: 0,
+    ownedHeadsets: [0],
+    autoclickers: new Array(AUTOCLICKERS.length).fill(0),
+    upgrades: new Array(UPGRADES.length).fill(0),
     autoEnabled: true,
     soundEnabled: true,
-    lastSave: Date.now()
+    lastSaveTime: Date.now()
   };
 
-  function fmt(n) {
-    n = Math.floor(n || 0);
-    if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
-    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
-    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
-    if (n >= 1e3) return n.toLocaleString('en-US');
-    return String(n);
+  window.gameState = state;
+  let currentTab = 'headsets';
+
+  function formatNum(n) {
+    if (!isFinite(n) || n < 0) n = 0;
+    if (n < 1000) return Math.floor(n).toString();
+    const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+    let u = -1;
+    let val = n;
+    while (val >= 1000 && u < units.length - 1) {
+      val /= 1000;
+      u++;
+    }
+    return val.toFixed(val >= 100 ? 0 : val >= 10 ? 1 : 2) + units[u];
+  }
+  window.formatNum = formatNum;
+
+  function playClickSound(freq = 520, type = 'sine', dur = 0.06) {
+    if (!state.soundEnabled) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!window._audioCtx) window._audioCtx = new Ctx();
+      const ctx = window._audioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.4, ctx.currentTime + dur);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    } catch (e) {}
   }
 
+  function showGameModal(title, message, amountText = '', btnText = 'Понятно', onClose = null) {
+    const old = document.getElementById('vr-custom-modal');
+    if (old) old.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'vr-custom-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.58);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:99999;font-family:Inter,system-ui,sans-serif;';
+
+    const card = document.createElement('div');
+    card.style.cssText = 'background:#ffffff;border:3px solid #0082fb;border-radius:24px;padding:26px 28px;max-width:410px;width:90%;text-align:center;box-shadow:0 20px 50px rgba(0,130,251,0.28);animation:modalPop 0.2s ease-out;';
+
+    card.innerHTML = `
+      <div style="font-size:22px;font-weight:800;color:#0f172a;margin-bottom:10px;">${title}</div>
+      <div style="font-size:15px;color:#475569;line-height:1.45;margin-bottom:${amountText ? '14px' : '20px'};">${message}</div>
+      ${amountText ? `<div style="background:#ecfdf5;border:2px solid #10b981;color:#059669;font-size:24px;font-weight:800;padding:10px 16px;border-radius:14px;margin-bottom:18px;">${amountText}</div>` : ''}
+      <button id="vr-modal-btn" style="background:linear-gradient(135deg,#0082fb,#0066cc);color:#fff;border:none;border-radius:14px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;width:100%;box-shadow:0 6px 16px rgba(0,130,251,0.3);">${btnText}</button>
+    `;
+
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+
+    const close = () => {
+      playClickSound(640, 'triangle', 0.08);
+      overlay.remove();
+      if (typeof onClose === 'function') onClose();
+    };
+    document.getElementById('vr-modal-btn').onclick = close;
+    overlay.onclick = (e) => { if (e.target === overlay) close(); };
+  }
+  window.showGameModal = showGameModal;
+
+  function getClickPower() {
+    const hs = HEADSETS[state.equippedHeadset] || HEADSETS[0];
+    let power = hs.clickBonus || 1;
+    for (let i = 0; i < UPGRADES.length; i++) {
+      const lvl = state.upgrades[i] || 0;
+      if (lvl > 0) {
+        power *= Math.pow(UPGRADES[i].mult, lvl);
+      }
+    }
+    return Math.max(1, Math.floor(power));
+  }
+  window.getClickPower = getClickPower;
+
+  function getCPS() {
+    if (!state.autoEnabled) return 0;
+    let total = 0;
+    for (let i = 0; i < AUTOCLICKERS.length; i++) {
+      total += (state.autoclickers[i] || 0) * AUTOCLICKERS[i].cps;
+    }
+    return total;
+  }
+  window.getCPS = getCPS;
+
+  function saveGame() {
+    state.lastSaveTime = Date.now();
+    try {
+      localStorage.setItem('vrClickerSave_v9', JSON.stringify(state));
+    } catch (e) {}
+  }
+  window.saveGame = saveGame;
+
   function loadGame() {
-    const keys = ['vrClickerSave_v10', 'vrClickerSave_v9', 'vrClickerSave_v8', 'vrClickerSave_v7', 'vrClickerSave_v6', 'vrClickerSave_v5', 'vrClickerSave_v4'];
+    const keys = ['vrClickerSave_v9', 'vrClickerSave_v8', 'vrClickerSave_v7', 'vrClickerSave_v6', 'vrClickerSave_v5', 'vrClickerSave_v4'];
+    let loaded = null;
     for (const k of keys) {
       try {
         const raw = localStorage.getItem(k);
         if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            state = Object.assign(state, parsed);
-            if (!Array.isArray(state.ownedHeadsets) || !state.ownedHeadsets.length) state.ownedHeadsets = ['cardboard'];
-            if (!state.equippedHeadset) state.equippedHeadset = state.ownedHeadsets[state.ownedHeadsets.length - 1];
-            if (!state.autoclickers) state.autoclickers = {};
-            if (!Array.isArray(state.purchasedUpgrades)) state.purchasedUpgrades = [];
-            if (!Array.isArray(state.claimedQuests)) state.claimedQuests = [];
-            break;
-          }
+          loaded = JSON.parse(raw);
+          break;
         }
       } catch (e) {}
     }
-  }
 
-  function saveGame() {
-    state.lastSave = Date.now();
-    try {
-      localStorage.setItem('vrClickerSave_v10', JSON.stringify(state));
-    } catch (e) {}
-  }
+    if (loaded && typeof loaded === 'object') {
+      state.money = Number(loaded.money) || 0;
+      state.totalClicks = Number(loaded.totalClicks) || 0;
+      state.totalTags = Number(loaded.totalTags) || Number(localStorage.getItem('gtag_total_tags')) || 0;
+      state.equippedHeadset = Number(loaded.equippedHeadset) || 0;
+      if (Array.isArray(loaded.ownedHeadsets) && loaded.ownedHeadsets.length > 0) {
+        state.ownedHeadsets = loaded.ownedHeadsets;
+      }
+      if (Array.isArray(loaded.autoclickers)) {
+        for (let i = 0; i < AUTOCLICKERS.length; i++) {
+          state.autoclickers[i] = Number(loaded.autoclickers[i]) || 0;
+        }
+      }
+      if (Array.isArray(loaded.upgrades)) {
+        for (let i = 0; i < UPGRADES.length; i++) {
+          state.upgrades[i] = Number(loaded.upgrades[i]) || 0;
+        }
+      }
+      if (typeof loaded.autoEnabled === 'boolean') state.autoEnabled = loaded.autoEnabled;
+      if (typeof loaded.soundEnabled === 'boolean') state.soundEnabled = loaded.soundEnabled;
 
-  function getClickPower() {
-    const hs = HEADSETS.find(h => h.id === state.equippedHeadset) || HEADSETS[0];
-    let power = hs.cpc || 1;
-    for (const uid of state.purchasedUpgrades) {
-      const up = UPGRADES.find(u => u.id === uid);
-      if (up && up.mult) power *= up.mult;
+      const lastTime = Number(loaded.lastSaveTime) || Date.now();
+      const diffSec = Math.floor((Date.now() - lastTime) / 1000);
+      const cps = getCPS();
+      if (diffSec >= 10 && cps > 0) {
+        const cappedSec = Math.min(diffSec, 8 * 3600);
+        const offlineEarned = Math.floor(cappedSec * cps * 0.5);
+        if (offlineEarned > 0) {
+          state.money += offlineEarned;
+          const showOffline = () => {
+            showGameModal(
+              '💰 Офлайн-заработок Meta Store',
+              'Пока тебя не было в игре, твои VR-станции продолжали приносить доход:',
+              `+$${formatNum(offlineEarned)}`,
+              'Забрать награду'
+            );
+          };
+          if (window._updatePopupOpen) {
+            window._pendingOfflineModal = showOffline;
+          } else {
+            setTimeout(showOffline, 450);
+          }
+        }
+      }
     }
-    return Math.max(1, Math.floor(power));
   }
 
-  function getCPS() {
-    let cps = 0;
-    for (const ac of AUTOCLICKERS) {
-      const count = state.autoclickers[ac.id] || 0;
-      cps += count * ac.cps;
-    }
-    for (const uid of state.purchasedUpgrades) {
-      const up = UPGRADES.find(u => u.id === uid);
-      if (up && up.cpsMult) cps *= up.cpsMult;
-    }
-    return Math.floor(cps);
-  }
-
-  function showGameModal(title, text, rewardText, btnText, onClose) {
-    const old = document.getElementById('vr-custom-modal');
-    if (old) old.remove();
-    const wrap = document.createElement('div');
-    wrap.id = 'vr-custom-modal';
-    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:99999;font-family:system-ui,-apple-system,sans-serif;';
-    wrap.innerHTML = `
-      <div style="background:#fff;border:2px solid #0082fb;border-radius:20px;padding:24px 28px;max-width:380px;width:90%;text-align:center;box-shadow:0 20px 50px rgba(0,130,251,0.25);">
-        <div style="font-size:20px;font-weight:800;color:#0f172a;margin-bottom:8px;">${title}</div>
-        <div style="font-size:14px;color:#475569;margin-bottom:14px;line-height:1.45;">${text}</div>
-        ${rewardText ? `<div style="background:#ecfdf5;border:1px solid #10b981;color:#047857;font-size:22px;font-weight:800;padding:10px;border-radius:12px;margin-bottom:16px;">${rewardText}</div>` : ''}
-        <button id="vr-modal-ok" style="background:#0082fb;color:#fff;border:none;border-radius:12px;padding:11px 24px;font-size:15px;font-weight:700;cursor:pointer;width:100%;">${btnText || 'Отлично!'}</button>
-      </div>
-    `;
-    document.body.appendChild(wrap);
-    document.getElementById('vr-modal-ok').onclick = () => {
-      wrap.remove();
-      if (typeof onClose === 'function') onClose();
-    };
-  }
-
-  function updateHeader() {
+  function updateHUD() {
     const moneyEl = document.getElementById('money-display') || document.getElementById('money');
-    const cpcEl = document.getElementById('cpc-display') || document.getElementById('cpc');
+    if (moneyEl) moneyEl.textContent = '$' + formatNum(state.money);
+
+    const clickEl = document.getElementById('click-power-display') || document.getElementById('click-power');
+    if (clickEl) clickEl.textContent = '$' + formatNum(getClickPower());
+
     const cpsEl = document.getElementById('cps-display') || document.getElementById('cps');
-    const tagsEl = document.getElementById('tags-display') || document.getElementById('tags');
-    const clickHint = document.getElementById('click-hint') || document.querySelector('.click-hint');
+    if (cpsEl) cpsEl.textContent = '$' + formatNum(getCPS());
 
-    const cpc = getClickPower();
-    const cps = state.autoEnabled ? getCPS() : 0;
+    const tagsEl = document.getElementById('tags-display') || document.getElementById('tags-count');
+    if (tagsEl) tagsEl.textContent = state.totalTags;
 
-    if (moneyEl) moneyEl.textContent = '$' + fmt(state.money);
-    if (cpcEl) cpcEl.textContent = '$' + fmt(cpc);
-    if (cpsEl) cpsEl.textContent = '$' + fmt(cps);
-    if (tagsEl) tagsEl.textContent = fmt(state.tags);
-    if (clickHint) clickHint.textContent = 'Нажми по VR-гарнитуре: +$' + fmt(cpc);
-  }
-
-  function renderEquippedHeadset() {
-    const hs = HEADSETS.find(h => h.id === state.equippedHeadset) || HEADSETS[0];
-    const nameEl = document.getElementById('current-headset-name') || document.getElementById('headset-name') || document.querySelector('.headset-title');
-    const visualEl = document.getElementById('headset-visual') || document.getElementById('click-target') || document.querySelector('.click-circle');
+    const hs = HEADSETS[state.equippedHeadset] || HEADSETS[0];
+    const nameEl = document.getElementById('current-headset-name') || document.getElementById('headset-name');
     if (nameEl) nameEl.textContent = hs.name;
-    if (visualEl) {
-      visualEl.style.display = 'flex';
-      visualEl.style.alignItems = 'center';
-      visualEl.style.justifyContent = 'center';
-      visualEl.innerHTML = hs.svg;
+
+    const hintEl = document.getElementById('click-hint') || document.getElementById('tap-hint');
+    if (hintEl) hintEl.textContent = `Нажми по VR-гарнитуре: +$${formatNum(getClickPower())}`;
+
+    const autoBtn = document.getElementById('toggle-auto-btn');
+    if (autoBtn) {
+      autoBtn.textContent = state.autoEnabled ? '⚡ Автокликер: ВКЛ' : '⏸ Автокликер: ВЫКЛ';
+    }
+  }
+  window.updateHUD = updateHUD;
+
+  function renderCenterHeadset() {
+    const hs = HEADSETS[state.equippedHeadset] || HEADSETS[0];
+    const visual = document.getElementById('headset-visual') || document.getElementById('click-target');
+    if (!visual) return;
+    visual.innerHTML = hs.svg;
+    const svg = visual.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('width', '195');
+      svg.setAttribute('height', '195');
+      svg.style.width = '195px';
+      svg.style.height = '195px';
+      svg.style.display = 'block';
+      svg.style.pointerEvents = 'none';
     }
   }
 
-  let currentTab = 'headsets';
+  function spawnFloatingText(x, y, text) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:#0082fb;font-weight:800;font-size:20px;pointer-events:none;z-index:9999;text-shadow:0 2px 6px rgba(255,255,255,0.9);transition:all 0.65s ease-out;`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => {
+      el.style.top = (y - 65) + 'px';
+      el.style.opacity = '0';
+    });
+    setTimeout(() => el.remove(), 680);
+  }
 
   function renderShop() {
-    const list = document.getElementById('shop-list') || document.getElementById('tab-content') || document.querySelector('.shop-items');
-    if (!list) return;
+    const container = document.getElementById('shop-list') || document.getElementById('shop-items') || document.getElementById('tab-content');
+    if (!container) return;
 
-    if (currentTab === 'gtag' && window.GTagUpgrades && typeof window.GTagUpgrades.renderTab === 'function') {
-      window.GTagUpgrades.renderTab(list, state, saveGame, updateHeader);
-      return;
-    }
-
-    if (currentTab === 'multiplayer') {
-      const code = (window.GTagMultiplayer && window.GTagMultiplayer.roomCode) ? window.GTagMultiplayer.roomCode : 'FOREST-1';
-      list.innerHTML = `
-        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:12px;">
-          <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:6px;">🌐 Онлайн-комната Gorilla Tag</div>
-          <div style="font-size:13px;color:#475569;margin-bottom:10px;">Передай этот код другу, чтобы бегать вместе на одной карте:</div>
-          <input id="mp-room-input" value="${code}" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-weight:700;text-align:center;margin-bottom:10px;box-sizing:border-box;" />
-          <button id="mp-join-btn" style="width:100%;background:#0082fb;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;">Подключиться и войти в 3D</button>
-        </div>
-      `;
-      const btn = document.getElementById('mp-join-btn');
-      if (btn) {
-        btn.onclick = () => {
-          const val = (document.getElementById('mp-room-input').value || 'FOREST-1').trim();
-          if (window.GTagMultiplayer && typeof window.GTagMultiplayer.joinRoom === 'function') {
-            window.GTagMultiplayer.joinRoom(val);
-          }
-          launchGorillaTag();
-        };
-      }
-      return;
-    }
-
-    let html = '';
     if (currentTab === 'headsets') {
-      for (const hs of HEADSETS) {
-        const owned = state.ownedHeadsets.includes(hs.id);
-        const equipped = state.equippedHeadset === hs.id;
+      container.innerHTML = HEADSETS.map((hs, idx) => {
+        const owned = state.ownedHeadsets.includes(idx);
+        const equipped = state.equippedHeadset === idx;
         const canBuy = state.money >= hs.price;
         let btnHtml = '';
         if (equipped) {
-          btnHtml = `<button disabled style="background:#10b981;color:#fff;border:none;border-radius:10px;padding:8px 16px;font-weight:700;min-width:96px;">Надето</button>`;
+          btnHtml = `<button disabled style="background:#10b981;color:#fff;border:none;border-radius:12px;padding:9px 16px;font-weight:700;cursor:default;">Надето</button>`;
         } else if (owned) {
-          btnHtml = `<button data-equip="${hs.id}" style="background:#0082fb;color:#fff;border:none;border-radius:10px;padding:8px 16px;font-weight:700;cursor:pointer;min-width:96px;">Надеть</button>`;
+          btnHtml = `<button data-action="equip" data-idx="${idx}" style="background:#0082fb;color:#fff;border:none;border-radius:12px;padding:9px 16px;font-weight:700;cursor:pointer;">Надеть</button>`;
         } else {
-          btnHtml = `<button data-buy-hs="${hs.id}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};min-width:96px;">$${fmt(hs.price)}</button>`;
+          btnHtml = `<button data-action="buy-hs" data-idx="${idx}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:${canBuy ? '#fff' : '#64748b'};border:none;border-radius:12px;padding:9px 16px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};">$${formatNum(hs.price)}</button>`;
         }
-        html += `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid ${equipped ? '#10b981' : '#e2e8f0'};border-radius:14px;padding:10px 14px;margin-bottom:10px;">
+
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border:1.5px solid ${equipped ? '#10b981' : '#e2e8f0'};border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:10px;border:1px solid #e2e8f0;">${hs.svg.replace('width="195" height="195"', 'width="36" height="36"')}</div>
+              <div style="width:46px;height:46px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-radius:12px;flex-shrink:0;">
+                ${hs.svg.replace('width="195" height="195"', 'width="38" height="38"')}
+              </div>
               <div>
-                <div style="font-weight:700;font-size:14px;color:#0f172a;">${hs.name}</div>
-                <div style="font-size:12px;color:#64748b;">Доход за клик: $${fmt(hs.cpc)}</div>
+                <div style="font-weight:700;color:#0f172a;font-size:15px;">${hs.name}</div>
+                <div style="font-size:12.5px;color:#64748b;">Доход за клик: +$${formatNum(hs.clickBonus)}</div>
               </div>
             </div>
             ${btnHtml}
           </div>
         `;
-      }
-    } else if (currentTab === 'autoclicker') {
-      for (const ac of AUTOCLICKERS) {
-        const count = state.autoclickers[ac.id] || 0;
-        const cost = Math.floor(ac.baseCost * Math.pow(1.18, count));
-        const canBuy = state.money >= cost;
-        html += `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px 14px;margin-bottom:10px;">
-            <div>
-              <div style="font-weight:700;font-size:14px;color:#0f172a;">${ac.name} <span style="color:#0082fb;">(ур. ${count})</span></div>
-              <div style="font-size:12px;color:#64748b;">+$${fmt(ac.cps)} / сек</div>
+      }).join('');
+    } else if (currentTab === 'autoclickers') {
+      container.innerHTML = AUTOCLICKERS.map((ac, idx) => {
+        const count = state.autoclickers[idx] || 0;
+        const price = Math.floor(ac.basePrice * Math.pow(1.15, count));
+        const canBuy = state.money >= price;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#eff6ff;border-radius:12px;font-size:22px;">${ac.icon}</div>
+              <div>
+                <div style="font-weight:700;color:#0f172a;font-size:15px;">${ac.name} <span style="color:#0082fb;">(ур. ${count})</span></div>
+                <div style="font-size:12.5px;color:#64748b;">+$${formatNum(ac.cps)} в секунду</div>
+              </div>
             </div>
-            <button data-buy-ac="${ac.id}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};min-width:96px;">$${fmt(cost)}</button>
+            <button data-action="buy-ac" data-idx="${idx}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:${canBuy ? '#fff' : '#64748b'};border:none;border-radius:12px;padding:9px 16px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};">$${formatNum(price)}</button>
           </div>
         `;
-      }
+      }).join('');
     } else if (currentTab === 'upgrades') {
-      for (const up of UPGRADES) {
-        const bought = state.purchasedUpgrades.includes(up.id);
-        const canBuy = !bought && state.money >= up.cost;
-        html += `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid ${bought ? '#10b981' : '#e2e8f0'};border-radius:14px;padding:10px 14px;margin-bottom:10px;">
-            <div style="padding-right:10px;">
-              <div style="font-weight:700;font-size:14px;color:#0f172a;">${up.name}</div>
-              <div style="font-size:12px;color:#64748b;">${up.desc}</div>
+      container.innerHTML = UPGRADES.map((up, idx) => {
+        const lvl = state.upgrades[idx] || 0;
+        const price = Math.floor(up.basePrice * Math.pow(2.2, lvl));
+        const canBuy = state.money >= price;
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#fef3c7;border-radius:12px;font-size:22px;">${up.icon}</div>
+              <div>
+                <div style="font-weight:700;color:#0f172a;font-size:15px;">${up.name} <span style="color:#d97706;">(ур. ${lvl})</span></div>
+                <div style="font-size:12.5px;color:#64748b;">${up.desc}</div>
+              </div>
             </div>
-            ${bought
-              ? `<button disabled style="background:#10b981;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;min-width:96px;">Куплено</button>`
-              : `<button data-buy-up="${up.id}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};min-width:96px;">$${fmt(up.cost)}</button>`
-            }
+            <button data-action="buy-up" data-idx="${idx}" style="background:${canBuy ? '#0082fb' : '#cbd5e1'};color:${canBuy ? '#fff' : '#64748b'};border:none;border-radius:12px;padding:9px 16px;font-weight:700;cursor:${canBuy ? 'pointer' : 'not-allowed'};">$${formatNum(price)}</button>
           </div>
         `;
-      }
+      }).join('');
     } else if (currentTab === 'quests') {
-      for (const q of QUESTS) {
-        const claimed = state.claimedQuests.includes(q.id);
-        let cur = 0;
-        if (q.type === 'clicks') cur = state.totalClicks;
-        if (q.type === 'headsets') cur = state.ownedHeadsets.length;
-        if (q.type === 'tags') cur = state.tags;
-        if (q.type === 'money') cur = state.money;
-        const done = cur >= q.target;
-        html += `
-          <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid ${claimed ? '#10b981' : '#e2e8f0'};border-radius:14px;padding:10px 14px;margin-bottom:10px;">
-            <div style="padding-right:10px;">
-              <div style="font-weight:700;font-size:14px;color:#0f172a;">${q.name}</div>
-              <div style="font-size:12px;color:#64748b;">${q.desc} (${fmt(Math.min(cur, q.target))}/${fmt(q.target)})</div>
+      const quests = [
+        { title: 'Первые шаги в VR', desc: 'Сделай 50 кликов по гарнитуре', prog: Math.min(state.totalClicks, 50), goal: 50, reward: 150 },
+        { title: 'Коллекционер Meta', desc: 'Собери 4 разных VR-шлема', prog: Math.min(state.ownedHeadsets.length, 4), goal: 4, reward: 2500 },
+        { title: 'Охотник Gorilla Tag', desc: 'Сделай 15 тагов в 3D-режиме', prog: Math.min(state.totalTags, 15), goal: 15, reward: 5000 }
+      ];
+      container.innerHTML = quests.map(q => {
+        const done = q.prog >= q.goal;
+        return `
+          <div style="background:#fff;border:1.5px solid ${done ? '#10b981' : '#e2e8f0'};border-radius:16px;padding:14px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;font-weight:700;color:#0f172a;margin-bottom:4px;">
+              <span>${q.title}</span>
+              <span style="color:${done ? '#10b981' : '#0082fb'};">${q.prog}/${q.goal}</span>
             </div>
-            ${claimed
-              ? `<button disabled style="background:#10b981;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;min-width:96px;">Получено</button>`
-              : `<button data-claim-q="${q.id}" style="background:${done ? '#f59e0b' : '#cbd5e1'};color:#fff;border:none;border-radius:10px;padding:8px 14px;font-weight:700;cursor:${done ? 'pointer' : 'not-allowed'};min-width:96px;">+$${fmt(q.reward)}</button>`
-            }
+            <div style="font-size:13px;color:#64748b;margin-bottom:8px;">${q.desc} (Награда: $${formatNum(q.reward)})</div>
+            <div style="height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;">
+              <div style="height:100%;width:${Math.min(100, (q.prog / q.goal) * 100)}%;background:${done ? '#10b981' : '#0082fb'};"></div>
+            </div>
           </div>
         `;
+      }).join('');
+    } else if (currentTab === 'multiplayer') {
+      if (window.GTagMultiplayer && typeof window.GTagMultiplayer.renderTab === 'function') {
+        window.GTagMultiplayer.renderTab(container);
+      } else {
+        container.innerHTML = `
+          <div style="background:#fff;border:1.5px solid #e2e8f0;border-radius:16px;padding:18px;text-align:center;">
+            <div style="font-size:28px;margin-bottom:8px;">🌐</div>
+            <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px;">Онлайн-лобби Gorilla Tag</div>
+            <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Введи код комнаты, чтобы играть с друзьями на одной 3D-карте Forest!</div>
+            <input id="mp-room-code-input" type="text" placeholder="Код комнаты (например: FOREST1)" style="width:100%;padding:10px 12px;border:2px solid #cbd5e1;border-radius:12px;margin-bottom:10px;font-weight:700;text-align:center;text-transform:uppercase;"/>
+            <button id="mp-join-room-btn" style="background:#0082fb;color:#fff;border:none;border-radius:12px;padding:11px 20px;font-weight:700;width:100%;cursor:pointer;">Подключиться к комнате</button>
+          </div>
+        `;
+        const joinBtn = document.getElementById('mp-join-room-btn');
+        if (joinBtn) {
+          joinBtn.onclick = () => {
+            const code = (document.getElementById('mp-room-code-input')?.value || 'PUBLIC').trim().toUpperCase();
+            if (window.GTagMultiplayer && typeof window.GTagMultiplayer.joinRoom === 'function') {
+              window.GTagMultiplayer.joinRoom(code);
+            }
+            showGameModal('🌐 Комната выбрана', `Код комнаты <b>${code}</b> активирован! Нажми «Играть в Gorilla Tag (3D)», чтобы войти на карту.`, '', 'Отлично');
+          };
+        }
       }
+    } else if (currentTab === 'gtag' && window.GTagUpgrades && typeof window.GTagUpgrades.renderTab === 'function') {
+      window.GTagUpgrades.renderTab(container);
     }
-
-    list.innerHTML = html;
-
-    list.querySelectorAll('[data-buy-hs]').forEach(btn => {
-      btn.onclick = () => {
-        const hs = HEADSETS.find(h => h.id === btn.getAttribute('data-buy-hs'));
-        if (hs && state.money >= hs.price && !state.ownedHeadsets.includes(hs.id)) {
-          state.money -= hs.price;
-          state.ownedHeadsets.push(hs.id);
-          state.equippedHeadset = hs.id;
-          saveGame();
-          updateHeader();
-          renderEquippedHeadset();
-          renderShop();
-        }
-      };
-    });
-
-    list.querySelectorAll('[data-equip]').forEach(btn => {
-      btn.onclick = () => {
-        state.equippedHeadset = btn.getAttribute('data-equip');
-        saveGame();
-        updateHeader();
-        renderEquippedHeadset();
-        renderShop();
-      };
-    });
-
-    list.querySelectorAll('[data-buy-ac]').forEach(btn => {
-      btn.onclick = () => {
-        const ac = AUTOCLICKERS.find(a => a.id === btn.getAttribute('data-buy-ac'));
-        if (!ac) return;
-        const count = state.autoclickers[ac.id] || 0;
-        const cost = Math.floor(ac.baseCost * Math.pow(1.18, count));
-        if (state.money >= cost) {
-          state.money -= cost;
-          state.autoclickers[ac.id] = count + 1;
-          saveGame();
-          updateHeader();
-          renderShop();
-        }
-      };
-    });
-
-    list.querySelectorAll('[data-buy-up]').forEach(btn => {
-      btn.onclick = () => {
-        const up = UPGRADES.find(u => u.id === btn.getAttribute('data-buy-up'));
-        if (up && !state.purchasedUpgrades.includes(up.id) && state.money >= up.cost) {
-          state.money -= up.cost;
-          state.purchasedUpgrades.push(up.id);
-          saveGame();
-          updateHeader();
-          renderShop();
-        }
-      };
-    });
-
-    list.querySelectorAll('[data-claim-q]').forEach(btn => {
-      btn.onclick = () => {
-        const q = QUESTS.find(item => item.id === btn.getAttribute('data-claim-q'));
-        if (!q || state.claimedQuests.includes(q.id)) return;
-        state.money += q.reward;
-        state.claimedQuests.push(q.id);
-        saveGame();
-        updateHeader();
-        renderShop();
-      };
-    });
   }
+  window.renderShop = renderShop;
+
+  function switchTab(tabName) {
+    currentTab = tabName;
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      const active = btn.getAttribute('data-tab') === tabName;
+      btn.classList.toggle('active', active);
+      btn.style.borderBottom = active ? '3px solid #0082fb' : '3px solid transparent';
+      btn.style.color = active ? '#0082fb' : '#64748b';
+      btn.style.fontWeight = active ? '700' : '600';
+    });
+    renderShop();
+  }
+  window.switchTab = switchTab;
 
   function launchGorillaTag() {
-    const overlay = document.getElementById('gtag-overlay') || document.getElementById('gorilla-overlay') || document.getElementById('three-overlay');
+    playClickSound(680, 'triangle', 0.1);
+    if (window.GorillaTagGame && typeof window.GorillaTagGame.open === 'function') {
+      window.GorillaTagGame.open();
+      return;
+    }
+    if (window.GTag && typeof window.GTag.open === 'function') {
+      window.GTag.open();
+      return;
+    }
+    if (typeof window.openGorillaTag === 'function') {
+      window.openGorillaTag();
+      return;
+    }
+
+    const overlay = document.getElementById('gtag-overlay') || document.getElementById('gorilla-tag-modal');
     if (overlay) {
-      overlay.style.display = 'block';
+      overlay.style.display = 'flex';
     }
-    const stats = (window.GTagUpgrades && typeof window.GTagUpgrades.getStats === 'function')
-      ? window.GTagUpgrades.getStats()
-      : { speed: 17, jump: 14, climb: 11, reach: 4.8, tagBonus: 100, hat: 'none' };
 
-    if (window.GTagGame && typeof window.GTagGame.start === 'function') {
-      window.GTagGame.start({
-        stats: stats,
-        onTag: (reward) => {
-          const totalReward = (reward || 100) + (stats.tagBonus || 0);
-          state.money += totalReward;
-          state.tags += 1;
-          saveGame();
-          updateHeader();
-        },
-        onExit: () => {
-          if (overlay) overlay.style.display = 'none';
-          updateHeader();
-          renderShop();
-        }
-      });
-    } else if (typeof window.startGorillaTag === 'function') {
-      window.startGorillaTag();
-    } else {
-      showGameModal('🦍 Gorilla Tag (3D)', '3D-модуль загружается. Подожди 2 секунды и нажми кнопку снова!', '', 'Понятно');
-    }
+    // Если скрипт gtag.js ещё догружается — ждём до 3 секунд и запускаем автоматически
+    let attempts = 0;
+    const waitTimer = setInterval(() => {
+      attempts++;
+      if (window.GorillaTagGame && typeof window.GorillaTagGame.open === 'function') {
+        clearInterval(waitTimer);
+        window.GorillaTagGame.open();
+      } else if (window.GTag && typeof window.GTag.open === 'function') {
+        clearInterval(waitTimer);
+        window.GTag.open();
+      } else if (attempts >= 15) {
+        clearInterval(waitTimer);
+        showGameModal('🦍 Gorilla Tag (3D)', 'Не удалось запустить 3D-сцену. Проверь, что файл gtag.js загружен без ошибок.', '', 'Понятно');
+      }
+    }, 200);
   }
+  window.launchGorillaTag = launchGorillaTag;
 
-  function setupUI() {
-    const clickCircle = document.getElementById('click-target') || document.getElementById('headset-visual') || document.querySelector('.click-circle');
-    if (clickCircle) {
+  function bindEvents() {
+    const clickCircle = document.getElementById('click-area') || document.getElementById('vr-circle') || document.getElementById('click-target');
+    if (clickCircle && !clickCircle._bound) {
+      clickCircle._bound = true;
       clickCircle.style.cursor = 'pointer';
-      clickCircle.onclick = (e) => {
+      clickCircle.addEventListener('click', (e) => {
         const gain = getClickPower();
         state.money += gain;
         state.totalClicks += 1;
-        updateHeader();
-        const floater = document.createElement('div');
-        floater.textContent = '+$' + fmt(gain);
-        floater.style.cssText = `position:fixed;left:${(e.clientX || 400)}px;top:${(e.clientY || 350) - 10}px;color:#0082fb;font-weight:800;font-size:18px;pointer-events:none;z-index:9999;transition:all 0.65s ease-out;`;
-        document.body.appendChild(floater);
-        requestAnimationFrame(() => {
-          floater.style.transform = 'translateY(-48px)';
-          floater.style.opacity = '0';
-        });
-        setTimeout(() => floater.remove(), 660);
-      };
-    }
-
-    const playBtn = document.getElementById('play-gtag-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Gorilla Tag'));
-    if (playBtn) {
-      playBtn.onclick = launchGorillaTag;
-    }
-
-    const autoBtn = document.getElementById('toggle-auto-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Автокликер'));
-    if (autoBtn) {
-      autoBtn.textContent = '⚡ Автокликер: ' + (state.autoEnabled ? 'ВКЛ' : 'ВЫКЛ');
-      autoBtn.onclick = () => {
-        state.autoEnabled = !state.autoEnabled;
-        autoBtn.textContent = '⚡ Автокликер: ' + (state.autoEnabled ? 'ВКЛ' : 'ВЫКЛ');
-        updateHeader();
-        saveGame();
-      };
-    }
-
-    const tabBar = document.querySelector('.shop-tabs') || document.getElementById('shop-tabs');
-    if (tabBar && !document.getElementById('tab-btn-gtag')) {
-      const gtagTabBtn = document.createElement('button');
-      gtagTabBtn.id = 'tab-btn-gtag';
-      gtagTabBtn.className = 'tab-btn';
-      gtagTabBtn.setAttribute('data-tab', 'gtag');
-      gtagTabBtn.textContent = '🦍 ГТаг';
-      tabBar.appendChild(gtagTabBtn);
-    }
-
-    document.querySelectorAll('[data-tab], .tab-btn').forEach(btn => {
-      btn.onclick = () => {
-        document.querySelectorAll('[data-tab], .tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const t = btn.getAttribute('data-tab') || '';
-        const txt = btn.textContent.toLowerCase();
-        if (t) currentTab = t;
-        else if (txt.includes('шлем')) currentTab = 'headsets';
-        else if (txt.includes('авто')) currentTab = 'autoclicker';
-        else if (txt.includes('улучш')) currentTab = 'upgrades';
-        else if (txt.includes('задан')) currentTab = 'quests';
-        else if (txt.includes('гтаг')) currentTab = 'gtag';
-        else if (txt.includes('multi')) currentTab = 'multiplayer';
+        playClickSound(540 + (state.equippedHeadset * 25));
+        clickCircle.style.transform = 'scale(0.94)';
+        setTimeout(() => { clickCircle.style.transform = 'scale(1)'; }, 90);
+        spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.5, `+$${formatNum(gain)}`);
+        updateHUD();
         renderShop();
-      };
+      });
+    }
+
+    const autoBtn = document.getElementById('toggle-auto-btn');
+    if (autoBtn && !autoBtn._bound) {
+      autoBtn._bound = true;
+      autoBtn.addEventListener('click', () => {
+        state.autoEnabled = !state.autoEnabled;
+        playClickSound(440);
+        updateHUD();
+        saveGame();
+      });
+    }
+
+    const gtagBtn = document.getElementById('play-gtag-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Gorilla Tag'));
+    if (gtagBtn && !gtagBtn._bound) {
+      gtagBtn._bound = true;
+      gtagBtn.addEventListener('click', launchGorillaTag);
+    }
+
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      if (!btn._bound) {
+        btn._bound = true;
+        btn.addEventListener('click', () => {
+          playClickSound(600, 'sine', 0.04);
+          switchTab(btn.getAttribute('data-tab'));
+        });
+      }
     });
 
-    const settingsBtn = document.getElementById('settings-btn') || Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Настройки'));
-    if (settingsBtn) {
-      settingsBtn.onclick = () => {
-        showGameModal(
-          '⚙️ Настройки VR Clicker',
-          'Версия игры: 1.0 • Автосохранение активно.<br>Нажми ниже, чтобы проверить обновления с сервера.',
-          '',
-          '🔄 Проверить обновления',
-          () => {
-            if (window.VRUpdater && typeof window.VRUpdater.check === 'function') {
-              window.VRUpdater.check(true);
-            } else {
-              showGameModal('✅ Актуальная версия', 'У тебя установлена новейшая версия игры!', '', 'Закрыть');
-            }
+    const shopContainer = document.getElementById('shop-list') || document.getElementById('shop-items') || document.getElementById('tab-content');
+    if (shopContainer && !shopContainer._bound) {
+      shopContainer._bound = true;
+      shopContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const idx = Number(btn.getAttribute('data-idx'));
+
+        if (action === 'buy-hs') {
+          const hs = HEADSETS[idx];
+          if (hs && state.money >= hs.price && !state.ownedHeadsets.includes(idx)) {
+            state.money -= hs.price;
+            state.ownedHeadsets.push(idx);
+            state.equippedHeadset = idx;
+            playClickSound(760, 'triangle', 0.12);
+            renderCenterHeadset();
+            updateHUD();
+            renderShop();
+            saveGame();
           }
-        );
-      };
+        } else if (action === 'equip') {
+          if (state.ownedHeadsets.includes(idx)) {
+            state.equippedHeadset = idx;
+            playClickSound(620, 'sine', 0.08);
+            renderCenterHeadset();
+            updateHUD();
+            renderShop();
+            saveGame();
+          }
+        } else if (action === 'buy-ac') {
+          const ac = AUTOCLICKERS[idx];
+          const count = state.autoclickers[idx] || 0;
+          const price = Math.floor(ac.basePrice * Math.pow(1.15, count));
+          if (ac && state.money >= price) {
+            state.money -= price;
+            state.autoclickers[idx] = count + 1;
+            playClickSound(680, 'triangle', 0.09);
+            updateHUD();
+            renderShop();
+            saveGame();
+          }
+        } else if (action === 'buy-up') {
+          const up = UPGRADES[idx];
+          const lvl = state.upgrades[idx] || 0;
+          const price = Math.floor(up.basePrice * Math.pow(2.2, lvl));
+          if (up && state.money >= price) {
+            state.money -= price;
+            state.upgrades[idx] = lvl + 1;
+            playClickSound(820, 'triangle', 0.11);
+            updateHUD();
+            renderShop();
+            saveGame();
+          }
+        }
+      });
     }
   }
 
   function startApp() {
     loadGame();
-    setupUI();
-    renderEquippedHeadset();
-    updateHeader();
-    renderShop();
+    renderCenterHeadset();
+    updateHUD();
+    switchTab('headsets');
+    bindEvents();
 
-    const now = Date.now();
-    const offlineSec = Math.min(86400, Math.floor((now - (state.lastSave || now)) / 1000));
-    const cps = getCPS();
-    let offlineEarn = 0;
-    if (offlineSec > 10 && cps > 0) {
-      let mult = 0.5;
-      if (state.purchasedUpgrades.includes('u4')) mult = 1.0;
-      offlineEarn = Math.floor(offlineSec * cps * mult);
-      if (offlineEarn > 0) {
-        state.money += offlineEarn;
-        saveGame();
-        updateHeader();
-      }
-    }
-
-    const showOfflinePopup = () => {
-      if (offlineEarn > 0) {
-        showGameModal(
-          '👋 С возвращением в Meta Store!',
-          `Пока тебя не было (${Math.floor(offlineSec / 60)} мин.), твои автокликеры принесли доход:`,
-          '+$' + fmt(offlineEarn),
-          'Забрать награду'
-        );
-      }
-    };
-
-    if (window.VRUpdater && typeof window.VRUpdater.check === 'function') {
-      window.VRUpdater.check(false, showOfflinePopup);
-    } else {
-      showOfflinePopup();
+    if (window.GTagUpgrades && typeof window.GTagUpgrades.init === 'function') {
+      try { window.GTagUpgrades.init(); } catch (e) {}
     }
 
     setInterval(() => {
-      if (state.autoEnabled) {
-        const gain = getCPS();
-        if (gain > 0) {
-          state.money += gain;
-          updateHeader();
-        }
+      const cps = getCPS();
+      if (cps > 0) {
+        state.money += cps / 4;
+        updateHUD();
       }
+    }, 250);
+
+    setInterval(() => {
+      renderShop();
     }, 1000);
 
-    setInterval(saveGame, 10000);
+    setInterval(saveGame, 5000);
     window.addEventListener('beforeunload', saveGame);
   }
 
   window.init = startApp;
-  window.VRClickerApp = { start: startApp, state, saveGame, launchGorillaTag };
+  window.startApp = startApp;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', startApp);
