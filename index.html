@@ -1,655 +1,194 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <title>VR Clicker & Gorilla Tag</title>
-    <style>
-        * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #e9eff5;
-            color: #1c2b33;
-            height: 100vh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-        /* Верхняя панель */
-        header {
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(10px);
-            border-bottom: 2px solid #d0dce8;
-            padding: 10px 22px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            z-index: 20;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-        }
-        .brand-title {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 19px;
-            font-weight: 800;
-            color: #0064e0;
-        }
-        .stats-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        .stat-box {
-            background: #f1f5f9;
-            padding: 6px 13px;
-            border-radius: 10px;
-            border: 1px solid #cbd5e1;
-            font-size: 14px;
-            font-weight: 700;
-            color: #0f172a;
-        }
-        .stat-money { background: #ecfdf5; border-color: #6ee7b7; color: #047857; }
-        .btn-settings {
-            background: #f1f5f9;
-            border: 1px solid #cbd5e1;
-            padding: 7px 13px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 700;
-            cursor: pointer;
-            color: #1e293b;
-            transition: 0.15s;
-        }
-        .btn-settings:hover { background: #e2e8f0; }
-
-        /* Плашка кода комнаты наверху */
-        #top-room-banner {
-            display: none;
-            background: linear-gradient(90deg, #0064e0, #0082fb);
-            color: #fff;
-            padding: 7px 20px;
-            font-size: 14px;
-            font-weight: 700;
-            justify-content: center;
-            align-items: center;
-            gap: 14px;
-            z-index: 19;
-            box-shadow: 0 3px 10px rgba(0, 100, 224, 0.25);
-        }
-        .room-code-pill {
-            background: rgba(255,255,255,0.2);
-            padding: 3px 12px;
-            border-radius: 8px;
-            font-family: monospace;
-            font-size: 16px;
-            letter-spacing: 1px;
-        }
-        .btn-copy-code {
-            background: #fff;
-            color: #0064e0;
-            border: none;
-            padding: 4px 12px;
-            border-radius: 7px;
-            font-weight: 800;
-            cursor: pointer;
-            font-size: 12px;
-        }
-
-        /* Основной контейнер */
-        .main-container {
-            display: flex;
-            flex: 1;
-            overflow: hidden;
-            position: relative;
-        }
-
-        /* Левая зона (62%): Фон магазина Meta Store + Крупный кликер */
-        .clicker-panel {
-            width: 62%;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 68%, #cbd5e1 68%, #94a3b8 100%);
-        }
-        /* Интерьер Meta Store на заднем плане */
-        .meta-store-bg {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            z-index: 1;
-        }
-        .meta-sign {
-            position: absolute;
-            top: 66px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255,255,255,0.85);
-            border: 2px solid #cbd5e1;
-            padding: 6px 26px;
-            border-radius: 14px;
-            font-size: 22px;
-            font-weight: 800;
-            color: #0082fb;
-            letter-spacing: 1.5px;
-            box-shadow: 0 6px 20px rgba(0,130,251,0.12);
-        }
-        .store-shelf {
-            position: absolute;
-            top: 135px;
-            width: 170px;
-            background: rgba(255,255,255,0.78);
-            border: 2px solid #cbd5e1;
-            border-radius: 14px;
-            padding: 10px;
-            box-shadow: 0 8px 20px rgba(0,0,0,0.06);
-        }
-        .shelf-left { left: 22px; }
-        .shelf-right { right: 22px; }
-        .shelf-label {
-            font-size: 11px;
-            font-weight: 800;
-            color: #64748b;
-            text-transform: uppercase;
-            text-align: center;
-            margin-bottom: 8px;
-            border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 4px;
-        }
-        .acc-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-        .acc-item {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 9px;
-            padding: 6px 4px;
-            text-align: center;
-            font-size: 10px;
-            font-weight: 700;
-            color: #475569;
-        }
-        .acc-item span { display: block; font-size: 20px; margin-bottom: 2px; }
-
-        /* Демонстрационный стол Meta Store внизу */
-        .store-table {
-            position: absolute;
-            bottom: 34px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 78%;
-            height: 64px;
-            background: linear-gradient(180deg, #ffffff, #e2e8f0);
-            border: 2px solid #cbd5e1;
-            border-radius: 18px;
-            box-shadow: 0 12px 25px rgba(15, 23, 42, 0.14);
-            display: flex;
-            align-items: center;
-            justify-content: space-around;
-            padding: 0 24px;
-            font-size: 12px;
-            font-weight: 700;
-            color: #475569;
-        }
-
-        /* Элементы управления кликером поверх фона */
-        .top-controls {
-            position: absolute;
-            top: 16px;
-            display: flex;
-            gap: 10px;
-            z-index: 5;
-        }
-        .btn-gtag {
-            background: linear-gradient(135deg, #16a34a, #22c55e);
-            color: white;
-            border: none;
-            padding: 11px 20px;
-            font-size: 14px;
-            font-weight: 800;
-            border-radius: 12px;
-            cursor: pointer;
-            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.35);
-            transition: transform 0.12s;
-        }
-        .btn-gtag:hover { transform: scale(1.04); }
-        .btn-auto {
-            background: #ffffff;
-            color: #0064e0;
-            border: 2px solid #0082fb;
-            padding: 10px 15px;
-            font-size: 13px;
-            font-weight: 800;
-            border-radius: 12px;
-            cursor: pointer;
-        }
-        .btn-auto.off { border-color: #ef4444; color: #dc2626; }
-
-        .clicker-center {
-            position: relative;
-            z-index: 5;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-top: 24px;
-        }
-        .headset-title {
-            font-size: 23px;
-            font-weight: 800;
-            color: #0f172a;
-            background: rgba(255,255,255,0.9);
-            padding: 6px 20px;
-            border-radius: 12px;
-            border: 1px solid #cbd5e1;
-            margin-bottom: 14px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-        }
-        .vr-target {
-            width: 300px;
-            height: 300px;
-            border-radius: 50%;
-            background: radial-gradient(circle, #ffffff 35%, #dbeafe 85%, #bfdbfe 100%);
-            border: 5px solid #0082fb;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            box-shadow: 0 14px 40px rgba(0, 130, 251, 0.28);
-            transition: transform 0.06s;
-            padding: 24px;
-        }
-        .vr-target:active { transform: scale(0.93); }
-        .vr-target svg { width: 100%; height: 100%; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.18)); }
-        .click-hint {
-            margin-top: 12px;
-            background: rgba(255,255,255,0.9);
-            padding: 5px 16px;
-            border-radius: 10px;
-            color: #334155;
-            font-size: 14px;
-            font-weight: 700;
-            border: 1px solid #cbd5e1;
-        }
-
-        /* Правая панель магазина (38%) */
-        .shop-panel {
-            width: 38%;
-            display: flex;
-            flex-direction: column;
-            background: #ffffff;
-            border-left: 2px solid #cbd5e1;
-            z-index: 10;
-        }
-        .tabs {
-            display: flex;
-            background: #f1f5f9;
-            border-bottom: 2px solid #cbd5e1;
-            flex-wrap: wrap;
-        }
-        .tab-btn {
-            flex: 1;
-            min-width: 82px;
-            padding: 11px 6px;
-            background: none;
-            border: none;
-            color: #64748b;
-            font-size: 12.5px;
-            font-weight: 800;
-            cursor: pointer;
-            transition: 0.15s;
-        }
-        .tab-btn.active {
-            color: #0064e0;
-            background: #ffffff;
-            border-bottom: 3px solid #0082fb;
-        }
-        .tab-content {
-            flex: 1;
-            padding: 12px;
-            overflow-y: auto;
-            display: none;
-            flex-direction: column;
-            gap: 9px;
-            background: #f8fafc;
-        }
-        .tab-content.active { display: flex; }
-        .item-card {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 10px 13px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
-        }
-        .item-left { display: flex; align-items: center; gap: 10px; }
-        .item-icon-box {
-            width: 46px;
-            height: 46px;
-            background: #f1f5f9;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            padding: 4px;
-        }
-        .item-icon-box svg { width: 100%; height: 100%; }
-        .item-info h3 { font-size: 14px; color: #0f172a; margin-bottom: 2px; }
-        .item-info p { font-size: 12px; color: #64748b; }
-        .buy-btn {
-            background: #0082fb;
-            color: white;
-            border: none;
-            padding: 8px 13px;
-            border-radius: 9px;
-            font-size: 13px;
-            font-weight: 800;
-            cursor: pointer;
-            min-width: 96px;
-            flex-shrink: 0;
-        }
-        .buy-btn:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
-        .buy-btn.equipped { background: #16a34a; }
-
-        /* Всплывающие цифры */
-        .float-num {
-            position: fixed;
-            color: #16a34a;
-            font-weight: 900;
-            font-size: 20px;
-            pointer-events: none;
-            animation: floatUp 0.75s ease-out forwards;
-            z-index: 80;
-            text-shadow: 0 2px 4px rgba(255,255,255,0.9);
-        }
-        @keyframes floatUp {
-            0% { opacity: 1; transform: translateY(0); }
-            100% { opacity: 0; transform: translateY(-45px); }
-        }
-
-        /* Игровые модальные окна (настройки, награды) */
-        .game-modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(6px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 9000;
-        }
-        .game-modal-card {
-            background: #ffffff;
-            border: 2px solid #0082fb;
-            border-radius: 18px;
-            width: 420px;
-            max-width: 92vw;
-            padding: 22px 24px;
-            box-shadow: 0 18px 50px rgba(0, 130, 251, 0.3);
-        }
-        .modal-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 14px;
-            border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 10px;
-        }
-        .modal-header h2 { font-size: 18px; color: #0f172a; }
-        .modal-close {
-            background: #f1f5f9;
-            border: none;
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            font-weight: 800;
-            cursor: pointer;
-        }
-        .setting-row {
-            margin-bottom: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 13.5px;
-            font-weight: 600;
-        }
-        .setting-input {
-            padding: 6px 10px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 13px;
-            width: 165px;
-        }
-
-        /* 3D Gorilla Tag Overlay */
-        #gtag-overlay {
-            position: fixed;
-            inset: 0;
-            background: #000;
-            z-index: 500;
-            display: none;
-        }
-        #gtag-canvas { width: 100%; height: 100%; display: block; }
-        .gtag-hud {
-            position: absolute;
-            top: 16px;
-            left: 16px;
-            right: 16px;
-            display: flex;
-            justify-content: space-between;
-            pointer-events: none;
-            color: #fff;
-        }
-        .hud-box {
-            background: rgba(15, 23, 42, 0.84);
-            border: 2px solid #38bdf8;
-            padding: 10px 16px;
-            border-radius: 12px;
-            font-size: 15px;
-            font-weight: 700;
-        }
-        .hud-danger {
-            border-color: #ef4444;
-            background: rgba(127, 29, 29, 0.9);
-            color: #fef08a;
-            text-align: center;
-        }
-        .crosshair {
-            position: absolute;
-            top: 50%; left: 50%;
-            width: 10px; height: 10px;
-            background: rgba(255,255,255,0.9);
-            border: 2px solid #000;
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-            pointer-events: none;
-        }
-        .gtag-controls-hint {
-            position: absolute;
-            bottom: 16px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.75);
-            padding: 8px 18px;
-            border-radius: 10px;
-            font-size: 13px;
-            color: #f8fafc;
-            pointer-events: none;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VR Clicker & Gorilla Tag</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    body { background: #f1f5f9; color: #0f172a; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; z-index: 10; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #0082fb; }
+    .ver { background: #e0f2fe; color: #0284c7; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
+    .stats { display: flex; align-items: center; gap: 10px; }
+    .stat-pill { background: #f8fafc; border: 1px solid #e2e8f0; padding: 7px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #334155; }
+    .stat-money { background: #ecfdf5; border-color: #a7f3d0; color: #16a34a; font-size: 15px; }
+    #settings-btn { background: #ffffff; border: 1px solid #cbd5e1; padding: 7px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    main { flex: 1; display: flex; overflow: hidden; }
+    .left-zone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 18px 28px; position: relative; }
+    .top-controls { display: flex; gap: 12px; }
+    .btn-gtag { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; border: none; border-radius: 12px; padding: 10px 20px; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 6px 18px rgba(22, 163, 74, 0.25); }
+    .btn-auto { background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .store-badge { background: #e0f2fe; color: #0082fb; padding: 6px 20px; border-radius: 99px; font-weight: 800; font-size: 14px; letter-spacing: 0.5px; }
+    .center-stage { display: flex; align-items: center; justify-content: space-around; width: 100%; max-width: 860px; }
+    .side-shelf { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 14px; width: 175px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04); }
+    .shelf-title { font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; text-align: center; margin-bottom: 10px; }
+    .shelf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .shelf-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 11px; font-weight: 700; color: #334155; }
+    .click-area { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .hs-title { background: #ffffff; border: 1px solid #e2e8f0; padding: 6px 18px; border-radius: 12px; font-weight: 800; font-size: 18px; box-shadow: 0 4px 12px rgba(0,0,0,0.04); }
+    #headset-visual { width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #ffffff, #e0f2fe); border: 4px solid #38bdf8; box-shadow: 0 16px 40px rgba(0, 130, 251, 0.18); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.08s ease; }
+    #headset-visual svg { pointer-events: none; }
+    #click-hint { background: #ffffff; border: 1px solid #e2e8f0; padding: 6px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #475569; }
+    .bottom-stand { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 24px; font-size: 12px; font-weight: 700; color: #475569; display: flex; gap: 18px; }
+    .right-shop { width: 410px; background: #ffffff; border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+    .tabs { display: flex; border-bottom: 1px solid #e2e8f0; padding: 8px 8px 0; gap: 4px; background: #f8fafc; }
+    .tab-btn { flex: 1; padding: 9px 4px; border: none; background: transparent; font-size: 12px; font-weight: 700; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; }
+    .tab-btn.active { color: #0082fb; background: #ffffff; border-bottom-color: #0082fb; }
+    .shop-body { flex: 1; overflow-y: auto; padding: 14px; }
+    #mp-panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px; margin-bottom: 12px; display: none; }
+    #mp-panel h3 { font-size: 15px; color: #0082fb; margin-bottom: 6px; }
+    #mp-panel p { font-size: 12px; color: #64748b; margin-bottom: 12px; line-height: 1.4; }
+    .btn-create-room { width: 100%; background: #16a34a; color: #fff; border: none; border-radius: 10px; padding: 10px; font-weight: 800; font-size: 13px; cursor: pointer; margin-bottom: 10px; }
+    .mp-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .mp-row input { flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+    .mp-row button { background: #0082fb; color: #fff; border: none; border-radius: 10px; padding: 8px 16px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    #native-settings { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; z-index: 99995; }
+    .set-card { background: #fff; border-radius: 20px; padding: 22px 26px; width: 380px; max-width: 92%; box-shadow: 0 20px 50px rgba(0,0,0,0.25); }
+    .set-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .set-field { margin-bottom: 12px; font-size: 13px; font-weight: 700; color: #334155; display: flex; flex-direction: column; gap: 5px; }
+    .set-field input[type="text"], .set-field input[type="number"] { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; }
+    .set-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .set-actions button { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; }
+    #gtag-overlay { position: fixed; inset: 0; background: #000; display: none; z-index: 99999; }
+    #gtag-canvas { width: 100%; height: 100%; display: block; }
+    .gtag-hud { position: absolute; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between; color: #fff; font-weight: 800; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
+    .gtag-bottom-hud { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.75); color: #fff; padding: 8px 18px; border-radius: 99px; font-size: 13px; font-weight: 700; pointer-events: none; }
+  </style>
 </head>
 <body>
-
-<header>
-    <div class="brand-title">♾️ Meta Store & VR Clicker <span id="ui-ver-tag" style="font-size:11px;background:#e0f2fe;color:#0369a1;padding:2px 8px;border-radius:6px;">v1.0</span></div>
-    <div class="stats-bar">
-        <div class="stat-box stat-money">💵 $<span id="ui-money">0</span></div>
-        <div class="stat-box">👆 За клик: $<span id="ui-cpc">1</span></div>
-        <div class="stat-box">⚡ Доход/с: $<span id="ui-cps">0</span></div>
-        <div class="stat-box">🦍 Тагов: <span id="ui-tags">0</span></div>
-        <button class="btn-settings" onclick="openSettings()">⚙️ Настройки</button>
+  <header>
+    <div class="brand">♾ Meta Store & VR Clicker <span class="ver">v1.0</span></div>
+    <div class="stats">
+      <div class="stat-pill stat-money" id="money">$0</div>
+      <div class="stat-pill" id="cpc">За клик: $1</div>
+      <div class="stat-pill" id="cps">Доход/с: $0</div>
+      <div class="stat-pill" id="tags-count">Тагов: 0</div>
+      <button id="settings-btn">⚙ Настройки</button>
     </div>
-</header>
+  </header>
 
-<div id="top-room-banner">
-    <span>🌐 Онлайн-комната активна! Код для друга:</span>
-    <span class="room-code-pill" id="top-room-code">GT-0000</span>
-    <button class="btn-copy-code" onclick="copyRoomCode()">📋 Скопировать код</button>
-</div>
+  <main>
+    <section class="left-zone">
+      <div class="top-controls">
+        <button class="btn-gtag" id="play-gtag-btn">🦍 Играть в Gorilla Tag (3D)</button>
+        <button class="btn-auto" id="auto-toggle-btn">🤖 Автокликер: ВКЛ</button>
+      </div>
+      <div class="store-badge">♾ META STORE</div>
 
-<div class="main-container">
-    <!-- Левая часть: Магазин Meta Store + Кликер -->
-    <div class="clicker-panel">
-        <div class="meta-store-bg">
-            <div class="meta-sign">♾️ META STORE</div>
-
-            <div class="store-shelf shelf-left">
-                <div class="shelf-label">Аксессуары Quest</div>
-                <div class="acc-grid">
-                    <div class="acc-item"><span>🎮</span>Touch Plus</div>
-                    <div class="acc-item"><span>🔋</span>Elite Strap</div>
-                    <div class="acc-item"><span>🔌</span>Link Кабель</div>
-                    <div class="acc-item"><span>🧳</span>Кейс Meta</div>
-                </div>
-            </div>
-
-            <div class="store-shelf shelf-right">
-                <div class="shelf-label">Pro Трекинг</div>
-                <div class="acc-grid">
-                    <div class="acc-item"><span>📡</span>Base Station</div>
-                    <div class="acc-item"><span>🎧</span>VR Audio</div>
-                    <div class="acc-item"><span>⚡</span>Док-станция</div>
-                    <div class="acc-item"><span>🧤</span>VR Перчатки</div>
-                </div>
-            </div>
-
-            <div class="store-table">
-                <span>🥽 Демо-стенд Meta Quest 3</span>
-                <span>•</span>
-                <span>🎮 Контроллеры Touch Pro</span>
-                <span>•</span>
-                <span>⚡ Беспроводная зарядка</span>
-            </div>
+      <div class="center-stage">
+        <div class="side-shelf">
+          <div class="shelf-title">Аксессуары Quest</div>
+          <div class="shelf-grid">
+            <div class="shelf-item">🎮<br>Touch Plus</div>
+            <div class="shelf-item">🔋<br>Elite Strap</div>
+            <div class="shelf-item">🔌<br>Link Кабель</div>
+            <div class="shelf-item">🧳<br>Кейс Meta</div>
+          </div>
         </div>
 
-        <div class="top-controls">
-            <button class="btn-gtag" id="btn-play-gtag" onmousedown="event.preventDefault()" onclick="this.blur(); startGorillaTag()">🦍 Играть в Gorilla Tag (3D)</button>
-            <button class="btn-auto" id="btn-auto-toggle" onclick="toggleAutoClicker()">🤖 Автокликер: ВКЛ</button>
+        <div class="click-area">
+          <div class="hs-title" id="current-headset-name">Google Cardboard</div>
+          <div id="headset-visual"></div>
+          <div id="click-hint">Нажми по VR-гарнитуре: +$1</div>
         </div>
 
-        <div class="clicker-center">
-            <div class="headset-title" id="ui-headset-name">Google Cardboard</div>
-            <div class="vr-target" id="vr-click-btn" onclick="handleManualClick(event)"></div>
-            <div class="click-hint">Нажми по VR-гарнитуре: +$<span id="ui-hint-cpc">1</span></div>
+        <div class="side-shelf">
+          <div class="shelf-title">Pro Трекинг</div>
+          <div class="shelf-grid">
+            <div class="shelf-item">📡<br>Base Station</div>
+            <div class="shelf-item">🎧<br>VR Audio</div>
+            <div class="shelf-item">⚡<br>Док-станция</div>
+            <div class="shelf-item">🧤<br>VR Перчатки</div>
+          </div>
         </div>
+      </div>
+
+      <div class="bottom-stand">
+        <span>🥽 Демо-стенд Meta Quest 3</span>
+        <span>• 🎮 Контроллеры Touch Pro</span>
+        <span>• ⚡ Беспроводная зарядка</span>
+      </div>
+    </section>
+
+    <aside class="right-shop">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="headsets">🥽 Шлемы</button>
+        <button class="tab-btn" data-tab="auto">⚡ Авто кликер</button>
+        <button class="tab-btn" data-tab="upgrades">🚀 Улучшения</button>
+        <button class="tab-btn" data-tab="quests">📋 Задания</button>
+        <button class="tab-btn" data-tab="multiplayer">🌐 Multiplayer</button>
+      </div>
+      <div class="shop-body">
+        <div id="mp-panel">
+          <h3>🌐 Игра с другом по коду комнаты</h3>
+          <p>Создай комнату — наверху появится твой код. Отправь его другу или введи код друга ниже.</p>
+          <button class="btn-create-room">+ Создать комнату</button>
+          <div class="mp-row">
+            <input type="text" placeholder="ВВЕДИ КОД ДРУГА (НАПР. GT-4821)" />
+            <button>Войти</button>
+          </div>
+          <div style="font-size:12px;color:#64748b;">Статус: Офлайн (одиночный режим с ботами)</div>
+        </div>
+        <div id="shop-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="native-settings">
+    <div class="set-card">
+      <div class="set-head">
+        <h3>⚙ Настройки игры</h3>
+        <button style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <div class="set-field">
+        <label>Ник в Gorilla Tag:</label>
+        <input type="text" value="Gorilla" />
+      </div>
+      <div class="set-field">
+        <label>Цвет меха гориллы:</label>
+        <input type="color" value="#3a86ff" />
+      </div>
+      <div class="set-field" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" checked />
+        <label>Звуки кликов</label>
+      </div>
+      <div class="set-field">
+        <label>Чувствительность мыши (GTag):</label>
+        <input type="number" step="0.1" value="1.0" />
+      </div>
+      <div class="set-field">
+        <label>Угол обзора (FOV):</label>
+        <input type="number" value="80" />
+      </div>
+      <div class="set-actions">
+        <button style="background:#0082fb;color:#fff;">Сохранить</button>
+        <button style="background:#e2e8f0;color:#0f172a;">🔄 Обновления</button>
+      </div>
+      <button style="width:100%;margin-top:8px;padding:9px;border-radius:10px;border:none;background:#fee2e2;color:#dc2626;font-weight:700;cursor:pointer;">🗑 Сбросить весь прогресс</button>
     </div>
+  </div>
 
-    <!-- Правая часть: Магазин -->
-    <div class="shop-panel">
-        <div class="tabs" id="shop-tabs">
-            <button class="tab-btn active" data-tab="headsets" onclick="switchTab('headsets', this)">🥽 Шлемы</button>
-            <button class="tab-btn" data-tab="autoclickers" onclick="switchTab('autoclickers', this)">⚡ Авто кликер</button>
-            <button class="tab-btn" data-tab="upgrades" onclick="switchTab('upgrades', this)">🚀 Улучшения</button>
-            <button class="tab-btn" data-tab="quests" onclick="switchTab('quests', this)">📋 Задания</button>
-            <button class="tab-btn" data-tab="multiplayer" onclick="switchTab('multiplayer', this)">🌐 Multipleer</button>
-        </div>
-
-        <div id="tab-headsets" class="tab-content active"></div>
-        <div id="tab-autoclickers" class="tab-content"></div>
-        <div id="tab-upgrades" class="tab-content"></div>
-        <div id="tab-quests" class="tab-content"></div>
-        <div id="tab-multiplayer" class="tab-content">
-            <div class="item-card" style="flex-direction:column;align-items:stretch;gap:10px;">
-                <h3 style="font-size:15px;color:#0064e0;">🌐 Игра с другом по коду комнаты</h3>
-                <p style="font-size:12.5px;color:#475569;">Создай комнату — наверху появится твой код. Отправь его другу или введи код друга ниже. Если в комнате никого нет, на карте бегают боты.</p>
-                <div style="display:flex;gap:8px;">
-                    <button class="buy-btn" style="flex:1;background:#16a34a;" onclick="mpCreateRoom()">+ Создать комнату</button>
-                </div>
-                <div style="display:flex;gap:8px;">
-                    <input type="text" id="mp-join-input" placeholder="Введи код друга (напр. GT-4821)" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;text-transform:uppercase;">
-                    <button class="buy-btn" onclick="mpJoinRoom()">Войти</button>
-                </div>
-                <div id="mp-status-text" style="font-size:12.5px;font-weight:700;color:#0f172a;">Статус: Офлайн (одиночный режим с ботами)</div>
-                <div id="mp-players-list" style="font-size:12.5px;color:#334155;"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Игровое модальное окно (офлайн доход и уведомления) -->
-<div class="game-modal-backdrop" id="custom-game-modal">
-    <div class="game-modal-card" style="text-align:center;">
-        <div id="gm-icon" style="font-size:40px;margin-bottom:8px;">💰</div>
-        <h2 id="gm-title" style="font-size:20px;margin-bottom:8px;color:#0f172a;">Заголовок</h2>
-        <p id="gm-text" style="font-size:14px;color:#475569;margin-bottom:14px;line-height:1.45;"></p>
-        <div id="gm-amount" style="display:none;background:#ecfdf5;border:2px solid #10b981;color:#047857;font-size:24px;font-weight:900;padding:10px;border-radius:12px;margin-bottom:16px;">+$0</div>
-        <button class="buy-btn" id="gm-btn" style="width:100%;padding:12px;font-size:15px;">Продолжить</button>
-    </div>
-</div>
-
-<!-- Окно Настроек -->
-<div class="game-modal-backdrop" id="settings-modal">
-    <div class="game-modal-card">
-        <div class="modal-header">
-            <h2>⚙️ Настройки игры</h2>
-            <button class="modal-close" onclick="closeSettings()">✕</button>
-        </div>
-        <div class="setting-row">
-            <span>Ник в Gorilla Tag:</span>
-            <input type="text" id="set-nickname" class="setting-input" maxlength="16" placeholder="GorillaPlayer">
-        </div>
-        <div class="setting-row">
-            <span>Цвет меха гориллы:</span>
-            <input type="color" id="set-color" value="#3a86ff" style="width:60px;height:32px;border:none;cursor:pointer;">
-        </div>
-        <div class="setting-row">
-            <span>Звуки кликов:</span>
-            <input type="checkbox" id="set-sound" checked style="width:20px;height:20px;">
-        </div>
-        <div class="setting-row">
-            <span>Чувствительность мыши (GTag):</span>
-            <input type="range" id="set-sens" min="0.5" max="2.5" step="0.1" value="1.0">
-        </div>
-        <div class="setting-row">
-            <span>Угол обзора (FOV):</span>
-            <input type="range" id="set-fov" min="65" max="105" step="5" value="80">
-        </div>
-        <div style="display:flex;gap:8px;margin-top:16px;">
-            <button class="buy-btn" style="flex:1;" onclick="saveSettings()">Сохранить</button>
-            <button class="buy-btn" style="background:#0284c7;" onclick="if(window.VRUpdater) window.VRUpdater.check();">🔄 Обновления</button>
-        </div>
-        <button class="buy-btn" style="width:100%;margin-top:10px;background:#ef233c;" onclick="resetProgress()">🗑 Сбросить весь прогресс</button>
-    </div>
-</div>
-
-<!-- 3D Gorilla Tag Screen -->
-<div id="gtag-overlay">
+  <div id="gtag-overlay">
     <canvas id="gtag-canvas"></canvas>
-    <div class="crosshair"></div>
     <div class="gtag-hud">
-        <div class="hud-box" id="hud-round">⏳ Раунд 1: 60 с | Тагов: 0</div>
-        <div class="hud-box hud-danger" id="hud-warning" style="display:none;">
-            ⚠ ОСОБЫЙ РАУНД: ВСЕ ЛАВА-ГОРИЛЛЫ ОХОТЯТСЯ НА ТЕБЯ!<br>
-            Выживи 60с = +$1,000 | Поймают = -$1,000
-        </div>
-        <div class="hud-box">💵 Баланс: $<span id="hud-money">0</span><br><span id="hud-role" style="font-size:13px;color:#4ade80;">Режим: Ты водящий</span></div>
+      <div>
+        <div id="hud-round">⏳ Раунд 1: 60 с | Боты | Gorilla</div>
+        <div id="hud-role" style="color:#4ade80;margin-top:4px;">Режим: Водящий</div>
+        <div id="hud-warning" style="display:none;color:#ff4d6d;margin-top:4px;">⚠ ОСОБЫЙ РАУНД: ВСЕ ЛАВА-ГОРИЛЛЫ ОХОТЯТСЯ НА ТЕБЯ!</div>
+      </div>
+      <div>💵 Баланс: $<span id="hud-money">0</span></div>
     </div>
-    <div class="gtag-controls-hint">
-        WASD — бег | Space — прыжок / лазание по стенам | ЛКМ — таг | ESC (1 раз) — выход в меню
-    </div>
-</div>
+    <div class="gtag-bottom-hud">WASD — бег | Space — прыжок / лазание по стенам | ЛКМ — таг | ESC — выход в меню</div>
+  </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-<script src="textures.js"></script>
-<script src="headsets.js"></script>
-<script src="multiplayer.js"></script>
-<script src="gtag.js"></script>
-<script src="updater.js"></script>
-<script src="app.js"></script>
-<script src="gtag_upgrades.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="textures.js"></script>
+  <script src="gtag_upgrades.js"></script>
+  <script src="multiplayer.js"></script>
+  <script src="multiplayer_fix.js"></script>
+  <script src="gtag.js"></script>
+  <script src="updater.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
