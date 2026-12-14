@@ -2,11 +2,12 @@
   if (window.__VR_CLICKER_STARTED__) return;
   window.__VR_CLICKER_STARTED__ = true;
 
-  const SAVE_KEYS = [
-    'vrClickerSave_v11', 'vrClickerSave_v10', 'vrClickerSave_v9',
-    'vrClickerSave_v8', 'vrClickerSave_v7', 'vrClickerSave_v6',
-    'vrClickerSave_v5', 'vrClickerSave_v4', 'vrClickerSave_v3',
-    'vrClickerSave_v2', 'vrClickerSave_v1', 'vrClickerSave'
+  const MAIN_SAVE_KEY = 'vrClickerSave_main';
+  const OLD_KEYS = [
+    'vrClickerSave_v10', 'vrClickerSave_v9', 'vrClickerSave_v8',
+    'vrClickerSave_v7', 'vrClickerSave_v6', 'vrClickerSave_v5',
+    'vrClickerSave_v4', 'vrClickerSave_v3', 'vrClickerSave_v2',
+    'vrClickerSave_v1', 'vrClickerSave'
   ];
 
   const DEFAULT_HEADSETS = [
@@ -114,18 +115,27 @@
   ];
 
   const state = {
-    money: 0, totalClicks: 0, tags: 0,
-    equippedHeadset: 0, ownedHeadsets: [0],
-    autoCounts: {}, boughtUpgrades: [],
+    money: 0,
+    totalClicks: 0,
+    tags: 0,
+    equippedHeadset: 0,
+    ownedHeadsets: [0],
+    autoCounts: {},
+    boughtUpgrades: [],
     gtagLevels: { speed: 0, jump: 0, climb: 0, reach: 0, tagBonus: 0 },
-    ownedHats: ['none'], equippedHat: 'none',
-    sound: true, autoEnabled: true,
-    nickname: 'Gorilla', furColor: '#3a86ff', sensitivity: 1.0, fov: 80,
-    activeTab: 'headsets', lastSaved: Date.now(),
-    questsResetAt: 0, quests: []
+    ownedHats: ['none'],
+    equippedHat: 'none',
+    sound: true,
+    autoEnabled: true,
+    nickname: 'Gorilla',
+    furColor: '#3a86ff',
+    sensitivity: 1.0,
+    fov: 80,
+    activeTab: 'headsets',
+    lastSaved: Date.now(),
+    questsResetAt: 0,
+    quests: []
   };
-
-  let offlineCheckDone = false;
 
   function fmt(n) {
     if (!isFinite(n) || n < 0) return '0';
@@ -155,7 +165,8 @@
   }
 
   function getAutoIncome() {
-    return state.autoEnabled ? getRawAutoIncome() : 0;
+    if (!state.autoEnabled) return 0;
+    return getRawAutoIncome();
   }
 
   function getGTagComputedStats() {
@@ -171,6 +182,70 @@
   }
 
   window.GTagUpgrades = { getStats: getGTagComputedStats };
+
+  function saveGame() {
+    state.lastSaved = Date.now();
+    try {
+      const payload = JSON.stringify(state);
+      localStorage.setItem(MAIN_SAVE_KEY, payload);
+      localStorage.setItem('vrClickerSave_v10', payload);
+    } catch (e) {}
+  }
+
+  function loadGame() {
+    let loaded = null;
+    try {
+      const rawMain = localStorage.getItem(MAIN_SAVE_KEY);
+      if (rawMain && rawMain[0] === '{') {
+        loaded = JSON.parse(rawMain);
+      }
+    } catch (e) {}
+
+    if (!loaded) {
+      let bestScore = -1;
+      for (const k of OLD_KEYS) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw || raw[0] !== '{') continue;
+          const d = JSON.parse(raw);
+          if (d && typeof d.money === 'number') {
+            const autoSum = d.autoCounts ? Object.values(d.autoCounts).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+            const score = d.money + (Array.isArray(d.ownedHeadsets) ? d.ownedHeadsets.length * 1000 : 0) + autoSum * 500;
+            if (score > bestScore) {
+              bestScore = score;
+              loaded = d;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    if (loaded && typeof loaded === 'object') {
+      if (typeof loaded.money === 'number') state.money = loaded.money;
+      if (typeof loaded.totalClicks === 'number') state.totalClicks = loaded.totalClicks;
+      if (typeof loaded.tags === 'number') state.tags = loaded.tags;
+      if (typeof loaded.equippedHeadset === 'number') state.equippedHeadset = loaded.equippedHeadset;
+      if (Array.isArray(loaded.ownedHeadsets) && loaded.ownedHeadsets.length > 0) state.ownedHeadsets = loaded.ownedHeadsets;
+      if (loaded.autoCounts && typeof loaded.autoCounts === 'object') {
+        state.autoCounts = { ...loaded.autoCounts };
+      }
+      if (Array.isArray(loaded.boughtUpgrades)) state.boughtUpgrades = [...loaded.boughtUpgrades];
+      if (loaded.gtagLevels && typeof loaded.gtagLevels === 'object') {
+        state.gtagLevels = { speed: 0, jump: 0, climb: 0, reach: 0, tagBonus: 0, ...loaded.gtagLevels };
+      }
+      if (Array.isArray(loaded.ownedHats) && loaded.ownedHats.length > 0) state.ownedHats = [...loaded.ownedHats];
+      if (typeof loaded.equippedHat === 'string') state.equippedHat = loaded.equippedHat;
+      if (typeof loaded.sound === 'boolean') state.sound = loaded.sound;
+      if (typeof loaded.autoEnabled === 'boolean') state.autoEnabled = loaded.autoEnabled;
+      if (typeof loaded.nickname === 'string') state.nickname = loaded.nickname;
+      if (typeof loaded.furColor === 'string') state.furColor = loaded.furColor;
+      if (typeof loaded.sensitivity === 'number') state.sensitivity = loaded.sensitivity;
+      if (typeof loaded.fov === 'number') state.fov = loaded.fov;
+      if (typeof loaded.lastSaved === 'number') state.lastSaved = loaded.lastSaved;
+      if (typeof loaded.questsResetAt === 'number') state.questsResetAt = loaded.questsResetAt;
+      if (Array.isArray(loaded.quests)) state.quests = loaded.quests;
+    }
+  }
 
   function generateNewQuests() {
     const shuffled = [...QUEST_POOL].sort(() => Math.random() - 0.5);
@@ -244,93 +319,6 @@
     document.getElementById('vr-modal-ok').onclick = () => { wrap.remove(); if (onClose) onClose(); };
   }
 
-  function saveGame() {
-    state.lastSaved = Date.now();
-    try {
-      const payload = JSON.stringify(state);
-      localStorage.setItem(SAVE_KEYS[0], payload);
-      localStorage.setItem('vrClickerSave_v10', payload);
-    } catch (e) {}
-  }
-
-  function loadGame() {
-    let bestData = null, bestScore = -1;
-    const allKeys = new Set(SAVE_KEYS);
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && (k.toLowerCase().includes('vrclicker') || k.toLowerCase().includes('save'))) allKeys.add(k);
-      }
-    } catch (e) {}
-
-    for (const key of allKeys) {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw || raw[0] !== '{') continue;
-        const data = JSON.parse(raw);
-        if (data && typeof data.money === 'number') {
-          const autoSum = data.autoCounts ? Object.values(data.autoCounts).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-          const upSum = Array.isArray(data.boughtUpgrades) ? data.boughtUpgrades.length : 0;
-          const hsSum = Array.isArray(data.ownedHeadsets) ? data.ownedHeadsets.length : 0;
-          const score = data.money + hsSum * 5000 + autoSum * 2000 + upSum * 3000 + (data.totalClicks || 0);
-          if (score > bestScore) { bestScore = score; bestData = data; }
-        }
-      } catch (e) {}
-    }
-
-    if (bestData) {
-      Object.assign(state, bestData);
-    }
-    if (!state.gtagLevels) state.gtagLevels = { speed: 0, jump: 0, climb: 0, reach: 0, tagBonus: 0 };
-    if (!Array.isArray(state.ownedHats)) state.ownedHats = ['none'];
-    if (!Array.isArray(state.ownedHeadsets)) state.ownedHeadsets = [0];
-    if (!Array.isArray(state.boughtUpgrades)) state.boughtUpgrades = [];
-    if (!state.autoCounts || typeof state.autoCounts !== 'object') state.autoCounts = {};
-  }
-
-  function processOfflineReward() {
-    if (offlineCheckDone) return;
-    offlineCheckDone = true;
-    const now = Date.now();
-    const prevSaved = Number(state.lastSaved) || now;
-    const offlineSec = Math.min(3600 * 6, Math.max(0, Math.floor((now - prevSaved) / 1000)));
-    const cps = getRawAutoIncome();
-    if (offlineSec >= 15 && cps > 0) {
-      const earned = Math.max(1, Math.floor(offlineSec * cps * 0.125));
-      state.money += earned;
-      updateHUD();
-      saveGame();
-      const mins = Math.max(1, Math.floor(offlineSec / 60));
-      const timeLabel = offlineSec < 60 ? `${offlineSec} сек.` : `${mins} мин.`;
-      const triggerPopup = () => {
-        if (document.getElementById('vr-update-modal')) {
-          setTimeout(triggerPopup, 600);
-          return;
-        }
-        showGameModal(
-          '💰 Заработок пока тебя не было',
-          `Ты отсутствовал <b>${timeLabel}</b>. Твои VR-студии принесли доход:<br><div style="font-size:26px;font-weight:800;color:#16a34a;margin-top:10px;">+$${fmt(earned)}</div>`,
-          'Забрать награду'
-        );
-      };
-      setTimeout(triggerPopup, 850);
-    } else {
-      saveGame();
-    }
-  }
-
-  function ensureGTagTabExists() {
-    const tabsBar = document.querySelector('.tabs');
-    if (!tabsBar) return;
-    if (!tabsBar.querySelector('[data-tab="gtag"]')) {
-      const btn = document.createElement('button');
-      btn.className = 'tab-btn';
-      btn.setAttribute('data-tab', 'gtag');
-      btn.textContent = '🦍 ГТаг';
-      tabsBar.appendChild(btn);
-    }
-  }
-
   function spawnFloatingText(x, y, text) {
     const el = document.createElement('div');
     el.textContent = text;
@@ -376,6 +364,18 @@
     refreshShopButtonsAffordability();
   }
 
+  function ensureGTagTabExists() {
+    const tabsRow = document.querySelector('.tabs');
+    if (!tabsRow) return;
+    if (!tabsRow.querySelector('[data-tab="gtag"]')) {
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn';
+      btn.setAttribute('data-tab', 'gtag');
+      btn.textContent = '🦍 ГТаг';
+      tabsRow.appendChild(btn);
+    }
+  }
+
   function renderShop() {
     const box = document.getElementById('shop-list');
     if (!box) return;
@@ -411,7 +411,7 @@
             state.equippedHeadset = id;
             playClickSound(760);
           }
-          updateHUD(); renderShop(); saveGame();
+          saveGame(); updateHUD(); renderShop();
         };
       });
       return;
@@ -436,7 +436,7 @@
             state.autoCounts[id] = cnt + 1;
             advanceQuest('auto', 1);
             playClickSound(680);
-            updateHUD(); renderShop(); saveGame();
+            saveGame(); updateHUD(); renderShop();
           }
         };
       });
@@ -458,7 +458,7 @@
           state.money -= up.cost;
           state.boughtUpgrades.push(id);
           playClickSound(800);
-          updateHUD(); renderShop(); saveGame();
+          saveGame(); updateHUD(); renderShop();
         };
       });
       return;
@@ -487,7 +487,7 @@
             q.claimed = true;
             state.money += q.reward;
             playClickSound(840);
-            updateHUD(); renderShop(); saveGame();
+            saveGame(); updateHUD(); renderShop();
           }
         };
       });
@@ -526,7 +526,7 @@
             state.money -= cost;
             state.gtagLevels[pid] = lv + 1;
             playClickSound(720);
-            updateHUD(); renderShop(); saveGame();
+            saveGame(); updateHUD(); renderShop();
           }
         };
       });
@@ -545,7 +545,7 @@
             state.equippedHat = hid;
             playClickSound(780);
           }
-          updateHUD(); renderShop(); saveGame();
+          saveGame(); updateHUD(); renderShop();
         };
       });
     }
@@ -563,9 +563,9 @@
         getColor: () => state.furColor || '#3a86ff',
         getMoneyFormatted: () => fmt(state.money),
         playSound: playClickSound,
-        onEarnMoney: (amt) => { state.money = Math.max(0, state.money + amt); updateHUD(); saveGame(); },
-        onTagBot: () => { state.tags = (state.tags || 0) + 1; advanceQuest('tags', 1); updateHUD(); saveGame(); },
-        onExit: () => { updateHUD(); renderShop(); saveGame(); }
+        onEarnMoney: (amt) => { state.money = Math.max(0, state.money + amt); saveGame(); updateHUD(); },
+        onTagBot: () => { state.tags = (state.tags || 0) + 1; advanceQuest('tags', 1); saveGame(); updateHUD(); },
+        onExit: () => { saveGame(); updateHUD(); renderShop(); }
       });
     }
   }
@@ -599,7 +599,7 @@
       autoBtn.onclick = () => {
         state.autoEnabled = !state.autoEnabled;
         autoBtn.textContent = '🤖 Автокликер: ' + (state.autoEnabled ? 'ВКЛ' : 'ВЫКЛ');
-        updateHUD(); saveGame();
+        saveGame(); updateHUD();
       };
     }
 
@@ -654,20 +654,52 @@
           };
         }
         if (t.includes('Сбросить')) {
-          b.onclick = () => { SAVE_KEYS.forEach(k => localStorage.removeItem(k)); location.reload(); };
+          b.onclick = () => {
+            localStorage.removeItem(MAIN_SAVE_KEY);
+            OLD_KEYS.forEach(k => localStorage.removeItem(k));
+            location.reload();
+          };
         }
       });
     }
   }
 
+  function showOfflineEarningsIfAny(prevSavedTime) {
+    const now = Date.now();
+    const offlineSec = Math.min(3600 * 6, Math.max(0, Math.floor((now - prevSavedTime) / 1000)));
+    const cps = getRawAutoIncome();
+    if (offlineSec >= 15 && cps > 0) {
+      const earned = Math.max(1, Math.floor(offlineSec * cps * 0.125));
+      state.money += earned;
+      saveGame();
+      updateHUD();
+      const tryShow = () => {
+        if (document.getElementById('vr-update-modal')) {
+          setTimeout(tryShow, 800);
+          return;
+        }
+        const mins = Math.max(1, Math.floor(offlineSec / 60));
+        showGameModal(
+          '💰 Офлайн-заработок',
+          `Пока тебя не было (${mins} мин.), твои VR-студии принесли доход:<br><div style="font-size:24px;font-weight:800;color:#16a34a;margin-top:8px;">+$${fmt(earned)}</div>`,
+          'Забрать награду'
+        );
+      };
+      setTimeout(tryShow, 900);
+    }
+  }
+
   function startLoop() {
     loadGame();
+    const prevSaved = state.lastSaved || Date.now();
     checkQuestsTimer();
     initGorillaTagBridge();
     bindUI();
     updateHUD();
     renderShop();
-    processOfflineReward();
+    showOfflineEarningsIfAny(prevSaved);
+
+    window.addEventListener('beforeunload', saveGame);
 
     setInterval(() => {
       const inc = getAutoIncome();
@@ -681,7 +713,6 @@
     }, 250);
 
     setInterval(saveGame, 3000);
-    window.addEventListener('beforeunload', saveGame);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLoop);
