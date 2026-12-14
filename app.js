@@ -3,10 +3,10 @@
   window.__VR_CLICKER_STARTED__ = true;
 
   const SAVE_KEYS = [
-    'vrClickerSave_v10', 'vrClickerSave_v9', 'vrClickerSave_v8',
-    'vrClickerSave_v7', 'vrClickerSave_v6', 'vrClickerSave_v5',
-    'vrClickerSave_v4', 'vrClickerSave_v3', 'vrClickerSave_v2',
-    'vrClickerSave_v1', 'vrClickerSave'
+    'vrClickerSave_v11', 'vrClickerSave_v10', 'vrClickerSave_v9',
+    'vrClickerSave_v8', 'vrClickerSave_v7', 'vrClickerSave_v6',
+    'vrClickerSave_v5', 'vrClickerSave_v4', 'vrClickerSave_v3',
+    'vrClickerSave_v2', 'vrClickerSave_v1', 'vrClickerSave'
   ];
 
   const DEFAULT_HEADSETS = [
@@ -125,6 +125,8 @@
     questsResetAt: 0, quests: []
   };
 
+  let offlineCheckDone = false;
+
   function fmt(n) {
     if (!isFinite(n) || n < 0) return '0';
     if (n < 1000) return Math.floor(n).toString();
@@ -144,13 +146,16 @@
     return Math.max(1, Math.floor(power));
   }
 
-  function getAutoIncome() {
-    if (!state.autoEnabled) return 0;
+  function getRawAutoIncome() {
     let total = 0;
     for (const item of AUTO_ITEMS) {
       total += (state.autoCounts[item.id] || 0) * item.cps;
     }
     return total;
+  }
+
+  function getAutoIncome() {
+    return state.autoEnabled ? getRawAutoIncome() : 0;
   }
 
   function getGTagComputedStats() {
@@ -169,7 +174,7 @@
 
   function generateNewQuests() {
     const shuffled = [...QUEST_POOL].sort(() => Math.random() - 0.5);
-    const scale = Math.max(1, Math.floor(getClickPower() * 0.8 + getAutoIncome() * 0.5));
+    const scale = Math.max(1, Math.floor(getClickPower() * 0.8 + getRawAutoIncome() * 0.5));
     state.quests = shuffled.slice(0, 3).map((q, idx) => ({
       id: 'q_' + Date.now() + '_' + idx,
       type: q.type, title: q.title, desc: q.desc,
@@ -241,7 +246,11 @@
 
   function saveGame() {
     state.lastSaved = Date.now();
-    try { localStorage.setItem(SAVE_KEYS[0], JSON.stringify(state)); } catch (e) {}
+    try {
+      const payload = JSON.stringify(state);
+      localStorage.setItem(SAVE_KEYS[0], payload);
+      localStorage.setItem('vrClickerSave_v10', payload);
+    } catch (e) {}
   }
 
   function loadGame() {
@@ -250,36 +259,67 @@
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.toLowerCase().includes('vrclicker')) allKeys.add(k);
+        if (k && (k.toLowerCase().includes('vrclicker') || k.toLowerCase().includes('save'))) allKeys.add(k);
       }
     } catch (e) {}
+
     for (const key of allKeys) {
       try {
         const raw = localStorage.getItem(key);
         if (!raw || raw[0] !== '{') continue;
         const data = JSON.parse(raw);
         if (data && typeof data.money === 'number') {
-          const score = data.money + (Array.isArray(data.ownedHeadsets) ? data.ownedHeadsets.length * 1000 : 0);
+          const autoSum = data.autoCounts ? Object.values(data.autoCounts).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
+          const upSum = Array.isArray(data.boughtUpgrades) ? data.boughtUpgrades.length : 0;
+          const hsSum = Array.isArray(data.ownedHeadsets) ? data.ownedHeadsets.length : 0;
+          const score = data.money + hsSum * 5000 + autoSum * 2000 + upSum * 3000 + (data.totalClicks || 0);
           if (score > bestScore) { bestScore = score; bestData = data; }
         }
       } catch (e) {}
     }
-    if (bestData) Object.assign(state, bestData);
+
+    if (bestData) {
+      Object.assign(state, bestData);
+    }
     if (!state.gtagLevels) state.gtagLevels = { speed: 0, jump: 0, climb: 0, reach: 0, tagBonus: 0 };
     if (!Array.isArray(state.ownedHats)) state.ownedHats = ['none'];
-    checkQuestsTimer();
+    if (!Array.isArray(state.ownedHeadsets)) state.ownedHeadsets = [0];
+    if (!Array.isArray(state.boughtUpgrades)) state.boughtUpgrades = [];
+    if (!state.autoCounts || typeof state.autoCounts !== 'object') state.autoCounts = {};
   }
 
-  function spawnFloatingText(x, y, text) {
-    const el = document.createElement('div');
-    el.textContent = text;
-    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:#16a34a;font-weight:800;font-size:20px;pointer-events:none;z-index:9999;text-shadow:0 2px 8px rgba(255,255,255,0.9);transition:all 0.75s ease-out;`;
-    document.body.appendChild(el);
-    requestAnimationFrame(() => { el.style.top = (y - 65) + 'px'; el.style.opacity = '0'; });
-    setTimeout(() => el.remove(), 780);
+  function processOfflineReward() {
+    if (offlineCheckDone) return;
+    offlineCheckDone = true;
+    const now = Date.now();
+    const prevSaved = Number(state.lastSaved) || now;
+    const offlineSec = Math.min(3600 * 6, Math.max(0, Math.floor((now - prevSaved) / 1000)));
+    const cps = getRawAutoIncome();
+    if (offlineSec >= 15 && cps > 0) {
+      const earned = Math.max(1, Math.floor(offlineSec * cps * 0.125));
+      state.money += earned;
+      updateHUD();
+      saveGame();
+      const mins = Math.max(1, Math.floor(offlineSec / 60));
+      const timeLabel = offlineSec < 60 ? `${offlineSec} сек.` : `${mins} мин.`;
+      const triggerPopup = () => {
+        if (document.getElementById('vr-update-modal')) {
+          setTimeout(triggerPopup, 600);
+          return;
+        }
+        showGameModal(
+          '💰 Заработок пока тебя не было',
+          `Ты отсутствовал <b>${timeLabel}</b>. Твои VR-студии принесли доход:<br><div style="font-size:26px;font-weight:800;color:#16a34a;margin-top:10px;">+$${fmt(earned)}</div>`,
+          'Забрать награду'
+        );
+      };
+      setTimeout(triggerPopup, 850);
+    } else {
+      saveGame();
+    }
   }
 
-  function ensureGtagTabButton() {
+  function ensureGTagTabExists() {
     const tabsBar = document.querySelector('.tabs');
     if (!tabsBar) return;
     if (!tabsBar.querySelector('[data-tab="gtag"]')) {
@@ -289,6 +329,15 @@
       btn.textContent = '🦍 ГТаг';
       tabsBar.appendChild(btn);
     }
+  }
+
+  function spawnFloatingText(x, y, text) {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:#16a34a;font-weight:800;font-size:20px;pointer-events:none;z-index:9999;text-shadow:0 2px 8px rgba(255,255,255,0.9);transition:all 0.75s ease-out;`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => { el.style.top = (y - 65) + 'px'; el.style.opacity = '0'; });
+    setTimeout(() => el.remove(), 780);
   }
 
   function refreshShopButtonsAffordability() {
@@ -531,7 +580,7 @@
   }
 
   function bindUI() {
-    ensureGtagTabButton();
+    ensureGTagTabExists();
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -613,31 +662,12 @@
 
   function startLoop() {
     loadGame();
+    checkQuestsTimer();
     initGorillaTagBridge();
     bindUI();
     updateHUD();
     renderShop();
-
-    const now = Date.now();
-    const offlineSec = Math.min(3600 * 4, Math.max(0, Math.floor((now - (state.lastSaved || now)) / 1000)));
-    const cps = getAutoIncome();
-    if (offlineSec >= 15 && cps > 0) {
-      const earned = Math.floor(offlineSec * cps * 0.125);
-      if (earned > 0) {
-        state.money += earned;
-        updateHUD();
-        saveGame();
-        setTimeout(() => {
-          if (!document.getElementById('vr-update-modal')) {
-            showGameModal(
-              '💰 Офлайн-заработок',
-              `Пока тебя не было (${Math.floor(offlineSec / 60)} мин.), твои VR-студии заработали:<br><div style="font-size:24px;font-weight:800;color:#16a34a;margin-top:8px;">+$${fmt(earned)}</div>`,
-              'Забрать награду'
-            );
-          }
-        }, 700);
-      }
-    }
+    processOfflineReward();
 
     setInterval(() => {
       const inc = getAutoIncome();
@@ -650,7 +680,8 @@
       checkQuestsTimer();
     }, 250);
 
-    setInterval(saveGame, 5000);
+    setInterval(saveGame, 3000);
+    window.addEventListener('beforeunload', saveGame);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLoop);
