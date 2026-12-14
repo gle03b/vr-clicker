@@ -1,6 +1,6 @@
 (function() {
-  if (window.__VR_CLICKER_STARTED__) return;
-  window.__VR_CLICKER_STARTED__ = true;
+  if (window.__VR_CLICKER_READY__) return;
+  window.__VR_CLICKER_READY__ = true;
 
   const SAVE_KEYS = [
     'vrClickerSave_v10',
@@ -240,21 +240,26 @@
     autoCounts: {},
     boughtUpgrades: [],
     sound: true,
+    nickname: 'Gorilla',
+    gorillaColor: '#3a86ff',
+    sensitivity: 1.0,
+    fov: 80,
     activeTab: 'headsets',
     lastSaved: Date.now()
   };
 
   function fmt(n) {
     if (!isFinite(n)) return '0';
-    if (n < 1000) return Math.floor(n).toString();
+    const sign = n < 0 ? '-' : '';
+    let val = Math.abs(n);
+    if (val < 1000) return sign + Math.floor(val).toString();
     const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
     let u = -1;
-    let val = n;
     while (val >= 1000 && u < units.length - 1) {
       val /= 1000;
       u++;
     }
-    return val.toFixed(val >= 100 ? 1 : 2).replace(/\.00$/, '') + units[u];
+    return sign + val.toFixed(val >= 100 ? 1 : 2).replace(/\.00$/, '') + units[u];
   }
 
   function getClickPower() {
@@ -276,7 +281,7 @@
     return total;
   }
 
-  function playClickSound(freq = 520) {
+  function playSoundEffect(type = 'click') {
     if (!state.sound) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -286,19 +291,20 @@
       if (ctx.state === 'suspended') ctx.resume();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      const freq = type === 'tag' ? 780 : (type === 'win' ? 920 : 540);
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(freq * 1.35, ctx.currentTime + 0.06);
       gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.075);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
-      osc.stop(ctx.currentTime + 0.075);
+      osc.stop(ctx.currentTime + 0.08);
     } catch (e) {}
   }
 
-  function showGameModal(title, htmlBody, btnText = 'Понятно', onClose = null) {
+  function showCustomModal(title, htmlBody, btnText = 'Продолжить', onClose = null) {
     const old = document.getElementById('vr-custom-modal');
     if (old) old.remove();
     const wrap = document.createElement('div');
@@ -318,7 +324,7 @@
     };
   }
 
-  window.showGameModal = showGameModal;
+  window.showGameModal = showCustomModal;
 
   function saveGame() {
     state.lastSaved = Date.now();
@@ -342,28 +348,15 @@
           if (data.autoCounts && typeof data.autoCounts === 'object') state.autoCounts = data.autoCounts;
           if (Array.isArray(data.boughtUpgrades)) state.boughtUpgrades = data.boughtUpgrades;
           if (typeof data.sound === 'boolean') state.sound = data.sound;
+          if (typeof data.nickname === 'string' && data.nickname.trim()) state.nickname = data.nickname;
+          if (typeof data.gorillaColor === 'string') state.gorillaColor = data.gorillaColor;
+          if (typeof data.sensitivity === 'number') state.sensitivity = data.sensitivity;
+          if (typeof data.fov === 'number') state.fov = data.fov;
           if (typeof data.lastSaved === 'number') state.lastSaved = data.lastSaved;
           break;
         }
       } catch (e) {}
     }
-  }
-
-  function syncGlobalBridge() {
-    window.gameState = state;
-    window.saveGame = saveGame;
-    window.formatMoney = fmt;
-    window.addMoney = function(amount) {
-      state.money += amount;
-      updateHUD();
-      saveGame();
-    };
-    window.addTagPoint = function(reward = 50) {
-      state.tags = (state.tags || 0) + 1;
-      state.money += reward;
-      updateHUD();
-      saveGame();
-    };
   }
 
   function spawnFloatingText(x, y, text) {
@@ -378,55 +371,89 @@
     setTimeout(() => el.remove(), 780);
   }
 
+  function findClickContainer() {
+    return document.getElementById('headset-visual') ||
+           document.getElementById('click-target') ||
+           document.getElementById('vr-headset') ||
+           document.getElementById('headset-circle') ||
+           document.querySelector('.headset-circle, .click-area, .vr-circle');
+  }
+
+  function findShopContainer() {
+    const direct = document.getElementById('shop-list') ||
+                   document.getElementById('shop-items') ||
+                   document.getElementById('tab-content') ||
+                   document.getElementById('shop-content') ||
+                   document.querySelector('.shop-list, .shop-items, .tab-content');
+    if (direct) return direct;
+    const mpBox = document.getElementById('multiplayer-panel') ||
+                  Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Игра с другом по коду комнаты') && d.children.length <= 6);
+    if (mpBox && mpBox.parentElement) {
+      let customBox = document.getElementById('vr-dynamic-shop');
+      if (!customBox) {
+        customBox = document.createElement('div');
+        customBox.id = 'vr-dynamic-shop';
+        customBox.style.cssText = 'padding:12px;overflow-y:auto;max-height:calc(100vh - 140px);';
+        mpBox.parentElement.appendChild(customBox);
+      }
+      return customBox;
+    }
+    return null;
+  }
+
   function updateHUD() {
     const hs = HEADSETS[state.equippedHeadset] || HEADSETS[0];
     const cpc = getClickPower();
     const cps = getAutoIncome();
 
-    const moneyEl = document.getElementById('money') || document.getElementById('money-display') || document.querySelector('[data-stat="money"]');
-    if (moneyEl) moneyEl.textContent = '$' + fmt(state.money);
+    const moneyEl = document.getElementById('money') || document.getElementById('money-display');
+    if (moneyEl) moneyEl.textContent = fmt(state.money);
 
-    const cpcEl = document.getElementById('cpc') || document.getElementById('click-power') || document.querySelector('[data-stat="cpc"]');
-    if (cpcEl) cpcEl.textContent = 'За клик: $' + fmt(cpc);
+    const cpcEl = document.getElementById('cpc') || document.getElementById('click-power');
+    if (cpcEl) cpcEl.textContent = fmt(cpc);
 
-    const cpsEl = document.getElementById('cps') || document.getElementById('auto-income') || document.querySelector('[data-stat="cps"]');
-    if (cpsEl) cpsEl.textContent = 'Доход/с: $' + fmt(cps);
+    const cpsEl = document.getElementById('cps') || document.getElementById('auto-income');
+    if (cpsEl) cpsEl.textContent = fmt(cps);
 
-    const tagsEl = document.getElementById('tags-count') || document.querySelector('[data-stat="tags"]');
-    if (tagsEl) tagsEl.textContent = 'Тагов: ' + (state.tags || 0);
+    const tagsEl = document.getElementById('tags') || document.getElementById('tags-count');
+    if (tagsEl) tagsEl.textContent = String(state.tags || 0);
 
     const nameEl = document.getElementById('current-headset-name') || document.getElementById('headset-name');
     if (nameEl) nameEl.textContent = hs.name;
 
-    const hintEl = document.getElementById('click-hint');
-    if (hintEl) hintEl.textContent = 'Нажми по VR-гарнитуре: +$' + fmt(cpc);
+    const hintValEl = document.getElementById('click-value');
+    if (hintValEl) hintValEl.textContent = fmt(cpc);
 
-    const visEl = document.getElementById('headset-visual') || document.getElementById('click-target') || document.getElementById('vr-headset-display');
+    const visEl = findClickContainer();
     if (visEl && visEl.dataset.renderedId !== String(hs.id)) {
       visEl.dataset.renderedId = String(hs.id);
       visEl.innerHTML = hs.svg;
     }
   }
 
-  function getShopContainer() {
-    return document.getElementById('shop-list') ||
-           document.getElementById('tab-content') ||
-           document.getElementById('shop-content') ||
-           document.querySelector('.shop-items') ||
-           document.querySelector('.shop-list');
-  }
-
   function renderShop() {
-    const box = getShopContainer();
+    const box = findShopContainer();
     if (!box) return;
+
+    const mpPanel = document.getElementById('multiplayer-panel') ||
+                    Array.from(document.querySelectorAll('div')).find(d => d.id !== 'vr-dynamic-shop' && d.textContent && d.textContent.includes('Игра с другом по коду комнаты') && d.parentElement === box.parentElement);
+
+    if (state.activeTab === 'multiplayer' && mpPanel) {
+      box.style.display = 'none';
+      mpPanel.style.display = 'block';
+      return;
+    } else {
+      if (mpPanel) mpPanel.style.display = 'none';
+      box.style.display = 'block';
+    }
 
     if (state.activeTab === 'headsets') {
       box.innerHTML = HEADSETS.map(hs => {
         const owned = state.ownedHeadsets.includes(hs.id);
         const equipped = state.equippedHeadset === hs.id;
         const canBuy = state.money >= hs.cost;
-        let btnText = equipped ? 'Надето' : (owned ? 'Надеть' : '$' + fmt(hs.cost));
-        let btnBg = equipped ? '#16a34a' : (owned ? '#0284c7' : (canBuy ? '#0082fb' : '#94a3b8'));
+        const btnText = equipped ? 'Надето' : (owned ? 'Надеть' : '$' + fmt(hs.cost));
+        const btnBg = equipped ? '#16a34a' : (owned ? '#0284c7' : (canBuy ? '#0082fb' : '#94a3b8'));
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px 14px;margin-bottom:10px;gap:12px;">
             <div style="width:52px;height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
@@ -448,12 +475,12 @@
           if (!hs) return;
           if (state.ownedHeadsets.includes(id)) {
             state.equippedHeadset = id;
-            playClickSound(640);
+            playSoundEffect('click');
           } else if (state.money >= hs.cost) {
             state.money -= hs.cost;
             state.ownedHeadsets.push(id);
             state.equippedHeadset = id;
-            playClickSound(760);
+            playSoundEffect('win');
           }
           updateHUD();
           renderShop();
@@ -489,7 +516,7 @@
           if (state.money >= cost) {
             state.money -= cost;
             state.autoCounts[id] = cnt + 1;
-            playClickSound(680);
+            playSoundEffect('click');
             updateHUD();
             renderShop();
             saveGame();
@@ -522,7 +549,7 @@
           if (!up || state.money < up.cost) return;
           state.money -= up.cost;
           state.boughtUpgrades.push(id);
-          playClickSound(800);
+          playSoundEffect('win');
           updateHUD();
           renderShop();
           saveGame();
@@ -556,19 +583,19 @@
       box.innerHTML = `
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
           <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px;">🌐 Онлайн-комнаты Gorilla Tag</div>
-          <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Введи код комнаты, чтобы бегать по лесу вместе с друзьями!</div>
-          <input id="mp-room-input" placeholder="Например: FOREST1" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-bottom:10px;text-transform:uppercase;text-align:center;font-weight:700;"/>
-          <button id="mp-join-btn" style="background:#0082fb;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;width:100%;">Войти в комнату и запустить 3D</button>
+          <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Введи код комнаты или запусти игру, чтобы бегать с ботами.</div>
+          <input id="mp-room-code-inp" placeholder="Например: GT-1234" style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-bottom:10px;text-align:center;font-weight:700;text-transform:uppercase;"/>
+          <button id="mp-go-btn" style="background:#0082fb;color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:700;width:100%;cursor:pointer;">Войти в комнату и запустить 3D</button>
         </div>
       `;
-      const joinBtn = document.getElementById('mp-join-btn');
-      if (joinBtn) {
-        joinBtn.onclick = () => {
-          const code = (document.getElementById('mp-room-input')?.value || 'PUBLIC').trim().toUpperCase();
+      const goBtn = document.getElementById('mp-go-btn');
+      if (goBtn) {
+        goBtn.onclick = () => {
+          const code = (document.getElementById('mp-room-code-inp')?.value || 'GT-0000').trim().toUpperCase();
           if (window.GTagMultiplayer && typeof window.GTagMultiplayer.joinRoom === 'function') {
             window.GTagMultiplayer.joinRoom(code);
           }
-          launchGorillaTag();
+          start3DGorillaTag();
         };
       }
       return;
@@ -580,79 +607,160 @@
       } else {
         box.innerHTML = `
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
-            <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:6px;">🦍 Улучшения Gorilla Tag</div>
-            <div style="font-size:13px;color:#64748b;margin-bottom:12px;">Запусти 3D-режим или обнови <code>gtag_upgrades.js</code> для прокачки перков и шапок.</div>
-            <button id="gtag-tab-play" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">Запустить Gorilla Tag (3D)</button>
+            <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:8px;">🦍 Режим Gorilla Tag (3D)</div>
+            <button id="gtag-tab-launch" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">Играть в Gorilla Tag (3D)</button>
           </div>
         `;
-        const b = document.getElementById('gtag-tab-play');
-        if (b) b.onclick = launchGorillaTag;
+        const b = document.getElementById('gtag-tab-launch');
+        if (b) b.onclick = start3DGorillaTag;
       }
     }
   }
 
-  function launchGorillaTag() {
-    if (window.GTagGame && typeof window.GTagGame.open === 'function') {
-      window.GTagGame.open();
-      return;
-    }
-    if (typeof window.openGorillaTag === 'function') {
-      window.openGorillaTag();
-      return;
-    }
-    if (typeof window.startGorillaTag === 'function') {
-      window.startGorillaTag();
-      return;
-    }
-    const overlay = document.getElementById('gtag-overlay') || document.getElementById('gorilla-tag-overlay');
-    if (overlay) {
-      overlay.style.display = 'flex';
-      return;
-    }
-    showGameModal('🦍 Gorilla Tag (3D)', '3D-модуль леса ещё загружается или не найден файл <b>gtag.js</b>. Попробуй нажать кнопку через пару секунд.');
+  function initGorillaTagBridge() {
+    if (typeof GorillaTag3D === 'undefined' || typeof GorillaTag3D.init !== 'function') return;
+    GorillaTag3D.init({
+      getTagBonus: () => {
+        if (window.GTagUpgrades && typeof window.GTagUpgrades.getBonus === 'function') {
+          return window.GTagUpgrades.getBonus();
+        }
+        return (state.equippedHeadset || 0) * 25;
+      },
+      getGTagStats: () => {
+        if (window.GTagUpgrades && typeof window.GTagUpgrades.getStats === 'function') {
+          return window.GTagUpgrades.getStats();
+        }
+        return { speed: 17.5, jump: 14.8, climb: 12.5, reach: 5.0, hat: 'none' };
+      },
+      getSensitivity: () => (state.sensitivity || 1.0) * 0.0022,
+      getFov: () => state.fov || 80,
+      getGraphicsHigh: () => true,
+      getNickname: () => state.nickname || 'Gorilla',
+      getColor: () => state.gorillaColor || '#3a86ff',
+      getMoneyFormatted: () => fmt(state.money),
+      playSound: (t) => playSoundEffect(t),
+      onEarnMoney: (amt) => {
+        state.money = Math.max(0, state.money + amt);
+        updateHUD();
+        saveGame();
+      },
+      onTagBot: () => {
+        state.tags = (state.tags || 0) + 1;
+        updateHUD();
+        saveGame();
+      },
+      onExit: () => {
+        updateHUD();
+        renderShop();
+        saveGame();
+      }
+    });
   }
 
-  window.launchGorillaTag = launchGorillaTag;
+  function start3DGorillaTag() {
+    if (typeof GorillaTag3D !== 'undefined' && typeof GorillaTag3D.start === 'function') {
+      initGorillaTagBridge();
+      GorillaTag3D.start();
+    } else {
+      showCustomModal('🦍 Gorilla Tag (3D)', '3D-движок загружается. Подожди 2 секунды и нажми кнопку снова.');
+    }
+  }
 
-  function bindTabs() {
-    const tabButtons = document.querySelectorAll('[data-tab], .tab-btn');
-    tabButtons.forEach(btn => {
+  function bindSettingsModal() {
+    const settingsModal = document.getElementById('settings-modal');
+    const settingsBtn = document.getElementById('settings-btn') ||
+                        Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Настройки'));
+
+    if (settingsBtn && settingsModal) {
+      settingsBtn.onclick = () => {
+        const nickInp = document.getElementById('set-nickname') || settingsModal.querySelector('input[type="text"]');
+        const colInp = document.getElementById('set-color') || settingsModal.querySelector('input[type="color"]');
+        const sndInp = document.getElementById('set-sound') || settingsModal.querySelector('input[type="checkbox"]');
+        const sensInp = document.getElementById('set-sens') || settingsModal.querySelectorAll('input[type="range"]')[0];
+        const fovInp = document.getElementById('set-fov') || settingsModal.querySelectorAll('input[type="range"]')[1];
+
+        if (nickInp) nickInp.value = state.nickname || 'Gorilla';
+        if (colInp) colInp.value = state.gorillaColor || '#3a86ff';
+        if (sndInp) sndInp.checked = !!state.sound;
+        if (sensInp) sensInp.value = state.sensitivity || 1.0;
+        if (fovInp) fovInp.value = state.fov || 80;
+
+        settingsModal.style.display = 'flex';
+      };
+
+      const closeBtn = document.getElementById('close-settings') ||
+                       Array.from(settingsModal.querySelectorAll('button')).find(b => b.textContent.includes('✕'));
+      if (closeBtn) {
+        closeBtn.onclick = () => { settingsModal.style.display = 'none'; };
+      }
+
+      const saveBtn = document.getElementById('save-settings') ||
+                      Array.from(settingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сохранить'));
+      if (saveBtn) {
+        saveBtn.onclick = () => {
+          const nickInp = document.getElementById('set-nickname') || settingsModal.querySelector('input[type="text"]');
+          const colInp = document.getElementById('set-color') || settingsModal.querySelector('input[type="color"]');
+          const sndInp = document.getElementById('set-sound') || settingsModal.querySelector('input[type="checkbox"]');
+          const sensInp = document.getElementById('set-sens') || settingsModal.querySelectorAll('input[type="range"]')[0];
+          const fovInp = document.getElementById('set-fov') || settingsModal.querySelectorAll('input[type="range"]')[1];
+
+          if (nickInp && nickInp.value.trim()) state.nickname = nickInp.value.trim();
+          if (colInp) state.gorillaColor = colInp.value;
+          if (sndInp) state.sound = sndInp.checked;
+          if (sensInp) state.sensitivity = parseFloat(sensInp.value) || 1.0;
+          if (fovInp) state.fov = parseInt(fovInp.value, 10) || 80;
+
+          saveGame();
+          settingsModal.style.display = 'none';
+        };
+      }
+
+      const resetBtn = document.getElementById('reset-progress') ||
+                       Array.from(settingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сбросить'));
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          SAVE_KEYS.forEach(k => localStorage.removeItem(k));
+          location.reload();
+        };
+      }
+    }
+  }
+
+  function bindControls() {
+    const tabBtns = Array.from(document.querySelectorAll('[data-tab], .tab-btn, button')).filter(b => {
+      const t = b.textContent.trim();
+      return t.includes('Шлемы') || t.includes('Авто кликер') || t.includes('Улучшения') || t.includes('Задания') || t.includes('Multipleer') || t.includes('Multiplayer') || t.includes('ГТаг');
+    });
+
+    tabBtns.forEach(btn => {
       btn.onclick = () => {
-        tabButtons.forEach(b => b.classList.remove('active'));
+        tabBtns.forEach(x => x.classList.remove('active'));
         btn.classList.add('active');
-        const t = btn.getAttribute('data-tab');
-        if (t) {
-          state.activeTab = t;
-        } else {
-          const txt = btn.textContent.toLowerCase();
-          if (txt.includes('шлем')) state.activeTab = 'headsets';
-          else if (txt.includes('авто')) state.activeTab = 'auto';
-          else if (txt.includes('улучш')) state.activeTab = 'upgrades';
-          else if (txt.includes('задан')) state.activeTab = 'quests';
-          else if (txt.includes('mult')) state.activeTab = 'multiplayer';
-          else if (txt.includes('гтаг') || txt.includes('gtag')) state.activeTab = 'gtag';
-        }
+        const txt = btn.textContent;
+        if (txt.includes('Шлемы')) state.activeTab = 'headsets';
+        else if (txt.includes('Авто')) state.activeTab = 'auto';
+        else if (txt.includes('Улучшения')) state.activeTab = 'upgrades';
+        else if (txt.includes('Задания')) state.activeTab = 'quests';
+        else if (txt.includes('Mult')) state.activeTab = 'multiplayer';
+        else if (txt.includes('ГТаг')) state.activeTab = 'gtag';
         renderShop();
       };
     });
 
     const playBtn = document.getElementById('play-gtag-btn') ||
-                    document.getElementById('open-gtag-btn') ||
-                    Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Gorilla Tag'));
+                    Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Играть в Gorilla Tag'));
     if (playBtn) {
-      playBtn.onclick = launchGorillaTag;
+      playBtn.onclick = start3DGorillaTag;
     }
 
-    const clickZone = document.getElementById('headset-visual') ||
-                      document.getElementById('click-target') ||
-                      document.getElementById('vr-circle');
+    const clickZone = findClickContainer();
     if (clickZone) {
       clickZone.style.cursor = 'pointer';
       clickZone.onclick = (e) => {
         const gain = getClickPower();
         state.money += gain;
         state.totalClicks += 1;
-        playClickSound(540);
+        playSoundEffect('click');
         clickZone.style.transform = 'scale(0.94)';
         setTimeout(() => { clickZone.style.transform = 'scale(1)'; }, 90);
         spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
@@ -661,44 +769,16 @@
       };
     }
 
-    const settingsBtn = document.getElementById('settings-btn') ||
-                        Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Настройки'));
-    if (settingsBtn) {
-      settingsBtn.onclick = () => {
-        showGameModal(
-          '⚙️ Настройки VR Clicker',
-          `<div style="display:flex;flex-direction:column;gap:10px;text-align:left;">
-            <button id="set-sound-btn" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;">🔊 Звук: ${state.sound ? 'ВКЛ' : 'ВЫКЛ'}</button>
-            <button id="set-upd-btn" style="padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;">🔄 Проверить обновления</button>
-          </div>`,
-          'Закрыть'
-        );
-        const sBtn = document.getElementById('set-sound-btn');
-        if (sBtn) {
-          sBtn.onclick = () => {
-            state.sound = !state.sound;
-            sBtn.textContent = '🔊 Звук: ' + (state.sound ? 'ВКЛ' : 'ВЫКЛ');
-            saveGame();
-          };
-        }
-        const uBtn = document.getElementById('set-upd-btn');
-        if (uBtn) {
-          uBtn.onclick = () => {
-            if (window.VRUpdater && typeof window.VRUpdater.check === 'function') {
-              window.VRUpdater.check(true);
-            } else {
-              showGameModal('🔄 Обновления', 'У тебя установлена актуальная версия игры!');
-            }
-          };
-        }
-      };
-    }
+    bindSettingsModal();
   }
 
-  function startLoop() {
+  function boot() {
     loadGame();
-    syncGlobalBridge();
-    bindTabs();
+    window.gameState = state;
+    window.saveGame = saveGame;
+    window.formatMoney = fmt;
+    initGorillaTagBridge();
+    bindControls();
     updateHUD();
     renderShop();
 
@@ -713,7 +793,7 @@
         saveGame();
         setTimeout(() => {
           if (!document.getElementById('vr-update-modal')) {
-            showGameModal(
+            showCustomModal(
               '💰 Офлайн-заработок',
               `Пока тебя не было (${Math.floor(offlineSec / 60)} мин.), твои VR-студии заработали:<br><div style="font-size:24px;font-weight:800;color:#16a34a;margin-top:8px;">+$${fmt(earned)}</div>`,
               'Забрать награду'
@@ -735,8 +815,8 @@
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', startLoop);
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    startLoop();
+    boot();
   }
 })();
