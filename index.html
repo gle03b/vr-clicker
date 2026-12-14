@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>VR Clicker & Gorilla Tag Online</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #e9eef5;
+            color: #1e293b;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #cbd5e1;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-logo {
+            width: 30px; height: 30px;
+            background: linear-gradient(135deg, #0064e0, #0082fb);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 900; font-size: 16px;
+        }
+        header h1 { font-size: 17px; color: #0f172a; font-weight: 700; }
+        .stats-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .stat-box {
+            background: #f1f5f9;
+            padding: 5px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .btn-settings {
+            background: #1e293b;
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-settings:hover { background: #334155; }
+
+        #top-room-banner {
+            display: none;
+            background: linear-gradient(90deg, #0f172a, #1e3a8a);
+            color: #fff;
+            padding: 7px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            border-bottom: 2px solid #38bdf8;
+            z-index: 19;
+        }
+        .code-pill {
+            background: #38bdf8;
+            color: #0f172a;
+            padding: 3px 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+        .btn-copy-code {
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.4);
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .btn-copy-code:hover { background: rgba(255,255,255,0.28); }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .clicker-panel {
+            width: 62%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-right: 1px solid #cbd5e1;
+        }
+        .meta-store-bg {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+        .top-controls {
+            position: absolute;
+            top: 16px;
+            display: flex;
+            gap: 10px;
+            z-index: 5;
+        }
+        .btn-gtag {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.35);
+            transition: transform 0.1s;
+        }
+        .btn-gtag:hover { transform: scale(1.03); }
+        .btn-auto {
+            background: rgba(255, 255, 255, 0.92);
+            color: #0064e0;
+            border: 1.5px solid #0064e0;
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .btn-auto.off { border-color: #dc2626; color: #dc2626; }
+
+        .pedestal-area {
+            position: relative;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 24px;
+        }
+        .headset-title {
+            font-size: 21px;
+            font-weight: 800;
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 6px 20px;
+            border-radius: 20px;
+            border: 1px solid #cbd5e1;
+            margin-bottom: 14px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+        }
+        .vr-target {
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #ffffff 45%, #e2e8f0 100%);
+            border: 4px solid #0082fb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 18px 40px rgba(0, 100, 224, 0.25), inset 0 0 24px rgba(0, 130, 251, 0.14);
+            transition: transform 0.06s;
+        }
+        .vr-target:active { transform: scale(0.93); }
+        .vr-target svg { width: 225px; height: 145px; pointer-events: none; }
+
+        .click-hint {
+            margin-top: 14px;
+            background: rgba(255, 255, 255, 0.92);
+            padding: 6px 16px;
+            border-radius: 12px;
+            color: #334155;
+            font-size: 13.5px;
+            font-weight: 700;
+            border: 1px solid #cbd5e1;
+        }
+
+        .shop-panel {
+            width: 38%;
+            display: flex;
+            flex-direction: column;
+            background: #f8fafc;
+            z-index: 5;
+        }
+        .tabs {
+            display: flex;
+            background: #ffffff;
+            border-bottom: 1px solid #cbd5e1;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px 4px;
+            background: none;
+            border: none;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.15s;
+            white-space: nowrap;
+        }
+        .tab-btn.active {
+            color: #0064e0;
+            background: #eff6ff;
+            border-bottom: 3px solid #0064e0;
+        }
+        .tab-content {
+            flex: 1;
+            padding: 12px;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .tab-content.active { display: flex; }
+        .item-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 9px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        }
+        .item-left { display: flex; align-items: center; gap: 10px; }
+        .item-icon-box {
+            width: 52px; height: 38px;
+            background: #f1f5f9;
+            border-radius: 7px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .item-icon-box svg { width: 46px; height: 30px; }
+        .item-info h3 { font-size: 13.5px; color: #0f172a; margin-bottom: 2px; }
+        .item-info p { font-size: 11.5px; color: #64748b; }
+        .buy-btn {
+            background: #0064e0;
+            color: white;
+            border: none;
+            padding: 7px 11px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            min-width: 92px;
+            flex-shrink: 0;
+        }
+        .buy-btn:hover:not(:disabled) { background: #0050b3; }
+        .buy-btn:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+        .buy-btn.equipped { background: #16a34a; }
+
+        .mp-card {
+            background: #fff;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+        .mp-card h3 { font-size: 14px; color: #0f172a; }
+        .mp-row { display: flex; gap: 6px; align-items: center; }
+        .mp-input {
+            flex: 1;
+            padding: 7px 10px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            outline: none;
+        }
+        .mp-input:focus { border-color: #0064e0; }
+        .btn-mp-create {
+            background: #16a34a;
+            color: #fff;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-mp-join {
+            background: #0064e0;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn-mp-leave {
+            background: #ef4444;
+            color: #fff;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .player-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f1f5f9;
+            padding: 6px 10px;
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+        .color-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 7px; }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+        }
+        .modal-box {
+            background: #ffffff;
+            width: 440px;
+            max-width: 92vw;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.25);
+        }
+        .modal-box h2 { font-size: 18px; margin-bottom: 12px; color: #0f172a; }
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13.5px;
+            gap: 10px;
+        }
+        .nick-input {
+            padding: 6px 10px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 13.5px;
+            font-weight: 600;
+            width: 175px;
+        }
+        .modal-actions {
+            margin-top: 14px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .btn-danger {
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 12.5px;
+        }
+        .btn-primary {
+            background: #0064e0;
+            color: #fff;
+            border: none;
+            padding: 7px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .float-num {
+            position: fixed;
+            color: #16a34a;
+            font-weight: 800;
+            font-size: 20px;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+            z-index: 50;
+            text-shadow: 0 1px 2px rgba(255,255,255,0.9);
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-45px); }
+        }
+
+        #gtag-overlay {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 100;
+            display: none;
+        }
+        #gtag-canvas { width: 100%; height: 100%; display: block; outline: none; }
+        .gtag-hud {
+            position: absolute;
+            top: 16px; left: 16px; right: 16px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            color: #fff;
+        }
+        .hud-box {
+            background: rgba(15, 23, 42, 0.82);
+            border: 2px solid #38bdf8;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 700;
+        }
+        .hud-danger {
+            border-color: #ef4444;
+            background: rgba(127, 29, 29, 0.9);
+            color: #fde047;
+            text-align: center;
+        }
+        .crosshair {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 10px; height: 10px;
+            background: rgba(255,255,255,0.85);
+            border: 2px solid #000;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+        .gtag-controls-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            color: #f1f5f9;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <div class="brand-logo">∞</div>
+        <h1>VR Clicker & Gorilla Tag</h1>
+    </div>
+    <div class="stats-bar">
+        <div class="stat-box">💵 Баланс: $<span id="ui-money">0</span></div>
+        <div class="stat-box">👆 Клик: $<span id="ui-cpc">1</span></div>
+        <div class="stat-box">⚡ Доход/с: $<span id="ui-cps">0</span></div>
+        <div class="stat-box">🦍 Тагов: <span id="ui-tags">0</span></div>
+        <button class="btn-settings" onclick="openSettings()">⚙️ Настройки</button>
+    </div>
+</header>
+
+<div id="top-room-banner">
+    <span>🌐 Твой код комнаты для друга:</span>
+    <span class="code-pill" id="banner-room-code">GT-0000</span>
+    <button class="btn-copy-code" onclick="copyRoomCode()">📋 Скопировать</button>
+    <span id="banner-room-status" style="color:#93c5fd;font-size:12px;">Ожидание игроков...</span>
+</div>
+
+<div class="main-container">
+    <div class="clicker-panel">
+        <svg class="meta-store-bg" viewBox="0 0 900 700" preserveAspectRatio="xMidYMid slice">
+            <defs>
+                <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f8fafc"/>
+                    <stop offset="100%" stop-color="#e2e8f0"/>
+                </linearGradient>
+                <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#cbd5e1"/>
+                    <stop offset="100%" stop-color="#94a3b8"/>
+                </linearGradient>
+                <linearGradient id="screenGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#0f172a"/>
+                    <stop offset="100%" stop-color="#1e3a8a"/>
+                </linearGradient>
+            </defs>
+            <rect width="900" height="510" fill="url(#wallGrad)"/>
+            <polygon points="0,510 900,510 900,700 0,700" fill="url(#floorGrad)"/>
+            <rect x="260" y="36" width="380" height="145" rx="14" fill="url(#screenGrad)" stroke="#cbd5e1" stroke-width="5"/>
+            <text x="450" y="102" text-anchor="middle" fill="#38bdf8" font-family="Segoe UI, sans-serif" font-weight="800" font-size="28" letter-spacing="3">META STORE</text>
+            <text x="450" y="132" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="2">QUEST • TOUCH PLUS • ACCESSORIES</text>
+
+            <rect x="36" y="110" width="185" height="350" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+            <text x="128" y="136" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">TOUCH PLUS</text>
+            <circle cx="96" cy="180" r="18" fill="none" stroke="#1e293b" stroke-width="5"/>
+            <rect x="91" y="196" width="10" height="28" rx="4" fill="#334155"/>
+            <circle cx="160" cy="180" r="18" fill="none" stroke="#1e293b" stroke-width="5"/>
+            <rect x="155" y="196" width="10" height="28" rx="4" fill="#334155"/>
+            <line x1="52" y1="234" x2="205" y2="234" stroke="#94a3b8" stroke-width="3"/>
+
+            <text x="128" y="256" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">CHARGING DOCK</text>
+            <rect x="82" y="298" width="92" height="16" rx="6" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+            <rect x="96" y="270" width="64" height="28" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+            <circle cx="128" cy="306" r="3" fill="#22c55e"/>
+            <line x1="52" y1="326" x2="205" y2="326" stroke="#94a3b8" stroke-width="3"/>
+
+            <text x="128" y="348" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">BASE STATIONS &amp; LINK</text>
+            <rect x="74" y="366" width="38" height="38" rx="6" fill="#0f172a"/>
+            <circle cx="93" cy="385" r="5" fill="#22c55e"/>
+            <circle cx="162" cy="385" r="20" fill="none" stroke="#0064e0" stroke-width="4"/>
+            <line x1="52" y1="420" x2="205" y2="420" stroke="#94a3b8" stroke-width="3"/>
+
+            <rect x="679" y="110" width="185" height="350" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+            <text x="771" y="136" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">ELITE STRAP</text>
+            <path d="M726 196 Q771 150 816 196" fill="none" stroke="#334155" stroke-width="8" stroke-linecap="round"/>
+            <rect x="752" y="190" width="38" height="22" rx="6" fill="#0f172a"/>
+            <line x1="695" y1="234" x2="848" y2="234" stroke="#94a3b8" stroke-width="3"/>
+
+            <text x="771" y="256" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">VR AUDIO HEADPHONES</text>
+            <path d="M742 300 Q771 262 800 300" fill="none" stroke="#1e293b" stroke-width="5"/>
+            <rect x="734" y="294" width="14" height="22" rx="5" fill="#0064e0"/>
+            <rect x="794" y="294" width="14" height="22" rx="5" fill="#0064e0"/>
+            <line x1="695" y1="326" x2="848" y2="326" stroke="#94a3b8" stroke-width="3"/>
+
+            <text x="771" y="348" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">CARRYING CASE</text>
+            <rect x="724" y="364" width="94" height="44" rx="18" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+            <line x1="695" y1="420" x2="848" y2="420" stroke="#94a3b8" stroke-width="3"/>
+
+            <rect x="170" y="485" width="560" height="26" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="3"/>
+            <rect x="220" y="511" width="26" height="155" fill="#cbd5e1"/>
+            <rect x="654" y="511" width="26" height="155" fill="#cbd5e1"/>
+            <rect x="575" y="468" width="44" height="17" rx="5" fill="#0f172a"/>
+            <rect x="630" y="472" width="38" height="13" rx="4" fill="#0064e0"/>
+        </svg>
+
+        <div class="top-controls">
+            <button class="btn-gtag" onmousedown="event.preventDefault()" onclick="startGorillaTag(this)">🦍 Играть в Gorilla Tag (3D)</button>
+            <button class="btn-auto" id="btn-auto-toggle" onmousedown="event.preventDefault()" onclick="toggleAutoClicker()">🤖 Автокликер: ВКЛ</button>
+        </div>
+
+        <div class="pedestal-area">
+            <div class="headset-title" id="ui-headset-name">Google Cardboard</div>
+            <div class="vr-target" id="vr-click-btn" onclick="handleManualClick(event)"></div>
+            <div class="click-hint">Нажми по шлему, чтобы получить $<span id="ui-hint-cpc">1</span></div>
+        </div>
+    </div>
+
+    <div class="shop-panel">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('headsets', this)">🥽 Шлемы</button>
+            <button class="tab-btn" onclick="switchTab('autoclickers', this)">⚡ Авто кликер</button>
+            <button class="tab-btn" onclick="switchTab('upgrades', this)">🚀 Улучшения</button>
+            <button class="tab-btn" onclick="switchTab('quests', this)">📋 Задания</button>
+            <button class="tab-btn" onclick="switchTab('multipleer', this)">🌐 Multipleer</button>
+        </div>
+
+        <div id="tab-headsets" class="tab-content active"></div>
+        <div id="tab-autoclickers" class="tab-content"></div>
+        <div id="tab-upgrades" class="tab-content"></div>
+        <div id="tab-quests" class="tab-content"></div>
+        <div id="tab-multipleer" class="tab-content">
+            <div class="mp-card">
+                <h3>🌐 Онлайн-комната Gorilla Tag</h3>
+                <p style="font-size:12px;color:#64748b;">Создай комнату и передай код другу, или введи код друга для входа. Если в комнате никого нет — появятся боты.</p>
+                <div class="mp-row">
+                    <button class="btn-mp-create" onclick="createOnlineRoom()">+ Создать комнату</button>
+                    <button class="btn-mp-leave" id="btn-mp-leave" style="display:none;" onclick="leaveOnlineRoom()">Выйти</button>
+                </div>
+                <div class="mp-row">
+                    <input type="text" id="mp-join-input" class="mp-input" placeholder="ВВЕДИ КОД (GT-XXXX)" maxlength="10">
+                    <button class="btn-mp-join" onclick="joinOnlineRoom()">Войти</button>
+                </div>
+                <div id="mp-status-box" style="font-size:12.5px;font-weight:700;color:#0064e0;">Статус: Офлайн (игра с ботами)</div>
+            </div>
+
+            <div class="mp-card">
+                <h3>🦍 Игроки в комнате</h3>
+                <div id="mp-players-list" style="display:flex;flex-direction:column;gap:6px;">
+                    <div style="font-size:12px;color:#64748b;">Вы пока не в комнате.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="settings-modal">
+    <div class="modal-box">
+        <h2>⚙️ Настройки игры</h2>
+        <div class="setting-row">
+            <span><b>Твой ник в Gorilla Tag</b></span>
+            <input type="text" id="set-nick" class="nick-input" maxlength="16" placeholder="Ваш ник" onchange="updateSettings()">
+        </div>
+        <div class="setting-row">
+            <span><b>Цвет меха гориллы</b></span>
+            <input type="color" id="set-color" value="#3a86ff" onchange="updateSettings()" style="width:44px;height:30px;border:none;cursor:pointer;">
+        </div>
+        <div class="setting-row">
+            <span><b>Звуковые эффекты</b></span>
+            <input type="checkbox" id="set-sound" checked onchange="updateSettings()">
+        </div>
+        <div class="setting-row">
+            <span><b>Сглаживание 3D (Antialias)</b></span>
+            <input type="checkbox" id="set-graphics" checked onchange="updateSettings()">
+        </div>
+        <div class="setting-row">
+            <span><b>Чувствительность мыши</b></span>
+            <input type="range" id="set-sens" min="1" max="10" value="4" onchange="updateSettings()">
+        </div>
+        <div class="setting-row">
+            <span><b>Угол обзора (FOV)</b></span>
+            <input type="range" id="set-fov" min="65" max="105" value="75" onchange="updateSettings()">
+        </div>
+        <div class="modal-actions">
+            <button class="btn-danger" onclick="resetProgress()">Сбросить весь прогресс</button>
+            <button class="btn-primary" onclick="closeSettings()">Готово</button>
+        </div>
+    </div>
+</div>
+
+<div id="gtag-overlay">
+    <canvas id="gtag-canvas" tabindex="0"></canvas>
+    <div class="crosshair"></div>
+    <div class="gtag-hud">
+        <div class="hud-box" id="hud-round">⏳ Раунд 1: 60 с</div>
+        <div class="hud-box hud-danger" id="hud-warning" style="display:none;">
+            ⚠ ОСОБЫЙ РАУНД: ВСЕ ОХОТЯТСЯ НА ТЕБЯ!<br>
+            Выживи 60с = +$1,500 | Поймают = -$1,000
+        </div>
+        <div class="hud-box">💵 $<span id="hud-money">0</span><br><span id="hud-role" style="font-size:13px;color:#4ade80;">Режим: Водящий</span></div>
+    </div>
+    <div class="gtag-controls-hint">
+        WASD — бег | Space (удерживать у стены) — прыжок и лазание по стенам | ЛКМ — таг | ESC — выход
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="textures.js"></script>
+<script src="headsets.js"></script>
+<script src="gtag_upgrades.js"></script>
+<script src="multiplayer.js"></script>
+<script src="gtag.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
