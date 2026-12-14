@@ -410,6 +410,23 @@
     setTimeout(() => el.remove(), 780);
   }
 
+  function forceMainLayoutVisible() {
+    const playBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('Играть в Gorilla Tag'));
+    if (playBtn) {
+      let cur = playBtn.parentElement;
+      while (cur && cur !== document.body) {
+        if (getComputedStyle(cur).display === 'none') {
+          cur.style.display = 'flex';
+        }
+        cur = cur.parentElement;
+      }
+    }
+    const gtagOverlay = document.getElementById('gtag-overlay');
+    if (gtagOverlay && (!window.GorillaTag3D || !window.GorillaTag3D.isActive())) {
+      gtagOverlay.style.display = 'none';
+    }
+  }
+
   function findCenterCircleElement() {
     const byId = document.getElementById('headset-visual') ||
                  document.getElementById('click-target') ||
@@ -419,9 +436,9 @@
     const all = document.querySelectorAll('div, button');
     for (const el of all) {
       const rect = el.getBoundingClientRect();
-      if (rect.width >= 160 && rect.width <= 360 && Math.abs(rect.width - rect.height) < 25 && rect.left < window.innerWidth * 0.55) {
+      if (rect.width >= 180 && rect.width <= 340 && Math.abs(rect.width - rect.height) < 15 && rect.left < window.innerWidth * 0.5) {
         const br = getComputedStyle(el).borderRadius;
-        if (br && (br.includes('50%') || parseFloat(br) >= 80)) {
+        if (br && (br.includes('50%') || parseFloat(br) >= 90)) {
           return el;
         }
       }
@@ -429,31 +446,29 @@
     return null;
   }
 
-  function findShopListContainer() {
-    const byId = document.getElementById('shop-list') ||
-                 document.getElementById('tab-content') ||
-                 document.getElementById('shop-content') ||
-                 document.getElementById('items-list') ||
-                 document.querySelector('.shop-items') ||
-                 document.querySelector('.shop-list');
-    if (byId) return byId;
+  function getOrCreateShopListContainer() {
+    let existing = document.getElementById('vr-dynamic-shop-list');
+    if (existing) return existing;
 
-    const tabs = document.querySelectorAll('[data-tab], .tab-btn, button');
-    for (const t of tabs) {
-      if (t.textContent && t.textContent.includes('Шлемы')) {
-        let panel = t.parentElement;
-        while (panel && panel !== document.body) {
-          const rect = panel.getBoundingClientRect();
-          if (rect.height > 250 && rect.left > window.innerWidth * 0.35) {
-            const children = Array.from(panel.children);
-            for (const ch of children) {
-              if (!ch.contains(t) && ch.tagName === 'DIV' && !ch.textContent.includes('Игра с другом по коду')) {
-                return ch;
-              }
-            }
+    const tabs = Array.from(document.querySelectorAll('[data-tab], .tab-btn, button')).filter(b => {
+      const t = (b.textContent || '').trim();
+      return t.includes('Шлемы') || t.includes('Авто кликер') || t.includes('Улучшения');
+    });
+
+    if (tabs.length > 0) {
+      const tabBar = tabs[0].parentElement;
+      const rightPanel = tabBar ? tabBar.parentElement : null;
+      if (rightPanel) {
+        Array.from(rightPanel.children).forEach(ch => {
+          if (ch !== tabBar && !ch.textContent.includes('Игра с другом по коду')) {
+            ch.style.display = 'none';
           }
-          panel = panel.parentElement;
-        }
+        });
+        const box = document.createElement('div');
+        box.id = 'vr-dynamic-shop-list';
+        box.style.cssText = 'flex:1;overflow-y:auto;padding:12px 14px;display:block;max-height:calc(100vh - 145px);';
+        rightPanel.appendChild(box);
+        return box;
       }
     }
     return null;
@@ -481,7 +496,7 @@
     } else {
       const spans = document.querySelectorAll('span, div, b');
       for (const s of spans) {
-        if (s.children.length === 0 && /^\$\s*[0-9.,KMBTQaQi]+$/.test(s.textContent.trim()) && s.getBoundingClientRect().top < 90) {
+        if (s.children.length === 0 && /^\$\s*[0-9.,KMBTQaQi]+$/.test(s.textContent.trim()) && s.getBoundingClientRect().top < 80) {
           s.textContent = '$' + fmt(state.money);
           break;
         }
@@ -530,14 +545,19 @@
   }
 
   function renderShop() {
-    const box = findShopListContainer();
+    const box = getOrCreateShopListContainer();
     if (!box) return;
-    box.style.display = 'block';
 
-    const mpBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Игра с другом по коду комнаты') && d.id !== box.id);
-    if (mpBox && mpBox !== box) {
+    const mpBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Игра с другом по коду комнаты') && !d.contains(box));
+    if (mpBox) {
       mpBox.style.display = state.activeTab === 'multiplayer' ? 'block' : 'none';
     }
+
+    if (state.activeTab === 'multiplayer' && mpBox) {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'block';
 
     if (state.activeTab === 'headsets') {
       box.innerHTML = HEADSETS.map(hs => {
@@ -672,10 +692,6 @@
     }
 
     if (state.activeTab === 'multiplayer') {
-      if (mpBox && mpBox !== box) {
-        box.innerHTML = '';
-        return;
-      }
       box.innerHTML = `
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
           <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px;">🌐 Онлайн-комнаты Gorilla Tag</div>
@@ -704,7 +720,7 @@
         box.innerHTML = `
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
             <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:6px;">🦍 Улучшения Gorilla Tag</div>
-            <div style="font-size:13px;color:#64748b;margin-bottom:12px;">Запусти 3D-режим или открой вкладку улучшений для прокачки гориллы.</div>
+            <div style="font-size:13px;color:#64748b;margin-bottom:12px;">Запусти 3D-режим, чтобы бегать, прыгать и лазать по стенам в лесу!</div>
             <button id="gtag-tab-play" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">Запустить Gorilla Tag (3D)</button>
           </div>
         `;
@@ -747,6 +763,7 @@
           saveGame();
         },
         onExit: () => {
+          forceMainLayoutVisible();
           updateHUD();
           renderShop();
           saveGame();
@@ -761,24 +778,21 @@
       GorillaTag3D.start();
       return;
     }
-    if (window.GTagGame && typeof window.GTagGame.open === 'function') {
-      window.GTagGame.open();
-      return;
-    }
     showGameModal('🦍 Gorilla Tag (3D)', '3D-модуль леса ещё загружается. Подожди 2 секунды и нажми кнопку снова!');
   }
 
   window.launchGorillaTag = launchGorillaTag;
 
-  function handleHeadsetClick(e) {
-    const circle = findCenterCircleElement();
-    if (!circle) return;
+  function handleCircleClick(e) {
     const gain = getClickPower();
     state.money += gain;
     state.totalClicks += 1;
     playClickSound(540);
-    circle.style.transform = 'scale(0.94)';
-    setTimeout(() => { circle.style.transform = 'scale(1)'; }, 90);
+    const clickZone = findCenterCircleElement();
+    if (clickZone) {
+      clickZone.style.transform = 'scale(0.94)';
+      setTimeout(() => { clickZone.style.transform = 'scale(1)'; }, 90);
+    }
     spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
     updateHUD();
     renderShop();
@@ -820,7 +834,7 @@
     if (clickZone) {
       clickZone.style.cursor = 'pointer';
       clickZone.style.userSelect = 'none';
-      clickZone.onclick = handleHeadsetClick;
+      clickZone.onclick = handleCircleClick;
     }
 
     const nativeSettingsModal = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Настройки игры') && d.textContent.includes('Цвет меха гориллы'));
@@ -881,10 +895,17 @@
   function startLoop() {
     loadGame();
     syncGlobalBridge();
+    forceMainLayoutVisible();
     initGorillaTagBridge();
     bindUI();
     updateHUD();
     renderShop();
+
+    setTimeout(() => {
+      forceMainLayoutVisible();
+      updateHUD();
+      renderShop();
+    }, 300);
 
     const now = Date.now();
     const offlineSec = Math.min(3600 * 4, Math.max(0, Math.floor((now - (state.lastSaved || now)) / 1000)));
