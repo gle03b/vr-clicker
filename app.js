@@ -12,6 +12,7 @@
     'vrClickerSave_v4',
     'vrClickerSave_v3',
     'vrClickerSave_v2',
+    'vrClickerSave_v1',
     'vrClickerSave'
   ];
 
@@ -244,10 +245,9 @@
     boughtUpgrades: [],
     sound: true,
     nickname: 'Gorilla',
-    gorillaColor: '#3a86ff',
-    mouseSens: 1.0,
+    furColor: '#3a86ff',
+    sensitivity: 1.0,
     fov: 80,
-    autoClickerOn: true,
     activeTab: 'headsets',
     lastSaved: Date.now()
   };
@@ -276,7 +276,6 @@
   }
 
   function getAutoIncome() {
-    if (!state.autoClickerOn) return 0;
     let total = 0;
     for (const item of AUTO_ITEMS) {
       const cnt = state.autoCounts[item.id] || 0;
@@ -285,7 +284,7 @@
     return total;
   }
 
-  function playClickSound(freq = 520) {
+  function playClickSound(typeOrFreq = 520) {
     if (!state.sound) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -293,6 +292,7 @@
       if (!window.__vrAudioCtx) window.__vrAudioCtx = new Ctx();
       const ctx = window.__vrAudioCtx;
       if (ctx.state === 'suspended') ctx.resume();
+      const freq = typeof typeOrFreq === 'number' ? typeOrFreq : (typeOrFreq === 'tag' ? 740 : (typeOrFreq === 'win' ? 880 : 520));
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -337,49 +337,47 @@
   }
 
   function loadGame() {
-    let bestSave = null;
-    for (const key of SAVE_KEYS) {
+    let bestData = null;
+    let bestScore = -1;
+    const allKeys = new Set(SAVE_KEYS);
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.toLowerCase().includes('vrclicker') || k.toLowerCase().includes('vr_clicker') || k.toLowerCase().includes('save'))) {
+          allKeys.add(k);
+        }
+      }
+    } catch (e) {}
+
+    for (const key of allKeys) {
       try {
         const raw = localStorage.getItem(key);
-        if (!raw) continue;
+        if (!raw || raw[0] !== '{') continue;
         const data = JSON.parse(raw);
-        if (data && typeof data === 'object') {
-          if (!bestSave || (data.money || 0) > (bestSave.money || 0) || (Array.isArray(data.ownedHeadsets) && data.ownedHeadsets.length > (bestSave.ownedHeadsets?.length || 0))) {
-            bestSave = data;
+        if (data && typeof data === 'object' && typeof data.money === 'number') {
+          const score = data.money + (Array.isArray(data.ownedHeadsets) ? data.ownedHeadsets.length * 1000 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            bestData = data;
           }
         }
       } catch (e) {}
     }
 
-    if (!bestSave) {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || (!k.toLowerCase().includes('vr') && !k.toLowerCase().includes('clicker'))) continue;
-        try {
-          const data = JSON.parse(localStorage.getItem(k));
-          if (data && typeof data === 'object' && typeof data.money === 'number') {
-            if (!bestSave || data.money > (bestSave.money || 0)) {
-              bestSave = data;
-            }
-          }
-        } catch (e) {}
-      }
-    }
-
-    if (bestSave) {
-      if (typeof bestSave.money === 'number') state.money = bestSave.money;
-      if (typeof bestSave.totalClicks === 'number') state.totalClicks = bestSave.totalClicks;
-      if (typeof bestSave.tags === 'number') state.tags = bestSave.tags;
-      if (typeof bestSave.equippedHeadset === 'number') state.equippedHeadset = bestSave.equippedHeadset;
-      if (Array.isArray(bestSave.ownedHeadsets) && bestSave.ownedHeadsets.length > 0) state.ownedHeadsets = bestSave.ownedHeadsets;
-      if (bestSave.autoCounts && typeof bestSave.autoCounts === 'object') state.autoCounts = bestSave.autoCounts;
-      if (Array.isArray(bestSave.boughtUpgrades)) state.boughtUpgrades = bestSave.boughtUpgrades;
-      if (typeof bestSave.sound === 'boolean') state.sound = bestSave.sound;
-      if (typeof bestSave.nickname === 'string') state.nickname = bestSave.nickname;
-      if (typeof bestSave.gorillaColor === 'string') state.gorillaColor = bestSave.gorillaColor;
-      if (typeof bestSave.mouseSens === 'number') state.mouseSens = bestSave.mouseSens;
-      if (typeof bestSave.fov === 'number') state.fov = bestSave.fov;
-      if (typeof bestSave.lastSaved === 'number') state.lastSaved = bestSave.lastSaved;
+    if (bestData) {
+      if (typeof bestData.money === 'number') state.money = bestData.money;
+      if (typeof bestData.totalClicks === 'number') state.totalClicks = bestData.totalClicks;
+      if (typeof bestData.tags === 'number') state.tags = bestData.tags;
+      if (typeof bestData.equippedHeadset === 'number') state.equippedHeadset = bestData.equippedHeadset;
+      if (Array.isArray(bestData.ownedHeadsets)) state.ownedHeadsets = bestData.ownedHeadsets;
+      if (bestData.autoCounts && typeof bestData.autoCounts === 'object') state.autoCounts = bestData.autoCounts;
+      if (Array.isArray(bestData.boughtUpgrades)) state.boughtUpgrades = bestData.boughtUpgrades;
+      if (typeof bestData.sound === 'boolean') state.sound = bestData.sound;
+      if (typeof bestData.nickname === 'string') state.nickname = bestData.nickname;
+      if (typeof bestData.furColor === 'string') state.furColor = bestData.furColor;
+      if (typeof bestData.sensitivity === 'number') state.sensitivity = bestData.sensitivity;
+      if (typeof bestData.fov === 'number') state.fov = bestData.fov;
+      if (typeof bestData.lastSaved === 'number') state.lastSaved = bestData.lastSaved;
     }
   }
 
@@ -403,7 +401,7 @@
   function spawnFloatingText(x, y, text) {
     const el = document.createElement('div');
     el.textContent = text;
-    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:#16a34a;font-weight:800;font-size:20px;pointer-events:none;z-index:9999;text-shadow:0 2px 8px rgba(255,255,255,0.95);transition:all 0.75s ease-out;`;
+    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;transform:translate(-50%,-50%);color:#16a34a;font-weight:800;font-size:20px;pointer-events:none;z-index:9999;text-shadow:0 2px 8px rgba(255,255,255,0.9);transition:all 0.75s ease-out;`;
     document.body.appendChild(el);
     requestAnimationFrame(() => {
       el.style.top = (y - 65) + 'px';
@@ -413,19 +411,17 @@
   }
 
   function findCenterCircleElement() {
-    const direct = document.getElementById('headset-visual') ||
-                   document.getElementById('click-target') ||
-                   document.getElementById('vr-headset-display') ||
-                   document.getElementById('vr-circle') ||
-                   document.querySelector('.headset-circle, .click-circle, .vr-circle, .headset-preview');
-    if (direct) return direct;
-
-    const allDivs = Array.from(document.querySelectorAll('div, button'));
-    for (const el of allDivs) {
+    const byId = document.getElementById('headset-visual') ||
+                 document.getElementById('click-target') ||
+                 document.getElementById('vr-circle') ||
+                 document.getElementById('vr-headset-display');
+    if (byId) return byId;
+    const all = document.querySelectorAll('div, button');
+    for (const el of all) {
       const rect = el.getBoundingClientRect();
-      if (rect.width >= 160 && rect.width <= 320 && Math.abs(rect.width - rect.height) < 15) {
-        const st = getComputedStyle(el);
-        if (st.borderRadius && (st.borderRadius.includes('50%') || parseFloat(st.borderRadius) >= 80)) {
+      if (rect.width >= 180 && rect.width <= 340 && Math.abs(rect.width - rect.height) < 15 && rect.left < window.innerWidth * 0.5) {
+        const br = getComputedStyle(el).borderRadius;
+        if (br && (br.includes('50%') || parseFloat(br) >= 90)) {
           return el;
         }
       }
@@ -433,14 +429,41 @@
     return null;
   }
 
-  function updateStatBadge(keyword, valueText) {
-    const pills = Array.from(document.querySelectorAll('div, span, button'));
-    for (const el of pills) {
-      if (el.children.length === 0 && el.textContent.includes(keyword)) {
-        el.textContent = valueText;
-        return;
+  function findShopListContainer() {
+    const byId = document.getElementById('shop-list') ||
+                 document.getElementById('tab-content') ||
+                 document.getElementById('shop-content') ||
+                 document.getElementById('items-list') ||
+                 document.querySelector('.shop-items') ||
+                 document.querySelector('.shop-list');
+    if (byId) return byId;
+
+    const tabs = document.querySelectorAll('[data-tab], .tab-btn, button');
+    for (const t of tabs) {
+      if (t.textContent && t.textContent.includes('Шлемы')) {
+        const panel = t.closest('aside, section, div[class*="right"], div[class*="shop"], div[class*="sidebar"]') || t.parentElement?.parentElement;
+        if (panel) {
+          const children = Array.from(panel.children);
+          for (let i = children.length - 1; i >= 0; i--) {
+            if (!children[i].contains(t) && children[i].id !== 'mp-panel' && !children[i].textContent.includes('Игра с другом по коду')) {
+              return children[i];
+            }
+          }
+        }
       }
     }
+    return null;
+  }
+
+  function setStatByText(prefix, newText) {
+    const els = document.querySelectorAll('span, div, b, strong');
+    for (const el of els) {
+      if (el.children.length === 0 && el.textContent && el.textContent.trim().startsWith(prefix)) {
+        el.textContent = newText;
+        return true;
+      }
+    }
+    return false;
   }
 
   function updateHUD() {
@@ -448,39 +471,39 @@
     const cpc = getClickPower();
     const cps = getAutoIncome();
 
-    const moneyEl = document.getElementById('money') || document.getElementById('money-display');
+    const moneyEl = document.getElementById('money') || document.getElementById('money-display') || document.querySelector('[data-stat="money"]');
     if (moneyEl) {
       moneyEl.textContent = '$' + fmt(state.money);
     } else {
-      const pills = Array.from(document.querySelectorAll('div, span'));
-      for (const el of pills) {
-        if (el.children.length === 0 && /^\s*(💵\s*)?\$[\d.,KMBTQaQi\s]+$/.test(el.textContent)) {
-          el.textContent = (el.textContent.includes('💵') ? '💵 $' : '$') + fmt(state.money);
+      const spans = document.querySelectorAll('span, div, b');
+      for (const s of spans) {
+        if (s.children.length === 0 && /^\$\s*[0-9.,KMBTQaQi]+$/.test(s.textContent.trim()) && s.getBoundingClientRect().top < 80) {
+          s.textContent = '$' + fmt(state.money);
           break;
         }
       }
     }
 
-    const cpcEl = document.getElementById('cpc') || document.getElementById('click-power');
+    const cpcEl = document.getElementById('cpc') || document.getElementById('click-power') || document.querySelector('[data-stat="cpc"]');
     if (cpcEl) cpcEl.textContent = 'За клик: $' + fmt(cpc);
-    else updateStatBadge('За клик:', '👆 За клик: $' + fmt(cpc));
+    else setStatByText('За клик:', 'За клик: $' + fmt(cpc));
 
-    const cpsEl = document.getElementById('cps') || document.getElementById('auto-income');
+    const cpsEl = document.getElementById('cps') || document.getElementById('auto-income') || document.querySelector('[data-stat="cps"]');
     if (cpsEl) cpsEl.textContent = 'Доход/с: $' + fmt(cps);
-    else updateStatBadge('Доход/с:', '⚡ Доход/с: $' + fmt(cps));
+    else setStatByText('Доход/с:', 'Доход/с: $' + fmt(cps));
 
-    const tagsEl = document.getElementById('tags-count');
+    const tagsEl = document.getElementById('tags-count') || document.querySelector('[data-stat="tags"]');
     if (tagsEl) tagsEl.textContent = 'Тагов: ' + (state.tags || 0);
-    else updateStatBadge('Тагов:', '🦍 Тагов: ' + (state.tags || 0));
+    else setStatByText('Тагов:', 'Тагов: ' + (state.tags || 0));
 
     const nameEl = document.getElementById('current-headset-name') || document.getElementById('headset-name');
     if (nameEl) {
       nameEl.textContent = hs.name;
     } else {
-      const headings = Array.from(document.querySelectorAll('h1, h2, h3, div'));
-      for (const el of headings) {
-        if (el.children.length === 0 && HEADSETS.some(h => h.name === el.textContent.trim())) {
-          el.textContent = hs.name;
+      const hEls = document.querySelectorAll('h1, h2, h3, div');
+      for (const h of hEls) {
+        if (h.children.length === 0 && HEADSETS.some(x => x.name === h.textContent.trim())) {
+          h.textContent = hs.name;
           break;
         }
       }
@@ -488,7 +511,7 @@
 
     const hintEl = document.getElementById('click-hint');
     if (hintEl) hintEl.textContent = 'Нажми по VR-гарнитуре: +$' + fmt(cpc);
-    else updateStatBadge('Нажми по VR-гарнитуре:', 'Нажми по VR-гарнитуре: +$' + fmt(cpc));
+    else setStatByText('Нажми по VR-гарнитуре:', 'Нажми по VR-гарнитуре: +$' + fmt(cpc));
 
     const visEl = findCenterCircleElement();
     if (visEl) {
@@ -499,34 +522,18 @@
         visEl.dataset.renderedId = String(hs.id);
         visEl.innerHTML = hs.svg;
       }
-      if (!visEl.dataset.clickBound) {
-        visEl.dataset.clickBound = '1';
-        visEl.style.cursor = 'pointer';
-        visEl.addEventListener('click', (e) => {
-          const gain = getClickPower();
-          state.money += gain;
-          state.totalClicks += 1;
-          playClickSound(540);
-          visEl.style.transform = 'scale(0.94)';
-          setTimeout(() => { visEl.style.transform = 'scale(1)'; }, 90);
-          spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
-          updateHUD();
-          renderShop();
-        });
-      }
     }
   }
 
-  function getShopContainer() {
-    return document.getElementById('shop-list') ||
-           document.getElementById('tab-content') ||
-           document.getElementById('shop-content') ||
-           document.querySelector('.shop-items, .shop-list');
-  }
-
   function renderShop() {
-    const box = getShopContainer();
+    const box = findShopListContainer();
     if (!box) return;
+    box.style.display = 'block';
+
+    const mpBox = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Игра с другом по коду комнаты') && d.id !== box.id);
+    if (mpBox && mpBox !== box) {
+      mpBox.style.display = state.activeTab === 'multiplayer' ? 'block' : 'none';
+    }
 
     if (state.activeTab === 'headsets') {
       box.innerHTML = HEADSETS.map(hs => {
@@ -534,7 +541,7 @@
         const equipped = state.equippedHeadset === hs.id;
         const canBuy = state.money >= hs.cost;
         let btnText = equipped ? 'Надето' : (owned ? 'Надеть' : '$' + fmt(hs.cost));
-        let btnBg = equipped ? '#16a34a' : (owned ? '#0082fb' : (canBuy ? '#0082fb' : '#94a3b8'));
+        let btnBg = equipped ? '#16a34a' : (owned ? '#0284c7' : (canBuy ? '#0082fb' : '#94a3b8'));
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px 14px;margin-bottom:10px;gap:12px;">
             <div style="width:52px;height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;">
@@ -661,31 +668,22 @@
     }
 
     if (state.activeTab === 'multiplayer') {
+      if (mpBox && mpBox !== box) {
+        box.innerHTML = '';
+        return;
+      }
       box.innerHTML = `
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
-          <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px;">🌐 Игра с другом по коду комнаты</div>
-          <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Создай комнату или введи код друга, чтобы бегать по лесу вместе!</div>
-          <input id="mp-room-input" placeholder="Например: GT-4821" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-bottom:10px;text-transform:uppercase;text-align:center;font-weight:700;"/>
-          <div style="display:flex;gap:8px;">
-            <button id="mp-create-btn" style="flex:1;background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer;">+ Создать комнату</button>
-            <button id="mp-join-btn" style="flex:1;background:#0082fb;color:#fff;border:none;border-radius:10px;padding:10px;font-weight:700;font-size:13px;cursor:pointer;">Войти</button>
-          </div>
+          <div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:6px;">🌐 Онлайн-комнаты Gorilla Tag</div>
+          <div style="font-size:13px;color:#64748b;margin-bottom:14px;">Введи код комнаты, чтобы бегать по лесу вместе с друзьями!</div>
+          <input id="mp-room-input" placeholder="Например: FOREST1" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;margin-bottom:10px;text-transform:uppercase;text-align:center;font-weight:700;"/>
+          <button id="mp-join-btn" style="background:#0082fb;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;font-size:14px;cursor:pointer;width:100%;">Войти в комнату и запустить 3D</button>
         </div>
       `;
-      const createBtn = document.getElementById('mp-create-btn');
-      if (createBtn) {
-        createBtn.onclick = () => {
-          const code = 'GT-' + Math.floor(1000 + Math.random() * 9000);
-          if (window.GTagMultiplayer && typeof window.GTagMultiplayer.createRoom === 'function') {
-            window.GTagMultiplayer.createRoom(code);
-          }
-          launchGorillaTag();
-        };
-      }
       const joinBtn = document.getElementById('mp-join-btn');
       if (joinBtn) {
         joinBtn.onclick = () => {
-          const code = (document.getElementById('mp-room-input')?.value || 'GT-1000').trim().toUpperCase();
+          const code = (document.getElementById('mp-room-input')?.value || 'PUBLIC').trim().toUpperCase();
           if (window.GTagMultiplayer && typeof window.GTagMultiplayer.joinRoom === 'function') {
             window.GTagMultiplayer.joinRoom(code);
           }
@@ -701,9 +699,9 @@
       } else {
         box.innerHTML = `
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:16px;text-align:center;">
-            <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:6px;">🦍 Gorilla Tag (3D)</div>
-            <div style="font-size:13px;color:#64748b;margin-bottom:12px;">Запускай 3D-лес и зарабатывай деньги за каждый таг!</div>
-            <button id="gtag-tab-play" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">🦍 Играть в Gorilla Tag (3D)</button>
+            <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:6px;">🦍 Улучшения Gorilla Tag</div>
+            <div style="font-size:13px;color:#64748b;margin-bottom:12px;">Запусти 3D-режим или открой вкладку улучшений для прокачки гориллы.</div>
+            <button id="gtag-tab-play" style="background:#16a34a;color:#fff;border:none;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">Запустить Gorilla Tag (3D)</button>
           </div>
         `;
         const b = document.getElementById('gtag-tab-play');
@@ -717,7 +715,7 @@
       GorillaTag3D.init({
         getTagBonus: () => {
           if (window.GTagUpgrades && typeof window.GTagUpgrades.getStats === 'function') {
-            return window.GTagUpgrades.getStats().bonus || 0;
+            return window.GTagUpgrades.getStats().tagBonus || 0;
           }
           return 0;
         },
@@ -727,17 +725,16 @@
           }
           return { speed: 17.0, jump: 14.5, climb: 12.0, reach: 4.8, hat: 'none' };
         },
-        getSensitivity: () => 0.0022 * (state.mouseSens || 1.0),
+        getSensitivity: () => (state.sensitivity || 1.0) * 0.0022,
         getFov: () => state.fov || 80,
         getGraphicsHigh: () => true,
         getNickname: () => state.nickname || 'Gorilla',
-        getColor: () => state.gorillaColor || '#3a86ff',
-        getMoneyFormatted: () => '$' + fmt(state.money),
-        playSound: (type) => playClickSound(type === 'win' ? 780 : 620),
-        onEarnMoney: (amount) => {
-          state.money = Math.max(0, state.money + amount);
+        getColor: () => state.furColor || '#3a86ff',
+        getMoneyFormatted: () => fmt(state.money),
+        playSound: (type) => playClickSound(type),
+        onEarnMoney: (amt) => {
+          state.money = Math.max(0, state.money + amt);
           updateHUD();
-          renderShop();
           saveGame();
         },
         onTagBot: () => {
@@ -760,120 +757,112 @@
       GorillaTag3D.start();
       return;
     }
-    showGameModal('🦍 Gorilla Tag (3D)', 'Не удалось запустить 3D-модуль. Проверь, что файл <b>gtag.js</b> загружен.');
+    if (window.GTagGame && typeof window.GTagGame.open === 'function') {
+      window.GTagGame.open();
+      return;
+    }
+    showGameModal('🦍 Gorilla Tag (3D)', '3D-модуль леса ещё загружается. Подожди 2 секунды и нажми кнопку снова!');
   }
 
   window.launchGorillaTag = launchGorillaTag;
 
-  function ensureGTagTabExists() {
-    const tabsBar = document.querySelector('.tabs, .shop-tabs, [role="tablist"]') ||
-                    document.querySelector('[data-tab]')?.parentElement;
-    if (!tabsBar) return;
-    const hasGtag = Array.from(tabsBar.children).some(el => el.textContent.includes('ГТаг') || el.getAttribute('data-tab') === 'gtag');
-    if (!hasGtag) {
-      const btn = document.createElement('button');
-      btn.className = tabsBar.children[0]?.className || 'tab-btn';
-      btn.classList.remove('active');
-      btn.setAttribute('data-tab', 'gtag');
-      btn.textContent = '🦍 ГТаг';
-      tabsBar.appendChild(btn);
-    }
-  }
-
   function bindUI() {
-    ensureGTagTabExists();
-
-    const tabButtons = document.querySelectorAll('[data-tab], .tab-btn');
+    const tabButtons = document.querySelectorAll('[data-tab], .tab-btn, button');
     tabButtons.forEach(btn => {
-      btn.onclick = () => {
-        tabButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        const t = btn.getAttribute('data-tab');
-        if (t) {
-          state.activeTab = t;
-        } else {
-          const txt = btn.textContent.toLowerCase();
-          if (txt.includes('шлем')) state.activeTab = 'headsets';
+      const txt = (btn.textContent || '').trim().toLowerCase();
+      if (btn.hasAttribute('data-tab') || btn.classList.contains('tab-btn') ||
+          txt.includes('шлемы') || txt.includes('авто кликер') || txt.includes('улучшения') ||
+          txt.includes('задания') || txt.includes('multipleer') || txt.includes('multiplayer') || txt.includes('гтаг')) {
+        if (txt.includes('автокликер: вкл') || txt.includes('автокликер: выкл')) return;
+        btn.onclick = () => {
+          document.querySelectorAll('[data-tab], .tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const t = btn.getAttribute('data-tab');
+          if (t) {
+            state.activeTab = t;
+          } else if (txt.includes('шлем')) state.activeTab = 'headsets';
           else if (txt.includes('авто')) state.activeTab = 'auto';
           else if (txt.includes('улучш')) state.activeTab = 'upgrades';
           else if (txt.includes('задан')) state.activeTab = 'quests';
           else if (txt.includes('mult')) state.activeTab = 'multiplayer';
           else if (txt.includes('гтаг') || txt.includes('gtag')) state.activeTab = 'gtag';
-        }
-        renderShop();
-      };
+          renderShop();
+        };
+      }
     });
 
     const playBtn = document.getElementById('play-gtag-btn') ||
                     document.getElementById('open-gtag-btn') ||
-                    Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Играть в Gorilla Tag'));
+                    Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.includes('Играть в Gorilla Tag'));
     if (playBtn) {
       playBtn.onclick = launchGorillaTag;
     }
 
-    const autoToggleBtn = document.getElementById('auto-toggle-btn') ||
-                          Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Автокликер:'));
-    if (autoToggleBtn) {
-      autoToggleBtn.textContent = '⚡ Автокликер: ' + (state.autoClickerOn ? 'ВКЛ' : 'ВЫКЛ');
-      autoToggleBtn.onclick = () => {
-        state.autoClickerOn = !state.autoClickerOn;
-        autoToggleBtn.textContent = '⚡ Автокликер: ' + (state.autoClickerOn ? 'ВКЛ' : 'ВЫКЛ');
+    const clickZone = findCenterCircleElement();
+    if (clickZone) {
+      clickZone.style.cursor = 'pointer';
+      clickZone.onclick = (e) => {
+        const gain = getClickPower();
+        state.money += gain;
+        state.totalClicks += 1;
+        playClickSound(540);
+        clickZone.style.transform = 'scale(0.94)';
+        setTimeout(() => { clickZone.style.transform = 'scale(1)'; }, 90);
+        spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
         updateHUD();
-        saveGame();
+        renderShop();
       };
     }
 
-    const nativeSettingsModal = document.getElementById('settings-modal');
+    const nativeSettingsModal = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Настройки игры') && d.textContent.includes('Цвет меха гориллы'));
     const settingsBtn = document.getElementById('settings-btn') ||
-                        Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Настройки'));
+                        Array.from(document.querySelectorAll('button')).find(b => b.textContent && b.textContent.trim().includes('Настройки'));
     if (settingsBtn && nativeSettingsModal) {
       settingsBtn.onclick = () => {
-        const nickIn = document.getElementById('set-nick') || nativeSettingsModal.querySelector('input[type="text"]');
-        const colorIn = document.getElementById('set-color') || nativeSettingsModal.querySelector('input[type="color"]');
-        const soundIn = document.getElementById('set-sound') || nativeSettingsModal.querySelector('input[type="checkbox"]');
-        const sensIn = document.getElementById('set-sens') || nativeSettingsModal.querySelectorAll('input[type="range"]')[0];
-        const fovIn = document.getElementById('set-fov') || nativeSettingsModal.querySelectorAll('input[type="range"]')[1];
-
-        if (nickIn) nickIn.value = state.nickname || 'Gorilla';
-        if (colorIn) colorIn.value = state.gorillaColor || '#3a86ff';
-        if (soundIn) soundIn.checked = !!state.sound;
-        if (sensIn) sensIn.value = state.mouseSens || 1.0;
-        if (fovIn) fovIn.value = state.fov || 80;
-
         nativeSettingsModal.style.display = 'flex';
+        const nickIn = nativeSettingsModal.querySelector('input[type="text"]');
+        if (nickIn) nickIn.value = state.nickname || 'Gorilla';
+        const colIn = nativeSettingsModal.querySelector('input[type="color"]');
+        if (colIn) colIn.value = state.furColor || '#3a86ff';
+        const chkIn = nativeSettingsModal.querySelector('input[type="checkbox"]');
+        if (chkIn) chkIn.checked = !!state.sound;
       };
 
-      const closeBtn = document.getElementById('close-settings') || nativeSettingsModal.querySelector('.close-btn, button');
-      if (closeBtn && closeBtn.textContent.includes('✕')) {
-        closeBtn.onclick = () => { nativeSettingsModal.style.display = 'none'; };
-      }
+      const closeX = Array.from(nativeSettingsModal.querySelectorAll('button, span')).find(el => el.textContent.trim() === '✕');
+      if (closeX) closeX.onclick = () => { nativeSettingsModal.style.display = 'none'; };
 
-      const saveSetBtn = document.getElementById('save-settings') ||
-                         Array.from(nativeSettingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сохранить'));
+      const saveSetBtn = Array.from(nativeSettingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сохранить'));
       if (saveSetBtn) {
         saveSetBtn.onclick = () => {
-          const nickIn = document.getElementById('set-nick') || nativeSettingsModal.querySelector('input[type="text"]');
-          const colorIn = document.getElementById('set-color') || nativeSettingsModal.querySelector('input[type="color"]');
-          const soundIn = document.getElementById('set-sound') || nativeSettingsModal.querySelector('input[type="checkbox"]');
-          const sensIn = document.getElementById('set-sens') || nativeSettingsModal.querySelectorAll('input[type="range"]')[0];
-          const fovIn = document.getElementById('set-fov') || nativeSettingsModal.querySelectorAll('input[type="range"]')[1];
-
+          const nickIn = nativeSettingsModal.querySelector('input[type="text"]');
           if (nickIn && nickIn.value.trim()) state.nickname = nickIn.value.trim();
-          if (colorIn) state.gorillaColor = colorIn.value;
-          if (soundIn) state.sound = soundIn.checked;
-          if (sensIn) state.mouseSens = parseFloat(sensIn.value) || 1.0;
-          if (fovIn) state.fov = parseInt(fovIn.value, 10) || 80;
-
+          const colIn = nativeSettingsModal.querySelector('input[type="color"]');
+          if (colIn) state.furColor = colIn.value;
+          const chkIn = nativeSettingsModal.querySelector('input[type="checkbox"]');
+          if (chkIn) state.sound = chkIn.checked;
+          const ranges = nativeSettingsModal.querySelectorAll('input[type="range"], input[type="number"]');
+          if (ranges[0]) state.sensitivity = parseFloat(ranges[0].value) || 1.0;
+          if (ranges[1]) state.fov = parseFloat(ranges[1].value) || 80;
           saveGame();
           nativeSettingsModal.style.display = 'none';
         };
       }
 
-      const resetBtn = document.getElementById('reset-progress') ||
-                       Array.from(nativeSettingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сбросить'));
+      const updSetBtn = Array.from(nativeSettingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Обновления'));
+      if (updSetBtn) {
+        updSetBtn.onclick = () => {
+          if (window.VRUpdater && typeof window.VRUpdater.check === 'function') {
+            window.VRUpdater.check(true);
+          } else {
+            showGameModal('🔄 Обновления', 'У тебя установлена актуальная версия игры!');
+          }
+        };
+      }
+
+      const resetBtn = Array.from(nativeSettingsModal.querySelectorAll('button')).find(b => b.textContent.includes('Сбросить весь прогресс'));
       if (resetBtn) {
         resetBtn.onclick = () => {
-          SAVE_KEYS.forEach(k => localStorage.removeItem(k));
+          SAVE_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
           location.reload();
         };
       }
