@@ -23,7 +23,7 @@
       cost: 0,
       cpc: 1,
       desc: 'Картонный стартовый VR',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <defs>
           <linearGradient id="cbGrad" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#d8a878"/>
@@ -45,7 +45,7 @@
       cost: 120,
       cpc: 3,
       desc: 'Мобильный VR-шлем',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M26 78 Q100 54 174 78" fill="none" stroke="#222" stroke-width="12" stroke-linecap="round"/>
         <rect x="24" y="66" width="152" height="78" rx="22" fill="#f8f9fa" stroke="#ced4da" stroke-width="4"/>
         <rect x="34" y="74" width="132" height="62" rx="16" fill="#161a1d"/>
@@ -59,7 +59,7 @@
       cost: 650,
       cpc: 8,
       desc: 'Первый автономный VR',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M24 85 Q100 45 176 85" fill="none" stroke="#adb5bd" stroke-width="10"/>
         <rect x="26" y="68" width="148" height="76" rx="24" fill="#e9ecef" stroke="#adb5bd" stroke-width="4"/>
         <rect x="34" y="75" width="132" height="62" rx="18" fill="#ced4da"/>
@@ -72,7 +72,7 @@
       cost: 2800,
       cpc: 22,
       desc: 'OLED 4K HDR и трекинг глаз',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <ellipse cx="100" cy="70" rx="76" ry="20" fill="#f8f9fa" stroke="#dee2e6" stroke-width="4"/>
         <rect x="24" y="72" width="152" height="72" rx="30" fill="#ffffff" stroke="#ced4da" stroke-width="4"/>
         <rect x="34" y="82" width="132" height="52" rx="22" fill="#111418"/>
@@ -87,7 +87,7 @@
       cost: 11000,
       cpc: 60,
       desc: 'Легендарный белый шлем',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M22 86 Q100 42 178 86" fill="none" stroke="#dee2e6" stroke-width="11"/>
         <rect x="24" y="66" width="152" height="78" rx="26" fill="#ffffff" stroke="#d0d7de" stroke-width="4"/>
         <circle cx="44" cy="84" r="6" fill="#1f2328"/>
@@ -103,7 +103,7 @@
       cost: 42000,
       cpc: 165,
       desc: 'Цветная смешанная реальность',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M22 88 Q100 42 178 88" fill="none" stroke="#ced4da" stroke-width="11"/>
         <rect x="24" y="68" width="152" height="72" rx="24" fill="#ffffff" stroke="#cbd5e1" stroke-width="4"/>
         <rect x="52" y="84" width="18" height="40" rx="9" fill="#111827"/>
@@ -120,7 +120,7 @@
       cost: 160000,
       cpc: 450,
       desc: '144 Гц и точный трекинг',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M22 86 Q100 38 178 86" fill="none" stroke="#1e293b" stroke-width="12"/>
         <rect x="24" y="66" width="152" height="78" rx="22" fill="#0f172a" stroke="#334155" stroke-width="4"/>
         <rect x="34" y="76" width="132" height="58" rx="16" fill="#1e293b"/>
@@ -136,7 +136,7 @@
       cost: 600000,
       cpc: 1200,
       desc: '5K разрешение для профи',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <rect x="24" y="66" width="152" height="78" rx="24" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="4"/>
         <rect x="34" y="76" width="132" height="58" rx="18" fill="#172554"/>
         <circle cx="66" cy="105" r="12" fill="#0f172a" stroke="#60a5fa" stroke-width="3"/>
@@ -150,7 +150,7 @@
       cost: 2200000,
       cpc: 3400,
       desc: 'Ультралёгкий Micro-OLED VR',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <path d="M20 98 L180 98" stroke="#334155" stroke-width="8"/>
         <rect x="34" y="78" width="132" height="52" rx="20" fill="#090d16" stroke="#475569" stroke-width="4"/>
         <rect x="44" y="86" width="112" height="36" rx="14" fill="#1e1b4b"/>
@@ -163,7 +163,7 @@
       cost: 8500000,
       cpc: 9500,
       desc: 'Ретина-четкость уровня глаза',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <rect x="22" y="64" width="156" height="80" rx="20" fill="#18181b" stroke="#52525b" stroke-width="4"/>
         <circle cx="64" cy="104" r="18" fill="#09090b" stroke="#eab308" stroke-width="3"/>
         <circle cx="136" cy="104" r="18" fill="#09090b" stroke="#eab308" stroke-width="3"/>
@@ -177,7 +177,7 @@
       cost: 32000000,
       cpc: 26000,
       desc: 'Пространственный компьютер',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <defs>
           <linearGradient id="avpGlass" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55"/>
@@ -197,7 +197,7 @@
       cost: 120000000,
       cpc: 75000,
       desc: 'Полное нейропогружение',
-      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;">
+      svg: `<svg viewBox="0 0 200 200" width="195" height="195" style="width:195px;height:195px;display:block;margin:0 auto;pointer-events:none;">
         <rect x="20" y="62" width="160" height="84" rx="30" fill="#090d16" stroke="#00f5d4" stroke-width="5"/>
         <path d="M36 104 L74 104 L88 86 L112 122 L126 104 L164 104" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="round"/>
         <circle cx="100" cy="62" r="7" fill="#f72585"/>
@@ -419,9 +419,9 @@
     const all = document.querySelectorAll('div, button');
     for (const el of all) {
       const rect = el.getBoundingClientRect();
-      if (rect.width >= 180 && rect.width <= 340 && Math.abs(rect.width - rect.height) < 15 && rect.left < window.innerWidth * 0.5) {
+      if (rect.width >= 160 && rect.width <= 360 && Math.abs(rect.width - rect.height) < 25 && rect.left < window.innerWidth * 0.55) {
         const br = getComputedStyle(el).borderRadius;
-        if (br && (br.includes('50%') || parseFloat(br) >= 90)) {
+        if (br && (br.includes('50%') || parseFloat(br) >= 80)) {
           return el;
         }
       }
@@ -441,14 +441,18 @@
     const tabs = document.querySelectorAll('[data-tab], .tab-btn, button');
     for (const t of tabs) {
       if (t.textContent && t.textContent.includes('Шлемы')) {
-        const panel = t.closest('aside, section, div[class*="right"], div[class*="shop"], div[class*="sidebar"]') || t.parentElement?.parentElement;
-        if (panel) {
-          const children = Array.from(panel.children);
-          for (let i = children.length - 1; i >= 0; i--) {
-            if (!children[i].contains(t) && children[i].id !== 'mp-panel' && !children[i].textContent.includes('Игра с другом по коду')) {
-              return children[i];
+        let panel = t.parentElement;
+        while (panel && panel !== document.body) {
+          const rect = panel.getBoundingClientRect();
+          if (rect.height > 250 && rect.left > window.innerWidth * 0.35) {
+            const children = Array.from(panel.children);
+            for (const ch of children) {
+              if (!ch.contains(t) && ch.tagName === 'DIV' && !ch.textContent.includes('Игра с другом по коду')) {
+                return ch;
+              }
             }
           }
+          panel = panel.parentElement;
         }
       }
     }
@@ -477,7 +481,7 @@
     } else {
       const spans = document.querySelectorAll('span, div, b');
       for (const s of spans) {
-        if (s.children.length === 0 && /^\$\s*[0-9.,KMBTQaQi]+$/.test(s.textContent.trim()) && s.getBoundingClientRect().top < 80) {
+        if (s.children.length === 0 && /^\$\s*[0-9.,KMBTQaQi]+$/.test(s.textContent.trim()) && s.getBoundingClientRect().top < 90) {
           s.textContent = '$' + fmt(state.money);
           break;
         }
@@ -766,6 +770,20 @@
 
   window.launchGorillaTag = launchGorillaTag;
 
+  function handleHeadsetClick(e) {
+    const circle = findCenterCircleElement();
+    if (!circle) return;
+    const gain = getClickPower();
+    state.money += gain;
+    state.totalClicks += 1;
+    playClickSound(540);
+    circle.style.transform = 'scale(0.94)';
+    setTimeout(() => { circle.style.transform = 'scale(1)'; }, 90);
+    spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
+    updateHUD();
+    renderShop();
+  }
+
   function bindUI() {
     const tabButtons = document.querySelectorAll('[data-tab], .tab-btn, button');
     tabButtons.forEach(btn => {
@@ -801,17 +819,8 @@
     const clickZone = findCenterCircleElement();
     if (clickZone) {
       clickZone.style.cursor = 'pointer';
-      clickZone.onclick = (e) => {
-        const gain = getClickPower();
-        state.money += gain;
-        state.totalClicks += 1;
-        playClickSound(540);
-        clickZone.style.transform = 'scale(0.94)';
-        setTimeout(() => { clickZone.style.transform = 'scale(1)'; }, 90);
-        spawnFloatingText(e.clientX || window.innerWidth * 0.3, e.clientY || window.innerHeight * 0.55, '+$' + fmt(gain));
-        updateHUD();
-        renderShop();
-      };
+      clickZone.style.userSelect = 'none';
+      clickZone.onclick = handleHeadsetClick;
     }
 
     const nativeSettingsModal = Array.from(document.querySelectorAll('div')).find(d => d.textContent && d.textContent.includes('Настройки игры') && d.textContent.includes('Цвет меха гориллы'));
