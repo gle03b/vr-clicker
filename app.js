@@ -279,6 +279,18 @@
     setTimeout(() => el.remove(), 780);
   }
 
+  function ensureGtagTabButton() {
+    const tabsBar = document.querySelector('.tabs');
+    if (!tabsBar) return;
+    if (!tabsBar.querySelector('[data-tab="gtag"]')) {
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn';
+      btn.setAttribute('data-tab', 'gtag');
+      btn.textContent = '🦍 ГТаг';
+      tabsBar.appendChild(btn);
+    }
+  }
+
   function refreshShopButtonsAffordability() {
     document.querySelectorAll('[data-cost]').forEach(btn => {
       if (btn.dataset.locked === '1') return;
@@ -313,26 +325,6 @@
       visEl.innerHTML = hs.svg;
     }
     refreshShopButtonsAffordability();
-  }
-
-  function ensureGTagTabExists() {
-    const tabsRow = document.querySelector('.tabs');
-    if (!tabsRow) return;
-    if (!tabsRow.querySelector('[data-tab="gtag"]')) {
-      const btn = document.createElement('button');
-      btn.className = 'tab-btn';
-      btn.setAttribute('data-tab', 'gtag');
-      btn.textContent = '🦍 ГТаг';
-      tabsRow.appendChild(btn);
-    }
-    tabsRow.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.onclick = () => {
-        tabsRow.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.activeTab = btn.getAttribute('data-tab') || 'headsets';
-        renderShop();
-      };
-    });
   }
 
   function renderShop() {
@@ -539,7 +531,15 @@
   }
 
   function bindUI() {
-    ensureGTagTabExists();
+    ensureGtagTabButton();
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.getAttribute('data-tab') || 'headsets';
+        renderShop();
+      };
+    });
 
     const playBtn = document.getElementById('play-gtag-btn');
     if (playBtn) playBtn.onclick = launchGorillaTag;
@@ -612,32 +612,31 @@
   }
 
   function startLoop() {
-    const prevSaved = Date.now();
     loadGame();
-    const offlineSec = Math.min(3600 * 4, Math.max(0, Math.floor((prevSaved - (state.lastSaved || prevSaved)) / 1000)));
-    const cps = getAutoIncome();
-    let offlineEarned = 0;
-    if (offlineSec >= 15 && cps > 0) {
-      offlineEarned = Math.floor(offlineSec * cps * 0.5);
-      if (offlineEarned > 0) state.money += offlineEarned;
-    }
-
     initGorillaTagBridge();
     bindUI();
     updateHUD();
     renderShop();
-    saveGame();
 
-    if (offlineEarned > 0) {
-      setTimeout(() => {
-        if (!document.getElementById('vr-update-modal')) {
-          showGameModal(
-            '💰 Офлайн-заработок',
-            `Пока тебя не было (${Math.floor(offlineSec / 60)} мин.), твои VR-студии заработали:<br><div style="font-size:24px;font-weight:800;color:#16a34a;margin-top:8px;">+$${fmt(offlineEarned)}</div>`,
-            'Забрать награду'
-          );
-        }
-      }, 750);
+    const now = Date.now();
+    const offlineSec = Math.min(3600 * 4, Math.max(0, Math.floor((now - (state.lastSaved || now)) / 1000)));
+    const cps = getAutoIncome();
+    if (offlineSec >= 15 && cps > 0) {
+      const earned = Math.floor(offlineSec * cps * 0.125);
+      if (earned > 0) {
+        state.money += earned;
+        updateHUD();
+        saveGame();
+        setTimeout(() => {
+          if (!document.getElementById('vr-update-modal')) {
+            showGameModal(
+              '💰 Офлайн-заработок',
+              `Пока тебя не было (${Math.floor(offlineSec / 60)} мин.), твои VR-студии заработали:<br><div style="font-size:24px;font-weight:800;color:#16a34a;margin-top:8px;">+$${fmt(earned)}</div>`,
+              'Забрать награду'
+            );
+          }
+        }, 700);
+      }
     }
 
     setInterval(() => {
