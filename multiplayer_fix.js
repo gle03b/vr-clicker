@@ -2,8 +2,6 @@
   if (window.__MP_FIX_LOADED__) return;
   window.__MP_FIX_LOADED__ = true;
 
-  let currentRoom = null;
-
   function genCode() {
     return 'GT-' + Math.floor(1000 + Math.random() * 9000);
   }
@@ -24,18 +22,18 @@
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'mp-top-banner';
-      banner.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:8px 18px;border-radius:99px;font-size:13px;font-weight:700;z-index:99990;display:flex;align-items:center;gap:10px;box-shadow:0 8px 20px rgba(22,163,74,0.35);';
+      banner.style.cssText = 'position:fixed;top:62px;left:24px;background:#16a34a;color:#fff;padding:4px 10px;border-radius:99px;font-size:11px;font-weight:700;z-index:99990;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(22,163,74,0.3);';
       document.body.appendChild(banner);
     }
     banner.style.display = 'flex';
-    banner.innerHTML = '<span>🌐 Онлайн-комната активна! Код для друга: <b>' + code + '</b></span>' +
-      '<button id="mp-copy-code-btn" style="background:#fff;color:#16a34a;border:none;border-radius:99px;padding:4px 10px;font-weight:800;font-size:12px;cursor:pointer;">📋 Скопировать</button>';
+    banner.innerHTML = '<span>🌐 Комната: <b>' + code + '</b></span>' +
+      '<button id="mp-copy-code-btn" style="background:#fff;color:#16a34a;border:none;border-radius:99px;padding:2px 7px;font-weight:800;font-size:10px;cursor:pointer;">📋 Копировать</button>';
     const copyBtn = document.getElementById('mp-copy-code-btn');
     if (copyBtn) {
       copyBtn.onclick = () => {
         if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
-        copyBtn.textContent = '✅ Скопировано!';
-        setTimeout(() => { copyBtn.textContent = '📋 Скопировать'; }, 1500);
+        copyBtn.textContent = '✅';
+        setTimeout(() => { copyBtn.textContent = '📋 Копировать'; }, 1400);
       };
     }
   }
@@ -43,7 +41,6 @@
   function connectRoom(code) {
     const clean = (code || '').trim().toUpperCase();
     if (!clean) return;
-    currentRoom = clean;
     setStatus('Статус: В комнате ' + clean + ' (готов к игре)', true);
     showTopBanner(clean);
     try {
