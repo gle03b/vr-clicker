@@ -1,4 +1,4 @@
-// gtag.js - 3D Gorilla Tag (невидимый барьер точно на уровне внутренних стен каньона)
+// gtag.js - 3D ГТаг (Forest + Forest 2.0 1000x1000, умный ИИ ботов, плавная физика без bhop)
 const GorillaTag3D = (() => {
     let active = false;
     let scene = null, camera = null, renderer = null, animId = null, skyMesh = null;
@@ -13,6 +13,9 @@ const GorillaTag3D = (() => {
     let leftArm = null, rightArm = null, swingTime = 0;
     let armMaterial = null;
 
+    let currentMap = 'forest';
+    let currentDiff = 'medium';
+    let mapHalfBound = 114.15;
     let roundNumber = 1;
     let roundTime = 60;
     let roundInterval = null;
@@ -22,15 +25,17 @@ const GorillaTag3D = (() => {
 
     let callbacks = {
         getTagBonus: () => 0,
-        getGTagStats: () => ({ speed: 17.0, jump: 14.5, climb: 12.0, reach: 4.8, hat: 'none' }),
+        getGTagStats: () => ({ speed: 16.5, jump: 14.0, climb: 12.5, reach: 4.8, hat: 'none' }),
         getSensitivity: () => 0.0022,
-        getFov: () => 75,
+        getFov: () => 80,
         getGraphicsHigh: () => true,
         getNickname: () => "Gorilla",
         getColor: () => "#3a86ff",
+        getMoney: () => 0,
         getMoneyFormatted: () => "0",
         playSound: () => {},
         onEarnMoney: () => {},
+        onMultiplyMoney: () => {},
         onTagBot: () => {},
         onExit: () => {}
     };
@@ -38,15 +43,8 @@ const GorillaTag3D = (() => {
     function getSafeRemotePlayers() {
         try {
             if (typeof GTagMultiplayer !== 'undefined') {
-                if (typeof GTagMultiplayer.getRemotePlayers === 'function') {
-                    return GTagMultiplayer.getRemotePlayers() || {};
-                }
-                if (typeof GTagMultiplayer.getPlayers === 'function') {
-                    return GTagMultiplayer.getPlayers() || {};
-                }
-                if (GTagMultiplayer.remotePlayers && typeof GTagMultiplayer.remotePlayers === 'object') {
-                    return GTagMultiplayer.remotePlayers;
-                }
+                if (typeof GTagMultiplayer.getRemotePlayers === 'function') return GTagMultiplayer.getRemotePlayers() || {};
+                if (GTagMultiplayer.remotePlayers && typeof GTagMultiplayer.remotePlayers === 'object') return GTagMultiplayer.remotePlayers;
             }
         } catch (e) {}
         return {};
@@ -59,6 +57,15 @@ const GorillaTag3D = (() => {
             }
         } catch (e) {}
         return false;
+    }
+
+    function isMoneyDisabledInLobby() {
+        try {
+            if (typeof GTagMultiplayer !== 'undefined' && typeof GTagMultiplayer.isInLobby === 'function') {
+                return !!GTagMultiplayer.isInLobby();
+            }
+        } catch (e) {}
+        return isSafeMPConnected();
     }
 
     function showInGameToast(text, isBad = false) {
@@ -76,12 +83,23 @@ const GorillaTag3D = (() => {
         toast.textContent = text;
         toast.style.opacity = '1';
         clearTimeout(hudBannerTimeout);
-        hudBannerTimeout = setTimeout(() => {
-            if (toast) toast.style.opacity = '0';
-        }, 3200);
+        hudBannerTimeout = setTimeout(() => { if (toast) toast.style.opacity = '0'; }, 3200);
     }
 
-    function addColliderBox(x, y, z, w, h, d, material, isWall = true, invisible = false) {
+    function clearSceneWorld() {
+        if (!scene) return;
+        const toRemove = [];
+        scene.children.forEach(obj => {
+            if (obj !== camera && !(obj instanceof THREE.Light)) toRemove.push(obj);
+        });
+        toRemove.forEach(obj => scene.remove(obj));
+        colliders = [];
+        bots = [];
+        remotePlayerMeshes = {};
+        skyMesh = null;
+    }
+
+    function addColliderBox(x, y, z, w, h, d, material, isWall = true, invisible = false, isSlope = false) {
         if (!invisible && material) {
             const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
             mesh.position.set(x, y, z);
@@ -91,10 +109,12 @@ const GorillaTag3D = (() => {
             minX: x - w / 2, maxX: x + w / 2,
             minY: y - h / 2, maxY: y + h / 2,
             minZ: z - d / 2, maxZ: z + d / 2,
-            isWall: isWall
+            isWall: isWall,
+            isSlope: isSlope
         });
     }
 
+    // Плавная наклонная рампа без ступенек и без застреваний (ни на 2 фото, ни для ботов)
     function addSmoothRamp(x, yStart, yEnd, zStart, zEnd, width, thickness, material) {
         const dy = yEnd - yStart;
         const dz = zEnd - zStart;
@@ -106,16 +126,18 @@ const GorillaTag3D = (() => {
         mesh.rotation.x = -angle;
         scene.add(mesh);
 
-        const steps = 22;
+        const steps = 64;
+        const stepLen = Math.abs(dz) / steps + 0.65;
         for (let i = 0; i <= steps; i++) {
             const t = i / steps;
             const sy = yStart + dy * t;
             const sz = zStart + dz * t;
             colliders.push({
                 minX: x - width / 2, maxX: x + width / 2,
-                minY: sy - 2.0, maxY: sy,
-                minZ: sz - 1.5, maxZ: sz + 1.5,
-                isWall: false
+                minY: sy - 2.2, maxY: sy,
+                minZ: sz - stepLen / 2, maxZ: sz + stepLen / 2,
+                isWall: false,
+                isSlope: true
             });
         }
     }
@@ -123,7 +145,6 @@ const GorillaTag3D = (() => {
     function createHatMesh(hatId) {
         const hatGroup = new THREE.Group();
         if (!hatId || hatId === 'none') return hatGroup;
-
         if (hatId === 'tophat') {
             const mat = new THREE.MeshLambertMaterial({ color: 0x111827 });
             const bandMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
@@ -135,7 +156,6 @@ const GorillaTag3D = (() => {
             hatGroup.add(brim, cyl, band);
         } else if (hatId === 'crown') {
             const gold = new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x422006 });
-            const gem = new THREE.MeshLambertMaterial({ color: 0xef4444 });
             const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.50, 0.32, 12), gold);
             ring.position.y = 0.16;
             hatGroup.add(ring);
@@ -145,20 +165,13 @@ const GorillaTag3D = (() => {
                 spike.position.set(Math.cos(a) * 0.46, 0.42, Math.sin(a) * 0.46);
                 hatGroup.add(spike);
             }
-            const jewel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), gem);
-            jewel.position.set(0, 0.18, 0.52);
-            hatGroup.add(jewel);
         } else if (hatId === 'propeller') {
             const capMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
             const bladeMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
             const dome = new THREE.Mesh(new THREE.SphereGeometry(0.54, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.42), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-            visor.position.set(0, 0.02, 0.48);
-            const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), bladeMat);
-            pin.position.y = 0.58;
             const blade = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 0.14), bladeMat);
-            blade.position.y = 0.68;
-            hatGroup.add(dome, visor, pin, blade);
+            blade.position.y = 0.64;
+            hatGroup.add(dome, blade);
         } else if (hatId === 'vr_headset') {
             const white = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
             const dark = new THREE.MeshLambertMaterial({ color: 0x0f172a });
@@ -166,9 +179,7 @@ const GorillaTag3D = (() => {
             visor.position.set(0, -0.35, 0.44);
             const screen = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.32, 0.06), dark);
             screen.position.set(0, -0.35, 0.60);
-            const strap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 1.06), dark);
-            strap.position.set(0, -0.32, 0);
-            hatGroup.add(visor, screen, strap);
+            hatGroup.add(visor, screen);
         } else if (hatId === 'cowboy') {
             const brown = new THREE.MeshLambertMaterial({ color: 0x78350f });
             const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.07, 16), brown);
@@ -188,21 +199,33 @@ const GorillaTag3D = (() => {
         return new THREE.MeshLambertMaterial({ color: fallbackColor });
     }
 
-    function buildOriginalForestMap() {
-        colliders = [];
+    function buildTreeClean(tx, tz, h, barkMat, leavesMat) {
+        // Гладкий ствол без торчащих выступов-коллайдеров снизу (исправляет 1-е фото!)
+        addColliderBox(tx, h / 2, tz, 4.8, h, 4.8, barkMat, true);
+        // Ветки высоко наверху, чтобы не мешать бегу и лазанию у основания
+        addColliderBox(tx + 5, h * 0.72, tz, 7, 1.3, 3.2, barkMat, false);
+        addColliderBox(tx - 5, h * 0.82, tz + 2, 7, 1.3, 3.2, barkMat, false);
+        addColliderBox(tx, h + 2, tz, 22, 7, 22, leavesMat, false);
+    }
 
-        const grassMat = safeMat('grass', 0x3b7a37);
+    function buildForestMap(isBig2) {
+        clearSceneWorld();
+
+        const grassMat = safeMat('grass', isBig2 ? 0x2d6a4f : 0x3b7a37);
         const barkMat = safeMat('bark', 0x5c3a21);
-        const leavesMat = safeMat('leaves', 0xf472b6);
+        const leavesMat = safeMat('leaves', isBig2 ? 0xff758f : 0xf472b6);
         const rockMat = safeMat('rock', 0x6b7280);
         const woodMat = safeMat('wood', 0x92400e);
         const roofMat = safeMat('roof', 0x78350f);
+
+        const arena = isBig2 ? 500 : 122; // Forest 2.0 = 1000x1000 (-500..+500)
+        mapHalfBound = isBig2 ? 491.5 : 114.15;
 
         try {
             if (typeof GameTextures !== 'undefined' && typeof GameTextures.sky === 'function') {
                 const skyTex = GameTextures.sky();
                 if (skyTex) {
-                    const skyGeo = new THREE.SphereGeometry(280, 28, 20);
+                    const skyGeo = new THREE.SphereGeometry(isBig2 ? 850 : 280, 28, 20);
                     const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
                     skyMesh = new THREE.Mesh(skyGeo, skyMat);
                     scene.add(skyMesh);
@@ -210,31 +233,16 @@ const GorillaTag3D = (() => {
             }
         } catch (e) {}
 
-        // Земля Forest
-        addColliderBox(0, -5, 0, 280, 10, 280, grassMat, false);
+        // Земля
+        addColliderBox(0, -5, 0, arena * 2 + 60, 10, arena * 2 + 60, grassMat, false);
 
-        // Внутренние скалы каньона (центр 122, толщина 14 -> внутренняя поверхность ровно на ±115.0)
-        const wallH = 38;
-        const arena = 122;
-        addColliderBox(0, wallH / 2, -arena, arena * 2 + 16, wallH, 14, rockMat, true);
-        addColliderBox(0, wallH / 2, arena, arena * 2 + 16, wallH, 14, rockMat, true);
-        addColliderBox(-arena, wallH / 2, 0, 14, wallH, arena * 2 + 16, rockMat, true);
-        addColliderBox(arena, wallH / 2, 0, 14, wallH, arena * 2 + 16, rockMat, true);
-
-        // НЕВИДИМЫЕ ВНЕШНИЕ СТЕНЫ-БАРЬЕРЫ: поставлены ровно вплотную к стене (±115.05), чтобы можно было подойти вплотную к скале и лазить по ней, но нельзя было залезть на её верхнюю кромку!
-        const barrierCenter = 117.05; // внутренняя грань при толщине 4 будет на 115.05 (на 0.05 дальше видимой стены)
-        const barrierH = 90;
-        addColliderBox(0, barrierH / 2, -barrierCenter, 260, barrierH, 4, null, true, true);
-        addColliderBox(0, barrierH / 2, barrierCenter, 260, barrierH, 4, null, true, true);
-        addColliderBox(-barrierCenter, barrierH / 2, 0, 4, barrierH, 260, null, true, true);
-        addColliderBox(barrierCenter, barrierH / 2, 0, 4, barrierH, 260, null, true, true);
-
-        // НЕВИДИМЫЙ ПОТОЛОК-БАРЬЕР НАВЕРХУ (чуть ниже верхнего края скал, чтобы никто не мог вылезти выше стены)
-        addColliderBox(0, 39.5, 0, 260, 4, 260, null, false, true);
-
-        // Уступы у стен
-        addColliderBox(-109, 7, 0, 12, 14, 76, rockMat, true);
-        addColliderBox(109, 9, -20, 12, 18, 86, rockMat, true);
+        // Внешние скалы каньона
+        const wallH = isBig2 ? 56 : 38;
+        addColliderBox(0, wallH / 2, -arena, arena * 2 + 20, wallH, 14, rockMat, true);
+        addColliderBox(0, wallH / 2, arena, arena * 2 + 20, wallH, 14, rockMat, true);
+        addColliderBox(-arena, wallH / 2, 0, 14, wallH, arena * 2 + 20, rockMat, true);
+        addColliderBox(arena, wallH / 2, 0, 14, wallH, arena * 2 + 20, rockMat, true);
+        addColliderBox(0, wallH + 1.5, 0, arena * 2 + 20, 4, arena * 2 + 20, null, false, true);
 
         // Центральный пень (The Stump)
         addColliderBox(0, 5.5, 0, 24, 11, 24, barkMat, true);
@@ -244,91 +252,109 @@ const GorillaTag3D = (() => {
         addColliderBox(0, 24, 0, 28, 3, 28, barkMat, true);
         addColliderBox(0, 27, 0, 36, 4, 36, leavesMat, false);
 
-        // Гладкий выход-ветка из Пня
-        addSmoothRamp(0, 11.0, 0.0, 11.5, 34.0, 9.5, 1.8, barkMat);
+        // Плавный выход-рампа из Пня (без ступенек)
+        addSmoothRamp(0, 11.0, 0.0, 11.5, 36.0, 10.5, 1.8, barkMat);
 
         // Деревянная рампа (Slide)
-        addSmoothRamp(38, 0.0, 12.0, 26.0, 2.0, 11.0, 1.5, woodMat);
+        addSmoothRamp(38, 0.0, 12.0, 28.0, 2.0, 12.0, 1.5, woodMat);
         addColliderBox(38, 11.2, -3, 12, 1.6, 10, woodMat, false);
 
-        // Домик на дереве №1 и подвесной мост
+        // Домик на дереве №1 и плавный мост
         addColliderBox(-45, 15, -35, 7, 30, 7, barkMat, true);
         addColliderBox(-45, 32, -35, 28, 8, 28, leavesMat, false);
         addColliderBox(-45, 15, -35, 18, 1.5, 18, woodMat, false);
-        addColliderBox(-52, 19, -42, 1.2, 7, 1.2, woodMat, true);
-        addColliderBox(-38, 19, -42, 1.2, 7, 1.2, woodMat, true);
-        addColliderBox(-52, 19, -28, 1.2, 7, 1.2, woodMat, true);
-        addColliderBox(-38, 19, -28, 1.2, 7, 1.2, woodMat, true);
         addColliderBox(-45, 23, -35, 20, 1.5, 20, roofMat, false);
 
-        for (let i = 0; i < 12; i++) {
-            const t = i / 11;
+        for (let i = 0; i < 14; i++) {
+            const t = i / 13;
             const bx = -13 * (1 - t) + (-36) * t;
             const bz = -8 * (1 - t) + (-27) * t;
-            const by = 18 - Math.sin(t * Math.PI) * 1.6;
-            addColliderBox(bx, by, bz, 4.8, 0.9, 4.8, woodMat, false);
+            const by = 18 - Math.sin(t * Math.PI) * 1.4;
+            addColliderBox(bx, by, bz, 5.2, 1.0, 5.2, woodMat, false, false, true);
         }
 
-        // Домик на дереве №2 и мост
+        // Домик на дереве №2
         addColliderBox(55, 16, -45, 7, 32, 7, barkMat, true);
         addColliderBox(55, 34, -45, 30, 8, 30, leavesMat, false);
         addColliderBox(55, 17, -45, 18, 1.5, 18, woodMat, false);
         addColliderBox(55, 24.5, -45, 20, 1.5, 20, roofMat, false);
 
-        for (let i = 0; i < 12; i++) {
-            const t = i / 11;
-            const bx = 42 * (1 - t) + 52 * t;
-            const bz = -6 * (1 - t) + (-36) * t;
-            const by = 12 + t * 5 - Math.sin(t * Math.PI) * 1.1;
-            addColliderBox(bx, by, bz, 4.8, 0.9, 4.8, woodMat, false);
-        }
-
-        // Беседка (Gazebo)
+        // Беседка
         addColliderBox(-55, 0.6, 55, 18, 1.2, 18, woodMat, false);
-        addColliderBox(-62, 5, 48, 1.2, 8, 1.2, woodMat, true);
-        addColliderBox(-48, 5, 48, 1.2, 8, 1.2, woodMat, true);
-        addColliderBox(-62, 5, 62, 1.2, 8, 1.2, woodMat, true);
-        addColliderBox(-48, 5, 62, 1.2, 8, 1.2, woodMat, true);
         addColliderBox(-55, 9.5, 55, 20, 1.5, 20, roofMat, false);
 
-        // Горка
-        addColliderBox(50, 9, 65, 10, 1.5, 10, woodMat, false);
-        addColliderBox(46, 4.5, 61, 1.2, 9, 1.2, woodMat, true);
-        addColliderBox(54, 4.5, 61, 1.2, 9, 1.2, woodMat, true);
-        addColliderBox(46, 4.5, 69, 1.2, 9, 1.2, woodMat, true);
-        addColliderBox(54, 4.5, 69, 1.2, 9, 1.2, woodMat, true);
-        addSmoothRamp(50, 9.0, 0.0, 60.0, 38.0, 6.0, 1.0, woodMat);
-
-        // Деревья на поляне
-        const treeCoords = [
+        // Деревья классического Forest
+        const baseTrees = [
             [-26, 26], [26, 46], [-72, 0], [76, 15],
             [-16, -64], [20, -72], [-80, -70], [80, -75],
             [-80, 80], [80, 80], [0, 78], [-32, -5]
         ];
-        treeCoords.forEach(([tx, tz]) => {
+        baseTrees.forEach(([tx, tz]) => {
             const h = 22 + (Math.abs(tx + tz) % 8);
-            addColliderBox(tx, h / 2, tz, 4.5, h, 4.5, barkMat, true);
-            addColliderBox(tx + 4, h * 0.45, tz, 6, 1.4, 2.5, barkMat, false);
-            addColliderBox(tx - 4, h * 0.68, tz + 2, 6, 1.4, 2.5, barkMat, false);
-            addColliderBox(tx, h + 2, tz, 20, 7, 20, leavesMat, false);
+            buildTreeClean(tx, tz, h, barkMat, leavesMat);
         });
+
+        // Дополнительные огромные зоны для Forest 2.0 (1000x1000)
+        if (isBig2) {
+            const rings = [140, 220, 310, 400];
+            rings.forEach((r, rIdx) => {
+                const count = 14 + rIdx * 4;
+                for (let i = 0; i < count; i++) {
+                    const ang = (i / count) * Math.PI * 2 + rIdx * 0.4;
+                    const tx = Math.round(Math.cos(ang) * r);
+                    const tz = Math.round(Math.sin(ang) * r);
+                    const h = 28 + ((i + rIdx) % 4) * 5;
+                    buildTreeClean(tx, tz, h, barkMat, leavesMat);
+                }
+            });
+
+            // Высокие паркур-башни и рампы в 4 секторах Forest 2.0
+            const sectors = [[-180, -180], [180, -180], [-180, 180], [180, 180]];
+            sectors.forEach(([sx, sz]) => {
+                addColliderBox(sx, 14, sz, 24, 2, 24, woodMat, false);
+                addColliderBox(sx - 10, 7, sz - 10, 2.5, 14, 2.5, barkMat, true);
+                addColliderBox(sx + 10, 7, sz - 10, 2.5, 14, 2.5, barkMat, true);
+                addColliderBox(sx - 10, 7, sz + 10, 2.5, 14, 2.5, barkMat, true);
+                addColliderBox(sx + 10, 7, sz + 10, 2.5, 14, 2.5, barkMat, true);
+                addSmoothRamp(sx, 0.0, 14.0, sz + 38.0, sz + 11.0, 12.0, 1.6, woodMat);
+            });
+        }
     }
 
-    function createNicknameSprite(text, isLava = false) {
+    function createNicknameSprite(text, styleType = 'normal') {
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 128;
         const ctx = canvas.getContext('2d');
 
-        ctx.fillStyle = isLava ? 'rgba(153, 27, 27, 0.85)' : 'rgba(15, 23, 42, 0.78)';
-        ctx.fillRect(46, 24, 420, 80);
+        if (styleType === 'boss') {
+            ctx.shadowColor = '#ff0033';
+            ctx.shadowBlur = 22;
+            ctx.fillStyle = 'rgba(127, 0, 20, 0.92)';
+            ctx.fillRect(36, 20, 440, 88);
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#ff1e56';
+            ctx.strokeRect(36, 20, 440, 88);
+            ctx.fillStyle = '#ffccd5';
+            ctx.font = '900 46px "Segoe UI", sans-serif';
+        } else if (styleType === 'lava') {
+            ctx.fillStyle = 'rgba(153, 27, 27, 0.85)';
+            ctx.fillRect(46, 24, 420, 80);
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#f87171';
+            ctx.strokeRect(46, 24, 420, 80);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 42px "Segoe UI", sans-serif';
+        } else {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.fillRect(46, 24, 420, 80);
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#38bdf8';
+            ctx.strokeRect(46, 24, 420, 80);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 42px "Segoe UI", sans-serif';
+        }
 
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = isLava ? '#f87171' : '#38bdf8';
-        ctx.strokeRect(46, 24, 420, 80);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 42px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(text || 'Gorilla', 256, 65);
@@ -336,24 +362,23 @@ const GorillaTag3D = (() => {
         const tex = new THREE.CanvasTexture(canvas);
         const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
         const sprite = new THREE.Sprite(mat);
-        sprite.scale.set(4.2, 1.05, 1);
-        sprite.position.set(0, 3.85, 0);
+        sprite.scale.set(styleType === 'boss' ? 5.0 : 4.2, styleType === 'boss' ? 1.25 : 1.05, 1);
+        sprite.position.set(0, 3.9, 0);
         return sprite;
     }
 
-    function createGorillaMesh(colorHex, isLava = false, nickText = "Gorilla", hatId = 'none') {
+    function createGorillaMesh(colorHex, styleType = 'normal', nickText = "Gorilla", hatId = 'none') {
         const group = new THREE.Group();
         let furTex = null;
         try {
-            if (typeof GameTextures !== 'undefined' && typeof GameTextures.fur === 'function') {
-                furTex = GameTextures.fur();
-            }
+            if (typeof GameTextures !== 'undefined' && typeof GameTextures.fur === 'function') furTex = GameTextures.fur();
         } catch (e) {}
 
+        const isRed = (styleType === 'lava' || styleType === 'boss');
         const mat = new THREE.MeshLambertMaterial({
             map: furTex,
-            color: isLava ? 0xff3b00 : colorHex,
-            emissive: isLava ? 0x661100 : 0x000000
+            color: styleType === 'boss' ? 0xd90429 : (isRed ? 0xff3b00 : colorHex),
+            emissive: styleType === 'boss' ? 0x800018 : (isRed ? 0x661100 : 0x000000)
         });
         const faceMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
 
@@ -384,14 +409,20 @@ const GorillaTag3D = (() => {
         rArm.rotation.x = -0.35;
         group.add(rArm);
 
-        const nickSprite = createNicknameSprite(nickText, isLava);
+        const nickSprite = createNicknameSprite(nickText, styleType);
         group.add(nickSprite);
 
-        group.userData = { lArm, rArm, mat, nickSprite, hatContainer, currentHat: hatId, nickText, isLava };
+        group.userData = { lArm, rArm, mat, nickSprite, hatContainer, currentHat: hatId, nickText, styleType };
         return group;
     }
 
-    function spawnBots() {
+    function getDiffMultiplier() {
+        if (currentDiff === 'easy') return 0.85;
+        if (currentDiff === 'hard') return 1.22;
+        return 1.02;
+    }
+
+    function spawnBots(customCount = null) {
         clearBots();
         const botConfigs = [
             { color: 0x3a86ff, nick: "JmanCurly_Bot", hat: "propeller" },
@@ -406,25 +437,59 @@ const GorillaTag3D = (() => {
             { color: 0x00f5d4, nick: "Forest_Bot", hat: "cowboy" }
         ];
         const spawnSpots = [
-            [-15, 0.5, 42], [18, 0.5, 45], [-28, 0.5, 32], [28, 0.5, 34],
+            [-18, 0.5, 42], [20, 0.5, 45], [-30, 0.5, 32], [30, 0.5, 34],
             [-45, 16, -35], [55, 18, -45], [-55, 2, 55], [0, 0.5, 62],
             [-35, 0.5, 15], [35, 0.5, 48]
         ];
 
-        for (let i = 0; i < 10; i++) {
-            const cfg = botConfigs[i];
-            const mesh = createGorillaMesh(cfg.color, isHuntedRound, cfg.nick, cfg.hat);
-            const [sx, sy, sz] = spawnSpots[i];
+        const diffMult = getDiffMultiplier();
+        const count = customCount !== null ? customCount : 10;
+
+        for (let i = 0; i < count; i++) {
+            const cfg = botConfigs[i % botConfigs.length];
+            const styleType = isHuntedRound ? 'lava' : 'normal';
+            const mesh = createGorillaMesh(cfg.color, styleType, cfg.nick, cfg.hat);
+            const [sx, sy, sz] = spawnSpots[i % spawnSpots.length];
             mesh.position.set(sx, sy, sz);
             scene.add(mesh);
             bots.push({
                 mesh,
+                isBoss: false,
                 velY: 0,
-                speed: isHuntedRound ? (13.4 + (i % 3) * 0.4) : (12.6 + (i % 3) * 0.5),
+                speed: (isHuntedRound ? 14.5 : 13.6) * diffMult + (i % 3) * 0.4,
                 dir: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(),
-                changeDirTimer: 1 + Math.random() * 2,
-                jumpTimer: 1 + Math.random() * 2,
+                steerBias: (i % 2 === 0 ? 1 : -1),
+                stuckTimer: 0,
+                lastCheckPos: new THREE.Vector3(sx, sy, sz),
+                changeDirTimer: 1 + Math.random() * 1.5,
+                jumpTimer: 0.8 + Math.random() * 1.5,
                 taggedCooldown: 0
+            });
+        }
+
+        // Особые элитные боты tapo4ek и sane4ek на карте Forest 2.0!
+        if (currentMap === 'forest2') {
+            const bosses = [
+                { nick: 'tapo4ek', pos: [-90, 2, 95], hat: 'crown', bias: 1 },
+                { nick: 'sane4ek', pos: [95, 2, -90], hat: 'vr_headset', bias: -1 }
+            ];
+            bosses.forEach((bInfo, idx) => {
+                const mesh = createGorillaMesh(0xd90429, 'boss', bInfo.nick, bInfo.hat);
+                mesh.position.set(bInfo.pos[0], bInfo.pos[1], bInfo.pos[2]);
+                scene.add(mesh);
+                bots.push({
+                    mesh,
+                    isBoss: true,
+                    velY: 0,
+                    speed: 21.5 + idx * 0.8, // Очень быстрые
+                    dir: new THREE.Vector3(1, 0, 0),
+                    steerBias: bInfo.bias,
+                    stuckTimer: 0,
+                    lastCheckPos: new THREE.Vector3(...bInfo.pos),
+                    changeDirTimer: 0.5,
+                    jumpTimer: 0.5,
+                    taggedCooldown: 0
+                });
             });
         }
     }
@@ -438,12 +503,6 @@ const GorillaTag3D = (() => {
         const remoteMap = isSafeMPConnected() ? getSafeRemotePlayers() : {};
         const remoteIds = Object.keys(remoteMap);
 
-        if (remoteIds.length > 0) {
-            if (bots.length > 0) clearBots();
-        } else {
-            if (bots.length === 0) spawnBots();
-        }
-
         Object.keys(remotePlayerMeshes).forEach(id => {
             if (!remoteMap[id]) {
                 scene.remove(remotePlayerMeshes[id]);
@@ -455,26 +514,9 @@ const GorillaTag3D = (() => {
             const p = remoteMap[id];
             let mesh = remotePlayerMeshes[id];
             if (!mesh) {
-                mesh = createGorillaMesh(p.color || "#3a86ff", !!p.isLava, p.nick || "Player", p.hat || 'none');
+                mesh = createGorillaMesh(p.color || "#3a86ff", p.isLava ? 'lava' : 'normal', p.nick || "Player", p.hat || 'none');
                 scene.add(mesh);
                 remotePlayerMeshes[id] = mesh;
-            }
-            if (mesh.userData.nickText !== p.nick || mesh.userData.isLava !== !!p.isLava) {
-                mesh.remove(mesh.userData.nickSprite);
-                mesh.userData.nickSprite = createNicknameSprite(p.nick || "Player", !!p.isLava);
-                mesh.add(mesh.userData.nickSprite);
-                mesh.userData.nickText = p.nick;
-                mesh.userData.isLava = !!p.isLava;
-                mesh.userData.mat.color.set(p.isLava ? 0xff3b00 : (p.color || "#3a86ff"));
-                mesh.userData.mat.emissive.set(p.isLava ? 0x661100 : 0x000000);
-            }
-            if (p.hat && mesh.userData.currentHat !== p.hat) {
-                mesh.remove(mesh.userData.hatContainer);
-                const newHat = createHatMesh(p.hat);
-                newHat.position.set(0, 3.32, 0);
-                mesh.add(newHat);
-                mesh.userData.hatContainer = newHat;
-                mesh.userData.currentHat = p.hat;
             }
             mesh.position.lerp(new THREE.Vector3(p.x, p.y, p.z), 0.35);
             mesh.rotation.y = p.yaw || 0;
@@ -488,7 +530,10 @@ const GorillaTag3D = (() => {
         callbacks = { ...callbacks, ...opts };
     }
 
-    function start() {
+    function start(launchOpts = {}) {
+        currentMap = launchOpts.map || 'forest';
+        currentDiff = launchOpts.difficulty || 'medium';
+
         const overlay = document.getElementById('gtag-overlay');
         if (!overlay) return;
         overlay.style.display = 'block';
@@ -510,11 +555,10 @@ const GorillaTag3D = (() => {
             if (!renderer) {
                 scene = new THREE.Scene();
                 scene.background = new THREE.Color(0xb8739e);
-                scene.fog = new THREE.Fog(0xb8739e, 65, 250);
 
                 const w = window.innerWidth || 1280;
                 const h = window.innerHeight || 720;
-                camera = new THREE.PerspectiveCamera(callbacks.getFov(), w / h, 0.1, 400);
+                camera = new THREE.PerspectiveCamera(callbacks.getFov(), w / h, 0.1, 950);
                 renderer = new THREE.WebGLRenderer({ canvas, antialias: callbacks.getGraphicsHigh() });
                 renderer.setSize(w, h);
                 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -522,14 +566,12 @@ const GorillaTag3D = (() => {
                 const hemi = new THREE.HemisphereLight(0xffd6ec, 0x3b2a3e, 0.95);
                 scene.add(hemi);
                 const dirLight = new THREE.DirectionalLight(0xffcce6, 0.85);
-                dirLight.position.set(60, 120, 40);
+                dirLight.position.set(80, 160, 60);
                 scene.add(dirLight);
 
                 let furTex = null;
                 try {
-                    if (typeof GameTextures !== 'undefined' && typeof GameTextures.fur === 'function') {
-                        furTex = GameTextures.fur();
-                    }
+                    if (typeof GameTextures !== 'undefined' && typeof GameTextures.fur === 'function') furTex = GameTextures.fur();
                 } catch (e) {}
 
                 armMaterial = new THREE.MeshLambertMaterial({ map: furTex, color: callbacks.getColor() });
@@ -540,13 +582,13 @@ const GorillaTag3D = (() => {
                 camera.add(leftArm);
                 camera.add(rightArm);
                 scene.add(camera);
-
-                buildOriginalForestMap();
             }
 
-            if (armMaterial) {
-                armMaterial.color.set(isHuntedRound ? "#ff3b00" : callbacks.getColor());
-            }
+            const isBig2 = (currentMap === 'forest2');
+            scene.fog = new THREE.Fog(0xb8739e, isBig2 ? 120 : 65, isBig2 ? 520 : 250);
+            buildForestMap(isBig2);
+
+            if (armMaterial) armMaterial.color.set(isHuntedRound ? "#ff3b00" : callbacks.getColor());
             camera.fov = callbacks.getFov();
             camera.aspect = (window.innerWidth || 1280) / (window.innerHeight || 720);
             camera.updateProjectionMatrix();
@@ -574,30 +616,37 @@ const GorillaTag3D = (() => {
         yaw = Math.PI;
         pitch = 0;
 
-        if (armMaterial) {
-            armMaterial.color.set(isHuntedRound ? "#ff3b00" : callbacks.getColor());
-        }
+        if (armMaterial) armMaterial.color.set(isHuntedRound ? "#ff3b00" : callbacks.getColor());
 
         const warnEl = document.getElementById('hud-warning');
         const roleEl = document.getElementById('hud-role');
-        const tagReward = 100 + callbacks.getTagBonus();
+        const mapMult = currentMap === 'forest2' ? 2.5 : 1.0;
+        const tagReward = Math.round((100 + callbacks.getTagBonus()) * mapMult);
 
-        if (isHuntedRound) {
+        if (isMoneyDisabledInLobby()) {
+            warnEl.style.display = 'none';
+            roleEl.textContent = "Лобби-режим (деньги в лобби отключены)";
+            roleEl.style.color = "#38bdf8";
+        } else if (isHuntedRound) {
             warnEl.style.display = 'block';
             roleEl.textContent = "Режим: УБЕГАЙ ОТ ЛАВА-ГОРИЛЛ!";
             roleEl.style.color = "#ff4d6d";
         } else {
             warnEl.style.display = 'none';
-            roleEl.textContent = "Режим: Водящий (+$" + tagReward + " за таг)";
+            const bossHint = currentMap === 'forest2' ? " | Боссы tapo4ek и sane4ek: x1.5 к балансу!" : "";
+            roleEl.textContent = `Режим: Водящий (+$${tagReward} за таг${bossHint})`;
             roleEl.style.color = "#4ade80";
         }
 
-        const hasRemote = Object.keys(getSafeRemotePlayers()).length > 0;
-        if (!hasRemote) {
-            spawnBots();
-        } else {
-            clearBots();
+        let botCount = 10;
+        if (typeof GTagMultiplayer !== 'undefined' && typeof GTagMultiplayer.getLobbyConfig === 'function') {
+            const lCfg = GTagMultiplayer.getLobbyConfig();
+            if (lCfg && lCfg.active) {
+                botCount = lCfg.withBots ? 6 : 0;
+                if (lCfg.botDiff) currentDiff = lCfg.botDiff;
+            }
         }
+        spawnBots(botCount);
         updateHUD();
 
         clearInterval(roundInterval);
@@ -607,8 +656,8 @@ const GorillaTag3D = (() => {
             updateHUD();
 
             if (roundTime <= 0) {
-                if (isHuntedRound) {
-                    const survReward = 1500 + callbacks.getTagBonus() * 2;
+                if (isHuntedRound && !isMoneyDisabledInLobby()) {
+                    const survReward = Math.round((1500 + callbacks.getTagBonus() * 2) * mapMult);
                     callbacks.onEarnMoney(survReward);
                     callbacks.playSound('win');
                     showInGameToast("Ты выжил 60 секунд! Награда: +$" + survReward, false);
@@ -633,15 +682,15 @@ const GorillaTag3D = (() => {
     }
 
     function updateHUD() {
-        const hasRemote = Object.keys(getSafeRemotePlayers()).length > 0;
-        const modeLabel = hasRemote ? "Онлайн" : "Боты (комната пуста)";
-        document.getElementById('hud-round').textContent = `⏳ Раунд ${roundNumber}: ${roundTime} с | ${modeLabel} | ${callbacks.getNickname()}`;
+        const mapName = currentMap === 'forest2' ? 'Forest 2.0 (x2.5)' : 'Forest';
+        document.getElementById('hud-round').textContent = `⏳ Раунд ${roundNumber}: ${roundTime} с | ${mapName} | ${callbacks.getNickname()}`;
         document.getElementById('hud-money').textContent = callbacks.getMoneyFormatted();
     }
 
     function moveAndCollideAxis(pos, radius, height, dx, dy, dz) {
         let grounded = false;
         let touchingWall = false;
+        const stepUpHeight = 0.72; // Плавный подъём на любые рампы и ступеньки без застревания
 
         if (dx !== 0) {
             pos.x += dx;
@@ -650,9 +699,15 @@ const GorillaTag3D = (() => {
                 if (pos.x + radius > c.minX && pos.x - radius < c.maxX &&
                     pos.z + radius > c.minZ && pos.z - radius < c.maxZ &&
                     pos.y + height > c.minY + 0.05 && pos.y < c.maxY - 0.05) {
-                    if (dx > 0) pos.x = c.minX - radius;
-                    else pos.x = c.maxX + radius;
-                    if (c.isWall) touchingWall = true;
+                    const diffY = c.maxY - pos.y;
+                    if (diffY > 0 && diffY <= stepUpHeight) {
+                        pos.y = c.maxY;
+                        grounded = true;
+                    } else {
+                        if (dx > 0) pos.x = c.minX - radius;
+                        else pos.x = c.maxX + radius;
+                        if (c.isWall) touchingWall = true;
+                    }
                 }
             }
         }
@@ -664,9 +719,15 @@ const GorillaTag3D = (() => {
                 if (pos.x + radius > c.minX && pos.x - radius < c.maxX &&
                     pos.z + radius > c.minZ && pos.z - radius < c.maxZ &&
                     pos.y + height > c.minY + 0.05 && pos.y < c.maxY - 0.05) {
-                    if (dz > 0) pos.z = c.minZ - radius;
-                    else pos.z = c.maxZ + radius;
-                    if (c.isWall) touchingWall = true;
+                    const diffY = c.maxY - pos.y;
+                    if (diffY > 0 && diffY <= stepUpHeight) {
+                        pos.y = c.maxY;
+                        grounded = true;
+                    } else {
+                        if (dz > 0) pos.z = c.minZ - radius;
+                        else pos.z = c.maxZ + radius;
+                        if (c.isWall) touchingWall = true;
+                    }
                 }
             }
         }
@@ -688,12 +749,12 @@ const GorillaTag3D = (() => {
             }
         }
 
-        // Ограничитель точно по внутренней грани скал (±115.0 - 0.85 = ±114.15)
-        if (pos.x < -114.15) { pos.x = -114.15; touchingWall = true; }
-        if (pos.x > 114.15) { pos.x = 114.15; touchingWall = true; }
-        if (pos.z < -114.15) { pos.z = -114.15; touchingWall = true; }
-        if (pos.z > 114.15) { pos.z = 114.15; touchingWall = true; }
-        if (pos.y > 35.3) { pos.y = 35.3; }
+        const maxYLimit = currentMap === 'forest2' ? 53.0 : 35.3;
+        if (pos.x < -mapHalfBound) { pos.x = -mapHalfBound; touchingWall = true; }
+        if (pos.x > mapHalfBound) { pos.x = mapHalfBound; touchingWall = true; }
+        if (pos.z < -mapHalfBound) { pos.z = -mapHalfBound; touchingWall = true; }
+        if (pos.z > mapHalfBound) { pos.z = mapHalfBound; touchingWall = true; }
+        if (pos.y > maxYLimit) pos.y = maxYLimit;
         if (pos.y < 0) { pos.y = 0; grounded = true; }
 
         return { grounded, touchingWall };
@@ -721,7 +782,9 @@ const GorillaTag3D = (() => {
         lastTime = now;
 
         const stats = callbacks.getGTagStats();
-        const moveSpeed = stats.speed || 17.0;
+        const maxSpeed = stats.speed || 16.5;
+
+        // Новая честная физика без распрыжки (bhop): плавный разгон и мгновенное гашение инерции
         let forward = 0, right = 0;
         if (keys['KeyW']) forward -= 1;
         if (keys['KeyS']) forward += 1;
@@ -730,15 +793,29 @@ const GorillaTag3D = (() => {
 
         const sinY = Math.sin(yaw);
         const cosY = Math.cos(yaw);
-        let moveX = (right * cosY + forward * sinY);
-        let moveZ = (-right * sinY + forward * cosY);
-        const len = Math.hypot(moveX, moveZ);
-        if (len > 0) {
-            moveX = (moveX / len) * moveSpeed;
-            moveZ = (moveZ / len) * moveSpeed;
-            swingTime += dt * 12;
+        let wishX = (right * cosY + forward * sinY);
+        let wishZ = (-right * sinY + forward * cosY);
+        const wishLen = Math.hypot(wishX, wishZ);
+
+        if (wishLen > 0) {
+            wishX = (wishX / wishLen) * maxSpeed;
+            wishZ = (wishZ / wishLen) * maxSpeed;
+            const accel = onGround ? 18.0 : 8.5;
+            playerVel.x += (wishX - playerVel.x) * Math.min(1, accel * dt);
+            playerVel.z += (wishZ - playerVel.z) * Math.min(1, accel * dt);
+            swingTime += dt * 11;
         } else {
+            const friction = onGround ? 16.0 : 4.0;
+            playerVel.x -= playerVel.x * Math.min(1, friction * dt);
+            playerVel.z -= playerVel.z * Math.min(1, friction * dt);
             swingTime = 0;
+        }
+
+        // Жёсткий ограничитель горизонтальной скорости (полностью убирает bhop-разгон!)
+        const horizSpeed = Math.hypot(playerVel.x, playerVel.z);
+        if (horizSpeed > maxSpeed) {
+            playerVel.x = (playerVel.x / horizSpeed) * maxSpeed;
+            playerVel.z = (playerVel.z / horizSpeed) * maxSpeed;
         }
 
         if (leftArm && rightArm) {
@@ -750,30 +827,25 @@ const GorillaTag3D = (() => {
 
         if (keys['Space']) {
             if (onGround) {
-                playerVel.y = stats.jump || 14.5;
+                playerVel.y = stats.jump || 14.0;
                 onGround = false;
-            } else if (nearWall && playerPos.y < 34.5) {
-                playerVel.y = stats.climb || 12.0;
+            } else if (nearWall && playerPos.y < (currentMap === 'forest2' ? 52.0 : 34.5)) {
+                playerVel.y = stats.climb || 12.5;
             }
         }
 
-        playerVel.y -= 32 * dt;
+        playerVel.y -= 34 * dt;
         if (playerVel.y < -45) playerVel.y = -45;
 
-        const res = moveAndCollideAxis(playerPos, 0.85, 2.2, moveX * dt, playerVel.y * dt, moveZ * dt);
+        const res = moveAndCollideAxis(playerPos, 0.85, 2.2, playerVel.x * dt, playerVel.y * dt, playerVel.z * dt);
         if (res.grounded && playerVel.y <= 0) {
             playerVel.y = 0;
             onGround = true;
         } else if (playerVel.y < 0) {
             onGround = false;
         }
-        if (playerPos.y >= 35.3 && playerVel.y > 0) {
-            playerVel.y = 0;
-        }
 
-        if (skyMesh) {
-            skyMesh.position.copy(playerPos);
-        }
+        if (skyMesh) skyMesh.position.copy(playerPos);
 
         camera.position.set(playerPos.x, playerPos.y + 1.8, playerPos.z);
         camera.rotation.order = 'YXZ';
@@ -787,45 +859,65 @@ const GorillaTag3D = (() => {
                         nick: callbacks.getNickname(),
                         color: callbacks.getColor(),
                         hat: stats.hat || 'none',
-                        x: playerPos.x,
-                        y: playerPos.y,
-                        z: playerPos.z,
-                        yaw: yaw + Math.PI,
-                        swing: swingTime,
-                        isLava: isHuntedRound
+                        x: playerPos.x, y: playerPos.y, z: playerPos.z,
+                        yaw: yaw + Math.PI, swing: swingTime, isLava: isHuntedRound
                     });
                 }
             } catch (e) {}
             syncRemotePlayers();
-        } else if (bots.length === 0) {
-            spawnBots();
         }
 
+        // Умный ИИ ботов: обход препятствий, подъём по рампам и карабканье на высоту к игроку
         for (let idx = 0; idx < bots.length; idx++) {
             const b = bots[idx];
             if (b.taggedCooldown > 0) b.taggedCooldown -= dt;
 
             const toPlayer = new THREE.Vector3().subVectors(playerPos, b.mesh.position);
-            const dist = toPlayer.length();
-            toPlayer.y = 0;
+            const horizDist = Math.hypot(toPlayer.x, toPlayer.z);
+            const heightDiff = playerPos.y - b.mesh.position.y;
+            const flatToPlayer = new THREE.Vector3(toPlayer.x, 0, toPlayer.z);
+            if (flatToPlayer.lengthSq() > 0.001) flatToPlayer.normalize();
 
-            if (isHuntedRound) {
-                if (dist > 0.1) b.dir.copy(toPlayer).normalize();
-                if (dist < 2.2) {
-                    callbacks.onEarnMoney(-1000);
+            // Проверка застревания каждые 0.5 сек: если бот не сдвинулся, он меняет угол обхода!
+            b.stuckTimer += dt;
+            if (b.stuckTimer >= 0.45) {
+                const moved = b.mesh.position.distanceTo(b.lastCheckPos);
+                if (moved < 0.65) {
+                    b.steerBias = -b.steerBias;
+                    b.velY = 14.5; // Прыжок при обходе препятствия
+                }
+                b.lastCheckPos.copy(b.mesh.position);
+                b.stuckTimer = 0;
+            }
+
+            if (isHuntedRound || b.isBoss) {
+                // Преследование игрока (включая умных боссов tapo4ek и sane4ek)
+                if (horizDist > 0.2) {
+                    b.dir.lerp(flatToPlayer, Math.min(1, (b.isBoss ? 9.0 : 5.5) * dt)).normalize();
+                }
+                if (isHuntedRound && horizDist < 2.2 && Math.abs(heightDiff) < 2.5) {
+                    if (!isMoneyDisabledInLobby()) {
+                        callbacks.onEarnMoney(-1000);
+                        showInGameToast("Тебя поймала лава-горилла! Штраф -$1,000", true);
+                    }
                     callbacks.playSound('tag');
-                    showInGameToast("Тебя поймала лава-горилла! Штраф -$1,000", true);
                     roundNumber++;
                     startRound();
                     return;
                 }
             } else {
-                if (dist < 22 && dist > 0.1) {
-                    b.dir.copy(toPlayer).normalize().negate();
+                // Умное убегание от игрока с уклонением от стен и выбором свободного пространства
+                if (horizDist < 34 && horizDist > 0.1) {
+                    const away = flatToPlayer.clone().negate();
+                    // Слегка подворачиваем, чтобы не бежать тупо в угол карты
+                    const sideAngle = b.steerBias * 0.35;
+                    const cosA = Math.cos(sideAngle), sinA = Math.sin(sideAngle);
+                    const smartAway = new THREE.Vector3(away.x * cosA - away.z * sinA, 0, away.x * sinA + away.z * cosA);
+                    b.dir.lerp(smartAway, Math.min(1, 5.0 * dt)).normalize();
                 } else {
                     b.changeDirTimer -= dt;
                     if (b.changeDirTimer <= 0) {
-                        b.changeDirTimer = 1.5 + Math.random() * 2.5;
+                        b.changeDirTimer = 1.4 + Math.random() * 2.0;
                         const angle = Math.random() * Math.PI * 2;
                         b.dir.set(Math.cos(angle), 0, Math.sin(angle));
                     }
@@ -834,20 +926,26 @@ const GorillaTag3D = (() => {
 
             b.mesh.rotation.y = Math.atan2(b.dir.x, b.dir.z);
             b.jumpTimer -= dt;
-            b.velY -= 32 * dt;
+            b.velY -= 34 * dt;
 
             const bCol = moveAndCollideAxis(b.mesh.position, 0.9, 3.0, b.dir.x * b.speed * dt, b.velY * dt, b.dir.z * b.speed * dt);
-            if (bCol.grounded && b.velY <= 0) {
-                b.velY = 0;
-                if (b.jumpTimer <= 0 || bCol.touchingWall) {
-                    b.velY = 13.5;
-                    b.jumpTimer = 1.2 + Math.random() * 2.5;
+
+            if (bCol.touchingWall) {
+                // Если игрок выше — бот активно карабкается по стене/дереву вверх к игроку!
+                if ((isHuntedRound || b.isBoss) && heightDiff > 1.2) {
+                    b.velY = b.isBoss ? 15.5 : 13.5;
+                } else {
+                    // Иначе плавно огибает препятствие в сторону steerBias, а не стоит лицом в стену!
+                    const perp = new THREE.Vector3(-b.dir.z * b.steerBias, 0, b.dir.x * b.steerBias);
+                    b.dir.lerp(perp, 0.65).normalize();
+                    if (bCol.grounded) b.velY = 13.0;
                 }
-            } else if (bCol.touchingWall && b.mesh.position.y < 33) {
-                b.velY = 11.5;
-            }
-            if (b.mesh.position.y >= 35.3 && b.velY > 0) {
+            } else if (bCol.grounded && b.velY <= 0) {
                 b.velY = 0;
+                if (b.jumpTimer <= 0 || (heightDiff > 2.5 && horizDist < 18)) {
+                    b.velY = b.isBoss ? 15.0 : 13.5;
+                    b.jumpTimer = (b.isBoss ? 0.7 : 1.3) + Math.random() * 1.5;
+                }
             }
 
             const t = now * 0.012 + idx;
@@ -865,14 +963,10 @@ const GorillaTag3D = (() => {
         if (e.code === 'Escape') exit();
     }, true);
 
-    window.addEventListener('keyup', (e) => {
-        keys[e.code] = false;
-    }, true);
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; }, true);
 
     document.addEventListener('pointerlockchange', () => {
-        if (active && document.pointerLockElement !== document.getElementById('gtag-canvas')) {
-            exit();
-        }
+        if (active && document.pointerLockElement !== document.getElementById('gtag-canvas')) exit();
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -902,17 +996,27 @@ const GorillaTag3D = (() => {
 
             const stats = callbacks.getGTagStats();
             const reach = stats.reach || 4.8;
-            const reward = 100 + callbacks.getTagBonus();
+            const mapMult = currentMap === 'forest2' ? 2.5 : 1.0;
+            const baseReward = Math.round((100 + callbacks.getTagBonus()) * mapMult);
+            const noMoney = isMoneyDisabledInLobby();
 
             bots.forEach((b) => {
                 if (b.taggedCooldown <= 0 && playerPos.distanceTo(b.mesh.position) < reach) {
                     b.taggedCooldown = 3.0;
-                    callbacks.onEarnMoney(reward);
                     callbacks.onTagBot();
                     callbacks.playSound('tag');
+                    if (noMoney) {
+                        showInGameToast("Таг! (В лобби деньги не начисляются)", false);
+                    } else if (b.isBoss) {
+                        callbacks.onMultiplyMoney(1.5);
+                        showInGameToast(`🔥 БОСС ${b.mesh.userData.nickText} ОСАЛЕН! Баланс x1.5!`, false);
+                    } else {
+                        callbacks.onEarnMoney(baseReward);
+                        showInGameToast("Таг! +$" + baseReward, false);
+                    }
                     updateHUD();
-                    showInGameToast("Таг! +$" + reward, false);
-                    b.mesh.position.set((Math.random() - 0.5) * 140, 12, (Math.random() - 0.5) * 140);
+                    const spread = currentMap === 'forest2' ? 360 : 140;
+                    b.mesh.position.set((Math.random() - 0.5) * spread, 12, (Math.random() - 0.5) * spread);
                 }
             });
 
@@ -922,11 +1026,15 @@ const GorillaTag3D = (() => {
                     const mesh = remotePlayerMeshes[id];
                     if (mesh && playerPos.distanceTo(mesh.position) < reach && typeof GTagMultiplayer.sendTag === 'function') {
                         GTagMultiplayer.sendTag(id);
-                        callbacks.onEarnMoney(reward);
                         callbacks.onTagBot();
                         callbacks.playSound('tag');
+                        if (noMoney) {
+                            showInGameToast("Осален игрок! (В лобби деньги отключены)", false);
+                        } else {
+                            callbacks.onEarnMoney(baseReward);
+                            showInGameToast("Осален игрок! +$" + baseReward, false);
+                        }
                         updateHUD();
-                        showInGameToast("Осален игрок! +$" + reward, false);
                     }
                 });
             }
@@ -941,11 +1049,5 @@ const GorillaTag3D = (() => {
         }
     });
 
-    return {
-        init,
-        start,
-        exit,
-        updateHUD,
-        isActive: () => active
-    };
+    return { init, start, exit, updateHUD, isActive: () => active };
 })();
