@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VR Clicker & ГТаг</title>
-  <link rel="stylesheet" href="style.css?v=20261217" />
+  <link rel="stylesheet" href="style.css" />
   <style>
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
       background: #0b1120;
     }
     #boot-loader {
@@ -26,39 +26,39 @@
       justify-content: center;
       z-index: 999999;
       color: #ffffff;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       transition: opacity 0.35s ease;
     }
     .boot-logo {
-      font-size: 28px;
+      font-size: 32px;
       font-weight: 800;
-      letter-spacing: 0.5px;
       margin-bottom: 18px;
       display: flex;
       align-items: center;
       gap: 10px;
+      letter-spacing: 0.5px;
     }
     .boot-bar-wrap {
-      width: 340px;
-      max-width: 82vw;
-      height: 10px;
+      width: 380px;
+      max-width: 85vw;
+      height: 12px;
       background: rgba(255, 255, 255, 0.12);
       border-radius: 999px;
       overflow: hidden;
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
     }
     .boot-bar-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      background: linear-gradient(90deg, #0081fb, #00d2ff);
       border-radius: 999px;
       transition: width 0.2s ease-out;
     }
     .boot-status {
       margin-top: 12px;
-      font-size: 13px;
-      color: #94a3b8;
-      font-weight: 500;
+      font-size: 14px;
+      color: #cbd5e1;
+      font-weight: 600;
     }
     .boot-hint {
       margin-top: 6px;
@@ -73,191 +73,201 @@
     <div class="boot-bar-wrap">
       <div class="boot-bar-fill" id="boot-bar"></div>
     </div>
-    <div class="boot-status" id="boot-status">Подготовка интерфейса... 0%</div>
+    <div class="boot-status" id="boot-text">Подготовка интерфейса... 0%</div>
     <div class="boot-hint">Займёт примерно 10–15 секунд (при первом запуске — до 1 минуты)</div>
   </div>
 
-  <!-- Основной интерфейс игры -->
-  <header class="top-bar">
+  <header class="topbar">
     <div class="brand">
-      <div class="logo-icon">♾</div>
-      <span class="brand-title">Meta Store & VR Clicker</span>
-      <span class="version-badge">v1.4</span>
-    </div>
-
-    <div class="top-actions">
-      <button id="btn-play-gtag" class="btn-gtag">🦍 Играть в ГТаг (3D)</button>
-      <div class="autoclick-pill">
-        <span class="dot-status" id="auto-dot"></span>
-        <span>Автокликер: <strong id="auto-status-text">ВКЛ</strong></span>
+      <div class="logo-circle">♾</div>
+      <div>
+        <span class="brand-title">Meta Store & VR Clicker</span>
+        <span class="version-badge" id="app-version">v1.4</span>
       </div>
     </div>
 
     <div class="stats-bar">
-      <div class="stat-item">
-        <span class="stat-label">Баланс:</span>
-        <span class="stat-value money" id="money-display">$0</span>
+      <div class="stat-pill money-pill">
+        <span class="stat-icon">💵</span>
+        <span id="money-display">$0</span>
       </div>
       <div class="stat-item">
         <span class="stat-label">За клик:</span>
-        <span class="stat-value" id="cpc-display">$1</span>
+        <strong id="per-click-display">$1</strong>
       </div>
       <div class="stat-item">
-        <span class="stat-label">Доход/с:</span>
-        <span class="stat-value" id="cps-display">$0</span>
+        <span class="stat-label">Доход:</span>
+        <strong id="per-sec-display">$0/с</strong>
       </div>
       <div class="stat-item">
         <span class="stat-label">Тапов:</span>
-        <span class="stat-value" id="taps-display">0</span>
+        <strong id="taps-display">0</strong>
       </div>
-      <button id="btn-settings" class="btn-settings">⚙ Настройки</button>
+      <button class="settings-btn" id="open-settings-btn">⚙️ Настройки</button>
     </div>
   </header>
 
-  <main class="game-layout">
-    <section class="stage-area">
-      <div class="store-tag">♾ META STORE</div>
-      <h1 class="current-headset-title" id="headset-name">Google Cardboard</h1>
+  <main class="main-layout">
+    <section class="left-stage">
+      <div class="stage-top-actions">
+        <button class="gtag-launch-btn" id="launch-gtag-btn">🦍 Играть в ГТаг (3D)</button>
+        <div class="autoclicker-badge" id="auto-status-badge">🤖 Автокликер: ВКЛ</div>
+      </div>
 
-      <div class="pedestal-wrapper">
-        <div class="side-panel left">
-          <div class="side-title">АКСЕССУАРЫ QUEST</div>
-          <div class="acc-grid">
-            <div class="acc-card"><div class="acc-icon">🎮</div><span>Touch Plus</span></div>
-            <div class="acc-card"><div class="acc-icon">🎧</div><span>Elite Strap</span></div>
-            <div class="acc-card"><div class="acc-icon">🔌</div><span>Link Кабель</span></div>
-            <div class="acc-card"><div class="acc-icon">🔋</div><span>Кейс Meta</span></div>
+      <div class="store-watermark">♾ META STORE</div>
+
+      <div class="headset-showcase">
+        <h2 id="current-headset-name">Google Cardboard</h2>
+        <div class="click-ring" id="click-target">
+          <div id="headset-visual" class="headset-visual"></div>
+          <div id="floating-texts" class="floating-texts"></div>
+        </div>
+        <p class="tap-hint" id="tap-hint-text">Нажми на VR-гарнитуру +$1</p>
+      </div>
+
+      <div class="accessories-row">
+        <div class="acc-box">
+          <div class="acc-title">АКСЕССУАРЫ QUEST</div>
+          <div class="acc-items">
+            <div class="acc-item" id="acc-touch"><span class="acc-ico">🎮</span><span>Touch Plus</span></div>
+            <div class="acc-item" id="acc-strap"><span class="acc-ico">🎧</span><span>Elite Strap</span></div>
+            <div class="acc-item" id="acc-link"><span class="acc-ico">🔌</span><span>Link Кабель</span></div>
+            <div class="acc-item" id="acc-dock"><span class="acc-ico">🔋</span><span>Кейс Meta</span></div>
           </div>
         </div>
-
-        <div class="click-zone" id="click-zone">
-          <div class="halo-ring"></div>
-          <div class="headset-3d-box" id="headset-visual">
-            <div class="visor-face">
-              <span>O</span><span class="tri">△</span><span>O</span>
-            </div>
-          </div>
-          <div id="floating-texts"></div>
-        </div>
-
-        <div class="side-panel right">
-          <div class="side-title">PRO ТРЕКИНГ</div>
-          <div class="acc-grid">
-            <div class="acc-card"><div class="acc-icon">📡</div><span>Base Station</span></div>
-            <div class="acc-card"><div class="acc-icon">🔊</div><span>VR Audio</span></div>
-            <div class="acc-card"><div class="acc-icon">⚡</div><span>Док-станция</span></div>
-            <div class="acc-card"><div class="acc-icon">🧤</div><span>Перчатки</span></div>
+        <div class="acc-box">
+          <div class="acc-title">PRO-ТРЕКИНГ</div>
+          <div class="acc-items">
+            <div class="acc-item" id="acc-base"><span class="acc-ico">📡</span><span>Base Station</span></div>
+            <div class="acc-item" id="acc-audio"><span class="acc-ico">🔊</span><span>VR Audio</span></div>
+            <div class="acc-item" id="acc-stand"><span class="acc-ico">🖥️</span><span>Док-станция</span></div>
+            <div class="acc-item" id="acc-gloves"><span class="acc-ico">🧤</span><span>Перчатки</span></div>
           </div>
         </div>
       </div>
 
-      <p class="tap-hint" id="tap-hint-text">Нажми на VR-гарнитуру: +$1</p>
-
-      <div class="bottom-badges">
-        <span class="badge-pill">⚡ Демо-стенд Meta Quest 3</span>
-        <span class="badge-pill">🎮 Контроллеры Touch Pro</span>
-        <span class="badge-pill">🔋 Беспроводная зарядка</span>
+      <div class="bottom-ticker" id="bottom-ticker">
+        <span>🥽 Демо-стенд Meta Quest 3</span>
+        <span>•</span>
+        <span>🎮 Контроллеры Touch Pro</span>
+        <span>•</span>
+        <span>⚡ Беспроводная зарядка</span>
       </div>
     </section>
 
-    <aside class="shop-sidebar">
+    <aside class="right-shop">
       <nav class="shop-tabs">
-        <button class="tab-btn active" data-tab="headsets">🥽 Шлемы</button>
-        <button class="tab-btn" data-tab="auto">⚡ Авто кликер</button>
-        <button class="tab-btn" data-tab="upgrades">🚀 Улучшения</button>
-        <button class="tab-btn" data-tab="quests">🎯 Задания</button>
-        <button class="tab-btn" data-tab="multiplayer">🌐 Multiplayer</button>
-        <button class="tab-btn" data-tab="gtag">🦍 ГТаг</button>
+        <button class="tab-btn active" data-tab="headsets"><span>🥽</span>Шлемы</button>
+        <button class="tab-btn" data-tab="autoclickers"><span>⚡</span>Авто кликер</button>
+        <button class="tab-btn" data-tab="upgrades"><span>🚀</span>Улучшения</button>
+        <button class="tab-btn" data-tab="quests"><span>📋</span>Задания</button>
+        <button class="tab-btn" data-tab="multiplayer"><span>🌐</span>Multiplayer</button>
+        <button class="tab-btn" data-tab="gtag"><span>🦍</span>ГТаг</button>
       </nav>
-      <div class="shop-content" id="shop-list"></div>
+      <div class="shop-list" id="shop-list"></div>
     </aside>
   </main>
 
-  <!-- Three.js с надёжного CDN -->
-  <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
+  <div class="modal-backdrop hidden" id="offline-modal">
+    <div class="modal-card">
+      <h3>💰 Офлайн-заработок</h3>
+      <p id="offline-desc">Пока тебя не было, твои VR-студии принесли доход:</p>
+      <div class="offline-amount" id="offline-amount">+$0</div>
+      <button class="primary-btn" id="claim-offline-btn">Забрать награду</button>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⚙️ Настройки игры</h3>
+        <button class="close-btn" id="close-settings-btn">✕</button>
+      </div>
+      <div class="setting-row">
+        <label>Ник в ГТаг и Multiplayer:</label>
+        <input type="text" id="player-nick-input" maxlength="16" placeholder="Monke_VR" />
+      </div>
+      <div class="setting-row">
+        <label>Звуковые эффекты:</label>
+        <input type="checkbox" id="sound-toggle" checked />
+      </div>
+      <div class="setting-actions">
+        <button class="primary-btn" id="save-settings-btn">Сохранить</button>
+        <button class="danger-btn" id="reset-save-btn">Сбросить прогресс</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    (function() {
-      const bar = document.getElementById('boot-bar');
-      const status = document.getElementById('boot-status');
-      const loader = document.getElementById('boot-loader');
+    (function () {
+      var bar = document.getElementById('boot-bar');
+      var txt = document.getElementById('boot-text');
+      var loader = document.getElementById('boot-loader');
+      var pct = 0;
+      var finished = false;
 
-      let currentPct = 0;
-      let targetPct = 15;
-      let finished = false;
+      function setPct(val, label) {
+        if (val > pct) pct = val;
+        if (bar) bar.style.width = pct + '%';
+        if (txt && label) txt.textContent = label + ' ' + Math.round(pct) + '%';
+      }
 
-      const labels = [
-        { p: 20, t: 'Подключение сохранений...' },
-        { p: 45, t: 'Загрузка магазина и VR-шлемов...' },
-        { p: 70, t: 'Подготовка 3D-мира ГТаг...' },
-        { p: 90, t: 'Синхронизация мультиплеера...' },
-        { p: 100, t: 'Готово! Запуск игры...' }
+      function hideLoader() {
+        if (finished) return;
+        finished = true;
+        setPct(100, 'Готово!');
+        setTimeout(function () {
+          if (loader) {
+            loader.style.opacity = '0';
+            setTimeout(function () {
+              if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
+            }, 350);
+          }
+        }, 180);
+      }
+
+      var ticker = setInterval(function () {
+        if (pct < 92) {
+          var step = pct < 40 ? 4 : (pct < 75 ? 2.5 : 1);
+          var label = pct < 30 ? 'Загрузка сохранений...' : (pct < 65 ? 'Загрузка магазина и VR-шлемов...' : 'Подготовка 3D-мира ГТаг...');
+          setPct(pct + step, label);
+        }
+      }, 150);
+
+      setTimeout(function () {
+        clearInterval(ticker);
+        hideLoader();
+      }, 6500);
+
+      var scripts = [
+        'https://unpkg.com/three@0.158.0/build/three.min.js',
+        'save_system.js',
+        'textures.js',
+        'headsets.js',
+        'gtag_upgrades.js',
+        'app.js',
+        'app_patch.js',
+        'ui_patch.js',
+        'forest_canyon.js',
+        'gtag_fix.js',
+        'multiplayer.js'
       ];
 
-      const ticker = setInterval(() => {
-        if (currentPct < targetPct) {
-          currentPct += Math.max(1, Math.ceil((targetPct - currentPct) * 0.18));
-          if (currentPct > targetPct) currentPct = targetPct;
-          if (bar) bar.style.width = currentPct + '%';
-          if (status) {
-            const lbl = labels.find(x => currentPct <= x.p) || labels[labels.length - 1];
-            status.textContent = lbl.t + ' ' + currentPct + '%';
-          }
-        }
-        if (currentPct >= 100 && !finished) {
-          finished = true;
+      var idx = 0;
+      function loadNext() {
+        if (idx >= scripts.length) {
           clearInterval(ticker);
-          setTimeout(() => {
-            if (loader) {
-              loader.style.opacity = '0';
-              loader.style.pointerEvents = 'none';
-              setTimeout(() => { if (loader.parentNode) loader.remove(); }, 400);
-            }
-          }, 250);
+          hideLoader();
+          return;
         }
-      }, 60);
-
-      function loadScriptSafe(src) {
-        return new Promise((resolve) => {
-          const s = document.createElement('script');
-          s.src = src + '?v=' + Date.now();
-          s.onload = () => resolve(true);
-          s.onerror = () => {
-            console.warn('Skip missing script:', src);
-            resolve(false);
-          };
-          document.body.appendChild(s);
-        });
+        var src = scripts[idx++];
+        var s = document.createElement('script');
+        s.src = src + (src.indexOf('http') === 0 ? '' : '?v=' + Date.now());
+        s.onload = loadNext;
+        s.onerror = loadNext;
+        document.body.appendChild(s);
       }
-
-      async function bootSequence() {
-        targetPct = 30;
-        await loadScriptSafe('save_system.js');
-        if (window.SaveSystem && typeof window.SaveSystem.init === 'function') {
-          try { await Promise.race([window.SaveSystem.init(), new Promise(r => setTimeout(r, 1200))]); } catch (e) {}
-        }
-
-        targetPct = 55;
-        await loadScriptSafe('headsets.js');
-        await loadScriptSafe('gtag_upgrades.js');
-
-        targetPct = 78;
-        await loadScriptSafe('app.js');
-        await loadScriptSafe('ui_patch.js');
-        await loadScriptSafe('app_patch.js');
-
-        targetPct = 95;
-        await loadScriptSafe('forest_canyon.js');
-        await loadScriptSafe('gtag_fix.js');
-        await loadScriptSafe('multiplayer.js');
-
-        targetPct = 100;
-      }
-
-      // Страховочный таймер: даже если сеть тормозит, через 5 секунд загрузчик гарантированно откроет экран
-      setTimeout(() => { targetPct = 100; }, 5000);
-
-      bootSequence();
+      loadNext();
     })();
   </script>
 </body>
