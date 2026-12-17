@@ -1,145 +1,163 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VR Clicker & ГТаг</title>
+  <link rel="stylesheet" href="style.css?v=1.5">
   <style>
-    * {
-      box-sizing: border-box;
-      user-select: none;
-    }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100vh;
-      overflow: hidden;
-      background: #090d16;
-      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      background-color: #090d16 !important;
+      overflow: hidden !important;
     }
     #boot-loader {
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100vh;
-      z-index: 999999;
-      background: radial-gradient(circle at center, #131b2e 0%, #090d16 100%);
+      background: radial-gradient(circle at center, #131c31 0%, #090d16 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      z-index: 999999;
       color: #ffffff;
-      transition: opacity 0.4s ease;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: opacity 0.35s ease;
+    }
+    #boot-loader.hidden {
+      opacity: 0;
+      pointer-events: none;
     }
     .boot-logo {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 800;
-      letter-spacing: 1px;
       margin-bottom: 18px;
-      text-shadow: 0 4px 20px rgba(0, 170, 255, 0.45);
+      letter-spacing: 0.5px;
     }
     .boot-bar-wrap {
       width: 340px;
-      max-width: 80vw;
-      height: 14px;
-      background: rgba(255, 255, 255, 0.12);
+      max-width: 82vw;
+      height: 12px;
+      background: rgba(255,255,255,0.12);
       border-radius: 999px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      margin-bottom: 12px;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
     }
-    .boot-bar-fill {
+    #boot-bar-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #00c6ff, #0072ff);
+      background: linear-gradient(90deg, #3b82f6, #10b981);
       border-radius: 999px;
-      transition: width 0.15s ease-out;
+      transition: width 0.15s linear;
     }
-    .boot-text {
-      margin-top: 12px;
+    #boot-status {
       font-size: 14px;
-      color: #9ab0d1;
+      color: #e2e8f0;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .boot-eta {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    #offline-modal, .offline-modal {
+      z-index: 1000000 !important;
     }
   </style>
 </head>
 <body>
   <div id="boot-loader">
-    <div class="boot-logo">♾ VR Clicker & ГТаг</div>
-    <div class="boot-bar-wrap">
-      <div class="boot-bar-fill" id="boot-bar"></div>
-    </div>
-    <div class="boot-text" id="boot-status">Загрузка интерфейса... 0%</div>
+    <div class="boot-logo">♾ VR Clicker &amp; ГТаг</div>
+    <div class="boot-bar-wrap"><div id="boot-bar-fill"></div></div>
+    <div id="boot-status">Загрузка игры... 0%</div>
+    <div class="boot-eta">Займёт примерно 10–15 секунд (при первом запуске — до 1 минуты)</div>
   </div>
 
   <div id="app"></div>
 
   <script>
-    (function () {
-      const bar = document.getElementById('boot-bar');
+    (function() {
+      const fill = document.getElementById('boot-bar-fill');
       const status = document.getElementById('boot-status');
       const loader = document.getElementById('boot-loader');
+      let pct = 0;
+      let scriptsReady = false;
 
-      const scripts = [
-        { src: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', label: 'Загрузка 3D-движка...' },
-        { src: 'save_system.js', label: 'Подключение сохранений...' },
-        { src: 'headsets.js', label: 'Загрузка VR-гарнитур...' },
-        { src: 'gtag_upgrades.js', label: 'Подготовка способностей...' },
-        { src: 'app.js', label: 'Запуск кликера...' },
-        { src: 'app_patch.js', label: 'Настройка меню карт...' },
-        { src: 'ui_patch.js', label: 'Обновление магазина...' },
-        { src: 'forest_canyon.js', label: 'Построение лесного каньона...' },
-        { src: 'gtag_fix.js', label: 'Настройка ИИ ботов и физики...' },
-        { src: 'multiplayer.js', label: 'Подключение мультиплеера...' },
-        { src: 'textures.js', label: 'Финальная подготовка...' }
+      const stages = [
+        { p: 15, text: 'Подключение сохранений...' },
+        { p: 35, text: 'Загрузка VR-гарнитур и экономики...' },
+        { p: 60, text: 'Подготовка 3D-мира ГТаг...' },
+        { p: 82, text: 'Настройка мультиплеера и ботов...' },
+        { p: 96, text: 'Почти готово...' }
       ];
 
-      let current = 0;
-      let visualPct = 0;
-
-      const smoothTimer = setInterval(() => {
-        const target = Math.min(98, Math.round((current / scripts.length) * 100));
-        if (visualPct < target) {
-          visualPct += 2;
-          if (visualPct > target) visualPct = target;
-          if (bar) bar.style.width = visualPct + '%';
-          if (status) {
-            const label = scripts[Math.min(current, scripts.length - 1)].label;
-            status.textContent = label + ' ' + visualPct + '%';
+      const ticker = setInterval(() => {
+        if (!scriptsReady) {
+          if (pct < 92) {
+            pct += (pct < 40) ? 2 : 1;
           }
+        } else {
+          pct += 6;
         }
-      }, 30);
+        if (pct > 100) pct = 100;
 
-      function loadNext() {
-        if (current >= scripts.length) {
-          clearInterval(smoothTimer);
-          if (bar) bar.style.width = '100%';
-          if (status) status.textContent = 'Готово! 100%';
+        let label = 'Загрузка игры...';
+        for (let i = 0; i < stages.length; i++) {
+          if (pct >= stages[i].p) label = stages[i].text;
+        }
+        if (pct >= 100) label = 'Готово!';
+
+        fill.style.width = pct + '%';
+        status.textContent = label + ' ' + Math.round(pct) + '%';
+
+        if (pct >= 100 && scriptsReady) {
+          clearInterval(ticker);
           setTimeout(() => {
-            if (loader) {
-              loader.style.opacity = '0';
-              setTimeout(() => loader.remove(), 400);
-            }
-          }, 250);
-          return;
+            loader.classList.add('hidden');
+            setTimeout(() => loader.remove(), 400);
+          }, 200);
         }
+      }, 60);
 
-        const item = scripts[current];
-        const s = document.createElement('script');
-        s.src = item.src + (item.src.startsWith('http') ? '' : '?v=' + Date.now());
-        s.onload = () => {
-          current++;
-          setTimeout(loadNext, 25);
-        };
-        s.onerror = () => {
-          current++;
-          setTimeout(loadNext, 25);
-        };
-        document.body.appendChild(s);
+      const scripts = [
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+        'save_system.js?v=1.5',
+        'headsets.js?v=1.5',
+        'gtag_upgrades.js?v=1.5',
+        'textures.js?v=1.5',
+        'forest_canyon.js?v=1.5',
+        'gtag_fix.js?v=1.5',
+        'multiplayer.js?v=1.5',
+        'app.js?v=1.5',
+        'app_patch.js?v=1.5',
+        'ui_patch.js?v=1.5',
+        'updater.js?v=1.5'
+      ];
+
+      function loadScript(src) {
+        return new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = false;
+          s.onload = () => resolve(true);
+          s.onerror = () => resolve(false);
+          document.body.appendChild(s);
+        });
       }
 
-      window.addEventListener('DOMContentLoaded', () => {
-        setTimeout(loadNext, 50);
+      Promise.all(scripts.map(loadScript)).then(() => {
+        scriptsReady = true;
       });
+
+      setTimeout(() => {
+        scriptsReady = true;
+      }, 15000);
     })();
   </script>
 </body>
