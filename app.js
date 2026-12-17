@@ -1,22 +1,25 @@
 /* ============================================================================
    APP.JS — VR Clicker & ГТаг (GTag)
-   Полная логика игры:
-   - Кликер, автокликеры, VR-витрина (META STORE) и прогрессия до квадриллионов (Qa+)
-   - Вкладка «🦍 ГТаг» без прокачки скорости и прыжка:
-     * 100 уровней прокачки бонуса за тег (доходит до квадриллионов Qa с соответствующими ценами)
-     * Новая дорогая 3D-косметика для персонажа ГТаг
-     * Кнопка «🦍 Играть в ГТаг (3D)» открывает модальное меню выбора карт:
+   Полная версия:
+   - 20 моделей VR-гарнитур (включая Pico 4 Ultra, HTC Vive XR Elite, Pimax Crystal Super,
+     Valve Index, Varjo XR-4, Apple Vision Pro и топовые VR-шлемы до квадриллионов Qa)
+   - Автоматическое обновление текущего VR-шлема на центральном стенде META STORE
+   - Вкладка «🦍 ГТаг»:
+     * Убрана прокачка скорости и прыжка
+     * 100 уровней прокачки бонуса за тег (до квадриллионов Qa с соответствующими ценами)
+     * Новая дорогая 3D-косметика и шапки для персонажа ГТаг
+     * Меню выбора арены по кнопке «🦍 Играть в ГТаг (3D)»:
        - Forest: Лёгкая (бесплатно, ×1), Средняя ($100M, ×3), Сложная ($10B, ×15)
        - Forest 2.0 (1000×1000): ($1B, ×2.5 + боссы tapo4ek и sane4ek ×1.5 к балансу)
-   - Защита интерфейса: убрана синяя обводка (outline) при клике на кнопки магазина и устранены скачки списка при прокрутке
-   - Полная совместимость с save_system.js, forest_map_overhaul.js и multiplayer.js
+   - Полностью убрана синяя обводка (outline) кнопок и устранены скачки списка при прокрутке
+   - Строго без упоминания чужих брендов (только GTag / ГТаг)
    ============================================================================ */
 
 (function () {
   "use strict";
 
   // --------------------------------------------------------------------------
-  // 1. ФОРМАТИРОВАНИЕ БОЛЬШИХ ЧИСЕЛ (K, M, B, T, Qa, Qi, Sx)
+  // 1. ФОРМАТИРОВАНИЕ ЧИСЕЛ (K, M, B, T, Qa, Qi, Sx, Sp)
   // --------------------------------------------------------------------------
   const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"];
 
@@ -28,43 +31,52 @@
     const tier = Math.min(Math.floor(Math.log10(num) / 3), SUFFIXES.length - 1);
     const scale = Math.pow(10, tier * 3);
     const scaled = num / scale;
-    const formatted = scaled >= 100 ? scaled.toFixed(1) : scaled >= 10 ? scaled.toFixed(2) : scaled.toFixed(2);
+    const formatted = scaled >= 100 ? scaled.toFixed(1) : scaled.toFixed(2);
     return formatted.replace(/\.00$/, "") + SUFFIXES[tier];
   }
 
   window.formatNumber = formatNumber;
 
   // --------------------------------------------------------------------------
-  // 2. БАЗА ДАННЫХ МАГАЗИНА (META STORE + АВТОКЛИКЕРЫ + 3D-КОСМЕТИКА ГТАГ)
+  // 2. ЛИНЕЙКА VR-ГАРНИТУР И ОБОРУДОВАНИЯ META STORE (20 МОДЕЛЕЙ ДО Qa)
   // --------------------------------------------------------------------------
   const STORE_ITEMS = [
-    { id: "quest2", name: "Quest 2 (Базовый)", desc: "+$1 за клик • Лёгкий старт в VR", baseCost: 15, clickAdd: 1, cpsAdd: 0, icon: "🥽" },
-    { id: "touch_pro", name: "Контроллеры Touch Pro", desc: "+$8 за клик • Точный трекинг без колец", baseCost: 140, clickAdd: 8, cpsAdd: 0, icon: "🎮" },
-    { id: "link_cable", name: "Оптический Link-кабель", desc: "+$12/сек • Стабильный поток данных ПК", baseCost: 450, clickAdd: 0, cpsAdd: 12, icon: "🔌" },
-    { id: "quest3", name: "Quest 3 (Смешанная реальность)", desc: "+$75 за клик • Цветной сквозной режим", baseCost: 2800, clickAdd: 75, cpsAdd: 0, icon: "👓" },
-    { id: "elite_strap", name: "Elite Strap с батареей", desc: "+$140/сек • Долгие игровые сессии", baseCost: 9500, clickAdd: 0, cpsAdd: 140, icon: "🔋" },
-    { id: "charging_dock", name: "Магнитная док-станция", desc: "+$650/сек • Автозарядка шлема и контроллеров", baseCost: 48000, clickAdd: 0, cpsAdd: 650, icon: "⚡" },
-    { id: "full_body", name: "Трекеры всего тела (FBT)", desc: "+$3.2K за клик • Полное погружение в танец", baseCost: 220000, clickAdd: 3200, cpsAdd: 0, icon: "🦿" },
-    { id: "haptic_vest", name: "Тактильный VR-жилет", desc: "+$18K/сек • Отдача от каждого тега", baseCost: 1250000, clickAdd: 0, cpsAdd: 18000, icon: "🦺" },
-    { id: "vr_treadmill", name: "Всенаправленная VR-дорожка", desc: "+$95K за клик • Бесконечный бег в каньоне", baseCost: 7500000, clickAdd: 95000, cpsAdd: 0, icon: "🏃" },
-    { id: "neural_band", name: "Нейробраслет sEMG", desc: "+$600K/сек • Управление силой мысли", baseCost: 45000000, clickAdd: 0, cpsAdd: 600000, icon: "⌚" },
-    { id: "quantum_pod", name: "Квантовая VR-капсула", desc: "+$4.5M за клик • Полная нейросимуляция", baseCost: 320000000, clickAdd: 4500000, cpsAdd: 0, icon: "🛸" },
-    { id: "meta_datacenter", name: "Облачный Мета-кластер", desc: "+$35M/сек • Миллионы игроков в лобби", baseCost: 2400000000, clickAdd: 0, cpsAdd: 35000000, icon: "🏢" }
+    { id: "cardboard", name: "Google Cardboard", desc: "+$1 за клик • Картонный старт в VR", baseCost: 15, clickAdd: 1, cpsAdd: 0, icon: "📦", isHeadset: true },
+    { id: "gear_vr", name: "Samsung Gear VR", desc: "+$4/сек • Мобильный VR-шлем", baseCost: 85, clickAdd: 0, cpsAdd: 4, icon: "📱", isHeadset: true },
+    { id: "oculus_go", name: "Oculus Go", desc: "+$12 за клик • Первый автономный VR", baseCost: 350, clickAdd: 12, cpsAdd: 0, icon: "🥽", isHeadset: true },
+    { id: "touch_pro", name: "Контроллеры Touch Pro", desc: "+$28/сек • Точный трекинг без колец", baseCost: 1200, clickAdd: 0, cpsAdd: 28, icon: "🎮", isHeadset: false },
+    { id: "psvr2", name: "PlayStation VR2", desc: "+$65 за клик • 4K HDR и трекинг глаз", baseCost: 4200, clickAdd: 65, cpsAdd: 0, icon: "🕶️", isHeadset: true },
+    { id: "quest2", name: "Meta Quest 2", desc: "+$180 за клик • Легендарный белый шлем", baseCost: 15000, clickAdd: 180, cpsAdd: 0, icon: "🥽", isHeadset: true },
+    { id: "pico4_ultra", name: "Pico 4 Ultra", desc: "+$450/сек • Сверхлёгкий баланс и 90 Гц", baseCost: 55000, clickAdd: 0, cpsAdd: 450, icon: "👓", isHeadset: true },
+    { id: "quest3", name: "Meta Quest 3", desc: "+$1.4K за клик • Цветная смешанная реальность", baseCost: 190000, clickAdd: 1400, cpsAdd: 0, icon: "🥽", isHeadset: true },
+    { id: "vive_xr_elite", name: "HTC Vive XR Elite", desc: "+$3.8K/сек • Модульные VR-очки", baseCost: 680000, clickAdd: 0, cpsAdd: 3800, icon: "🕶️", isHeadset: true },
+    { id: "valve_index", name: "Valve Index", desc: "+$12K за клик • 144 Гц и точный трекинг пальцев", baseCost: 2400000, clickAdd: 12000, cpsAdd: 0, icon: "🎧", isHeadset: true },
+    { id: "vive_pro2", name: "HTC Vive Pro 2", desc: "+$45K за клик • 5K разрешение для профи", baseCost: 8500000, clickAdd: 45000, cpsAdd: 0, icon: "🥽", isHeadset: true },
+    { id: "bigscreen_beyond", name: "Bigscreen Beyond", desc: "+$150K/сек • Ультралёгкий Micro-OLED VR", baseCost: 32000000, clickAdd: 0, cpsAdd: 150000, icon: "👓", isHeadset: true },
+    { id: "pimax_crystal", name: "Pimax Crystal Super", desc: "+$520K за клик • Сверхширокий угол обзора 140°", baseCost: 120000000, clickAdd: 520000, cpsAdd: 0, icon: "🔮", isHeadset: true },
+    { id: "varjo_xr4", name: "Varjo XR-4", desc: "+$1.8M за клик • Уровень чёткости глаза", baseCost: 480000000, clickAdd: 1800000, cpsAdd: 0, icon: "👁️", isHeadset: true },
+    { id: "vision_pro", name: "Apple Vision Pro", desc: "+$6.5M за клик • Пространственный компьютер", baseCost: 2200000000, clickAdd: 6500000, cpsAdd: 0, icon: "🥽", isHeadset: true },
+    { id: "neural_vr9000", name: "Neural VR X-9000", desc: "+$25M/сек • Прямой нейроинтерфейс", baseCost: 11000000000, clickAdd: 0, cpsAdd: 25000000, icon: "🧠", isHeadset: true },
+    { id: "quest_pro_max", name: "Meta Quest Pro Max", desc: "+$95M за клик • Фотореалистичный рендер", baseCost: 60000000000, clickAdd: 95000000, cpsAdd: 0, icon: "👑", isHeadset: true },
+    { id: "starvr_titan", name: "StarVR One Titan", desc: "+$380M/сек • Панорама 210° без границ", baseCost: 350000000000, clickAdd: 0, cpsAdd: 380000000, icon: "🌟", isHeadset: true },
+    { id: "hololens_neural", name: "HoloLens X Neural", desc: "+$1.6B за клик • Голографическая матрица", baseCost: 2200000000000, clickAdd: 1600000000, cpsAdd: 0, icon: "💠", isHeadset: true },
+    { id: "singularity_core", name: "Singularity Core VR", desc: "+$8.5B/сек • Абсолютная реальность Qa", baseCost: 15000000000000, clickAdd: 0, cpsAdd: 8500000000, icon: "🌌", isHeadset: true }
   ];
 
-  // Новая дорогая 3D-косметика для персонажа ГТаг (GTag)
+  // Новая дорогая 3D-косметика и шапки для персонажа ГТаг (GTag)
   const GTAG_COSMETICS = [
-    { id: "party_hat", name: "Праздничный колпак", desc: "Классический полосатый колпак для 3D-леса (+10% к бонусу тега)", cost: 50000, mult: 1.10, icon: "🥳" },
-    { id: "ushanka_gold", name: "Золотая ушанка", desc: "Тёплая меховая шапка с золотым отливом (+25% к бонусу тега)", cost: 2500000, mult: 1.25, icon: "🧢" },
-    { id: "cyber_visor", name: "Неоновый визор GTag", desc: "Светящиеся кибер-очки охотника (+50% к бонусу тега)", cost: 150000000, mult: 1.50, icon: "🕶️" },
-    { id: "lava_crown", name: "Корона Лава-Обезьяны", desc: "Пылающая корона чемпиона каньона (×2 к бонусу тега)", cost: 5000000000, mult: 2.0, icon: "👑" },
-    { id: "diamond_hands", name: "Алмазные перчатки паркура", desc: "Сверкающие перчатки для бега по стенам (×3 к бонусу тега)", cost: 250000000000, mult: 3.0, icon: "💎" },
-    { id: "galaxy_aura", name: "Галактическая аура и крылья", desc: "Космический шлейф и крылья жука Доглины (×5 к бонусу тега)", cost: 15000000000000, mult: 5.0, icon: "🌌" },
-    { id: "quadrillion_suit", name: "Квантовый экзокостюм Qa-1", desc: "Легендарная броня повелителя Forest 2.0 (×12 к бонусу тега)", cost: 1000000000000000, mult: 12.0, icon: "🦾" }
+    { id: "no_hat", name: "Без шапки", desc: "Стандартный облик игрока в 3D-лесу (×1.0)", cost: 0, mult: 1.0, icon: "🐵" },
+    { id: "propeller_cap", name: "Кепка с пропеллером", desc: "Крутится на ветру при беге по каньону (+15% к бонусу тега)", cost: 25000, mult: 1.15, icon: "🧢" },
+    { id: "black_tophat", name: "Чёрный цилиндр", desc: "Элегантная классика для паркура (+35% к бонусу тега)", cost: 1500000, mult: 1.35, icon: "🎩" },
+    { id: "cowboy_hat", name: "Ковбойская шляпа", desc: "Для охотников за боссами каньона (+75% к бонусу тега)", cost: 85000000, mult: 1.75, icon: "🤠" },
+    { id: "vr_headset_hat", name: "VR-шлем на голову", desc: "Светящийся визор прямо в 3D-мире (×2.5 к бонусу тега)", cost: 4500000000, mult: 2.5, icon: "🥽" },
+    { id: "gold_crown", name: "Золотая корона", desc: "Корона чемпиона арены Forest (×4 к бонусу тега)", cost: 220000000000, mult: 4.0, icon: "👑" },
+    { id: "lava_horns", name: "Пылающие рога Лава-Обезьяны", desc: "Огненная аура и след при прыжках (×7 к бонусу тега)", cost: 12000000000000, mult: 7.0, icon: "🔥" },
+    { id: "cosmic_wings", name: "Крылья Дага и Доглины + Нимб", desc: "Легендарный набор для Forest 2.0 (×15 к бонусу тега)", cost: 850000000000000, mult: 15.0, icon: "🦋" }
   ];
 
   // --------------------------------------------------------------------------
-  // 3. СОСТОЯНИЕ ИГРЫ (GAMESTATE)
+  // 3. СОСТОЯНИЕ ИГРЫ
   // --------------------------------------------------------------------------
   const DEFAULT_STATE = {
     money: 0,
@@ -72,10 +84,10 @@
     totalClicks: 0,
     clickPower: 1,
     cps: 0,
-    items: {},               // { id: count }
-    gtagTagLevel: 1,         // От 1 до 100 уровня (бонус до квадриллионов Qa)
-    ownedCosmetics: [],      // Купленная 3D-косметика
-    equippedCosmetic: null,  // Надетая 3D-косметика
+    items: {},
+    gtagTagLevel: 1, // 1..100 уровней (бонус до квадриллионов Qa)
+    ownedCosmetics: ["no_hat"],
+    equippedCosmetic: "no_hat",
     totalGTagTags: 0,
     unlockedMaps: {
       forest_easy: true,
@@ -91,13 +103,11 @@
   // --------------------------------------------------------------------------
   // 4. РАСЧЁТ 100 УРОВНЕЙ ПРОКАЧКИ БОНУСА ЗА ТЕГ (ДО КВАДРИЛЛИОНОВ Qa)
   // --------------------------------------------------------------------------
-  // Уровень 1: бонус $250, цена улучшения $500
-  // Уровень 100: бонус ~2.5 Qa (2.5 * 10^15), цена ~15 Qa (1.5 * 10^16)
   function getGTagLevelStats(level) {
     const lvl = Math.max(1, Math.min(100, level));
-    // Плавная экспонента от 250 до ~2.5e15 на 100-м уровне
-    const baseReward = 250 * Math.pow(1.3515, lvl - 1);
-    const upgradeCost = 500 * Math.pow(1.376, lvl - 1);
+    // Уровень 1 -> $250, Уровень 100 -> ~2.6 Qa (2.6 * 10^15)
+    const baseReward = 250 * Math.pow(1.352, lvl - 1);
+    const upgradeCost = 500 * Math.pow(1.377, lvl - 1);
     return {
       level: lvl,
       baseReward: Math.round(baseReward),
@@ -105,26 +115,20 @@
     };
   }
 
-  function getEquippedCosmeticMult() {
-    let mult = 1;
-    const owned = window.gameState.ownedCosmetics || [];
-    for (let i = 0; i < GTAG_COSMETICS.length; i++) {
-      const c = GTAG_COSMETICS[i];
-      if (owned.includes(c.id)) {
-        mult = Math.max(mult, c.mult);
-      }
-    }
-    return mult;
+  function getActiveCosmeticMult() {
+    const eq = window.gameState.equippedCosmetic || "no_hat";
+    const found = GTAG_COSMETICS.find((c) => c.id === eq);
+    return found ? found.mult : 1.0;
   }
 
   window.getGTagBaseReward = function () {
     const lvl = window.gameState.gtagTagLevel || 1;
     const { baseReward } = getGTagLevelStats(lvl);
-    return Math.round(baseReward * getEquippedCosmeticMult());
+    return Math.round(baseReward * getActiveCosmeticMult());
   };
 
   // --------------------------------------------------------------------------
-  // 5. ПЕРЕСЧЁТ ДОХОДА И ЗАГРУЗКА / СОХРАНЕНИЕ
+  // 5. ПЕРЕСЧЁТ ХАРАКТЕРИСТИК И ЗАГРУЗКА / СОХРАНЕНИЕ
   // --------------------------------------------------------------------------
   function recalculateStats() {
     let click = 1;
@@ -140,10 +144,21 @@
     window.gameState.cps = cps;
   }
 
+  function getBestOwnedHeadset() {
+    const items = window.gameState.items || {};
+    let best = STORE_ITEMS[0];
+    for (let i = 0; i < STORE_ITEMS.length; i++) {
+      if (STORE_ITEMS[i].isHeadset && (items[STORE_ITEMS[i].id] || 0) > 0) {
+        best = STORE_ITEMS[i];
+      }
+    }
+    return best;
+  }
+
   window.saveGame = function () {
     window.gameState.lastSaveTime = Date.now();
     try {
-      localStorage.setItem("vr_clicker_gtag_save_v3", JSON.stringify(window.gameState));
+      localStorage.setItem("vr_clicker_gtag_save_v4", JSON.stringify(window.gameState));
     } catch (e) {}
     if (window.SaveSystem && typeof window.SaveSystem.save === "function") {
       window.SaveSystem.save(window.gameState);
@@ -153,14 +168,19 @@
   function loadGame() {
     let loaded = null;
     try {
-      const raw = localStorage.getItem("vr_clicker_gtag_save_v3") || localStorage.getItem("vr_clicker_save");
+      const raw =
+        localStorage.getItem("vr_clicker_gtag_save_v4") ||
+        localStorage.getItem("vr_clicker_gtag_save_v3") ||
+        localStorage.getItem("vr_clicker_save");
       if (raw) loaded = JSON.parse(raw);
     } catch (e) {}
 
     if (loaded && typeof loaded === "object") {
       window.gameState = Object.assign({}, DEFAULT_STATE, loaded);
       window.gameState.items = Object.assign({}, loaded.items || {});
-      window.gameState.ownedCosmetics = Array.isArray(loaded.ownedCosmetics) ? loaded.ownedCosmetics : [];
+      window.gameState.ownedCosmetics = Array.isArray(loaded.ownedCosmetics)
+        ? Array.from(new Set(["no_hat", ...loaded.ownedCosmetics]))
+        : ["no_hat"];
       window.gameState.unlockedMaps = Object.assign({}, DEFAULT_STATE.unlockedMaps, loaded.unlockedMaps || {});
       if (!window.gameState.gtagTagLevel || window.gameState.gtagTagLevel < 1) window.gameState.gtagTagLevel = 1;
       if (window.gameState.gtagTagLevel > 100) window.gameState.gtagTagLevel = 100;
@@ -168,7 +188,7 @@
 
     recalculateStats();
 
-    // Офлайн-доход (до 4 часов)
+    // Офлайн-прогресс (до 4 часов)
     if (window.gameState.lastSaveTime && window.gameState.cps > 0) {
       const elapsedSec = Math.min(14400, Math.max(0, (Date.now() - window.gameState.lastSaveTime) / 1000));
       if (elapsedSec > 10) {
@@ -182,48 +202,43 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. ГЛОБАЛЬНЫЕ СТИЛИ ПРОТИВ СИНЕЙ ОБВОДКИ (OUTLINE) И СКАЧКОВ ПРОКРУТКИ
+  // 6. ПОДАВЛЕНИЕ СИНЕЙ ОБВОДКИ (OUTLINE) И ПРЫЖКОВ ПРОКРУТКИ
   // --------------------------------------------------------------------------
-  function injectStabilityStyles() {
-    if (document.getElementById("app-stability-styles")) return;
+  function injectNoOutlineStyles() {
+    if (document.getElementById("no-outline-stability-css")) return;
     const style = document.createElement("style");
-    style.id = "app-stability-styles";
+    style.id = "no-outline-stability-css";
     style.textContent = `
-      button, [role="button"], .shop-card, .upgrade-btn, .tab-btn, input, select {
+      *, *::before, *::after {
         outline: none !important;
         -webkit-tap-highlight-color: transparent !important;
       }
       button:focus, button:focus-visible, button:active,
-      .shop-card:focus, .upgrade-btn:focus, .tab-btn:focus {
+      .buy-btn:focus, .buy-btn:active, .tab-btn:focus, .shop-card:focus {
         outline: none !important;
         box-shadow: none !important;
       }
-      #shop-list, #gtag-upgrades-list, #gtag-cosmetics-list, .scroll-container {
+      #shop-list, #gtag-cosmetics-list, #gtag-upgrades-list {
         overflow-anchor: none !important;
         scroll-behavior: auto !important;
       }
       .map-modal-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.58);
+        background: rgba(15, 23, 42, 0.55);
         backdrop-filter: blur(6px);
         z-index: 9500;
         display: flex;
         align-items: center;
         justify-content: center;
         padding: 16px;
-        animation: fadeInModal 0.18s ease-out;
-      }
-      @keyframes fadeInModal {
-        from { opacity: 0; transform: scale(0.97); }
-        to { opacity: 1; transform: scale(1); }
       }
     `;
     document.head.appendChild(style);
   }
 
   // --------------------------------------------------------------------------
-  // 7. ОТРИСОВКА ИНТЕРФЕЙСА (МАГАЗИН БЕЗ ПЕРЕСОЗДАНИЯ DOM-УЗЛОВ ПРИ КАЖДОМ КЛИКЕ)
+  // 7. ПОСТРОЕНИЕ МАГАЗИНА VR (ОДИН РАЗ, БЕЗ СБРОСА СКРОЛЛА)
   // --------------------------------------------------------------------------
   let storeBuilt = false;
   let gtagBuilt = false;
@@ -236,12 +251,11 @@
     STORE_ITEMS.forEach((item) => {
       const card = document.createElement("div");
       card.className = "shop-card";
-      card.dataset.itemId = item.id;
       card.innerHTML = `
         <div class="shop-card-left">
           <div class="shop-icon">${item.icon}</div>
           <div class="shop-info">
-            <div class="shop-title">${item.name} <span class="shop-count" id="count-${item.id}">0</span></div>
+            <div class="shop-title">${item.name} <span class="shop-count" id="count-${item.id}">×0</span></div>
             <div class="shop-desc">${item.desc}</div>
           </div>
         </div>
@@ -249,14 +263,18 @@
       `;
 
       const btn = card.querySelector("button");
-      btn.addEventListener("mousedown", (e) => e.preventDefault()); // Убираем фокус и прыжки скролла
+      btn.addEventListener("mousedown", (e) => {
+        e.preventDefault(); // Не даём браузеру ставить фокус и сдвигать скролл
+      });
       btn.addEventListener("click", (e) => {
         e.preventDefault();
+        btn.blur();
         buyStoreItem(item.id);
       });
 
       list.appendChild(card);
     });
+
     storeBuilt = true;
   }
 
@@ -275,19 +293,20 @@
     }
   }
 
+  // --------------------------------------------------------------------------
+  // 8. ВКЛАДКА «🦍 ГТАГ» (100 УРОВНЕЙ БОНУСА ЗА ТЕГ ДО Qa + 3D-КОСМЕТИКА)
+  // --------------------------------------------------------------------------
   function buildGTagTabDOM() {
     const container = document.getElementById("gtag-tab-content");
     if (!container) return;
 
-    // Вкладка «🦍 ГТаг»: убрана прокачка скорости и прыжка!
-    // Оставлены: кнопка запуска 3D-меню выбора карт, 100 уровней бонуса за тег (до Qa) и новая 3D-косметика
     container.innerHTML = `
       <div class="gtag-hero-card">
         <div class="gtag-hero-top">
           <div>
-            <h3 style="margin:0 0 6px 0;font-size:20px;color:#0f172a;">🦍 Режим ГТаг (GTag 3D)</h3>
-            <p style="margin:0;color:#475569;font-size:13.5px;">
-              Бегай по каньону, лазай по двойным стенам и лови ботов! Выход из 3D-мира по 1 нажатию <b>ESC</b>.
+            <h3 style="margin:0 0 5px 0;font-size:19px;color:#0f172a;">🦍 Режим ГТаг (GTag 3D)</h3>
+            <p style="margin:0;color:#475569;font-size:13px;">
+              Бегай по каньону, лазай по Double Walls и лови ботов! Выход из 3D-леса по 1 нажатию <b>ESC</b>.
             </p>
           </div>
           <button type="button" id="btn-play-gtag-3d" class="gtag-play-3d-btn">
@@ -295,9 +314,9 @@
           </button>
         </div>
         <div class="gtag-stats-bar">
-          <div>Текущий бонус за тег: <b id="gtag-current-reward" style="color:#0284c7;">$250</b></div>
-          <div>Всего поймано: <b id="gtag-total-tags">0</b></div>
-          <div>Бонус от 3D-косметики: <b id="gtag-cosmetic-mult" style="color:#16a34a;">×1.0</b></div>
+          <div>Бонус за тег: <b id="gtag-current-reward" style="color:#0284c7;">$250</b></div>
+          <div>Поймано: <b id="gtag-total-tags">0</b></div>
+          <div>Множитель шапки: <b id="gtag-cosmetic-mult" style="color:#16a34a;">×1</b></div>
         </div>
       </div>
 
@@ -307,29 +326,32 @@
           <div class="shop-card-left">
             <div class="shop-icon">🏷️</div>
             <div class="shop-info">
-              <div class="shop-title">Мастерство Тега <span class="shop-count" id="gtag-tag-lvl-badge">Ур. 1 / 100</span></div>
-              <div class="shop-desc" id="gtag-tag-lvl-desc">Увеличивает базовую награду за каждый тег в 3D-лесу</div>
+              <div class="shop-title">Бонус за тег <span class="shop-count" id="gtag-tag-lvl-badge">Ур. 1/100</span></div>
+              <div class="shop-desc" id="gtag-tag-lvl-desc">Доходит до квадриллионов (Qa) на 100 уровне</div>
             </div>
           </div>
           <button type="button" class="buy-btn" id="btn-upgrade-gtag-tag">$500</button>
         </div>
       </div>
 
-      <h4 class="section-subtitle">🎩 Новая 3D-косметика ГТаг</h4>
+      <h4 class="section-subtitle">🎩 3D-косметика и шапки</h4>
       <div id="gtag-cosmetics-list"></div>
     `;
 
-    // Кнопка открытия меню выбора карт Forest / Forest 2.0
     const playBtn = document.getElementById("btn-play-gtag-3d");
     playBtn.addEventListener("mousedown", (e) => e.preventDefault());
-    playBtn.addEventListener("click", () => openGTagMapSelectModal());
+    playBtn.addEventListener("click", () => {
+      playBtn.blur();
+      openGTagMapSelectModal();
+    });
 
-    // Кнопка прокачки 100 уровней бонуса за тег
     const upgBtn = document.getElementById("btn-upgrade-gtag-tag");
     upgBtn.addEventListener("mousedown", (e) => e.preventDefault());
-    upgBtn.addEventListener("click", () => upgradeGTagTagLevel());
+    upgBtn.addEventListener("click", () => {
+      upgBtn.blur();
+      upgradeGTagTagLevel();
+    });
 
-    // Карточки новой дорогой 3D-косметики
     const cosmList = document.getElementById("gtag-cosmetics-list");
     GTAG_COSMETICS.forEach((c) => {
       const card = document.createElement("div");
@@ -346,7 +368,10 @@
       `;
       const btn = card.querySelector("button");
       btn.addEventListener("mousedown", (e) => e.preventDefault());
-      btn.addEventListener("click", () => buyOrEquipCosmetic(c.id));
+      btn.addEventListener("click", () => {
+        btn.blur();
+        buyOrEquipCosmetic(c.id);
+      });
       cosmList.appendChild(card);
     });
 
@@ -388,7 +413,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 8. МЕНЮ ВЫБОРА КАРТЫ ПО КНОПКЕ «🦍 ИГРАТЬ В ГТАГ (3D)»
+  // 9. МЕНЮ ВЫБОРА КАРТЫ И СЛОЖНОСТИ ПО КНОПКЕ «🦍 ИГРАТЬ В ГТАГ (3D)»
   // --------------------------------------------------------------------------
   function openGTagMapSelectModal() {
     const old = document.getElementById("gtag-map-modal");
@@ -401,7 +426,7 @@
         difficulty: "easy",
         title: "🌲 Forest — Лёгкая сложность",
         subtitle: "Классический лесной каньон с Беседкой, Double Walls и жуками Дагом и Доглиной",
-        multText: "Награды ×1",
+        multText: "Бесплатно • Награды ×1",
         rewardMult: 1,
         unlockCost: 0,
         badgeColor: "#16a34a"
@@ -411,7 +436,7 @@
         mapId: "forest_1",
         difficulty: "medium",
         title: "🌲 Forest — Средняя сложность",
-        subtitle: "Повышенные награды за поимку ботов в лесном каньоне",
+        subtitle: "Боты быстрее уворачиваются и чаще используют wall-run • Повышенный доход",
         multText: "Награды ×3",
         rewardMult: 3,
         unlockCost: 100000000, // $100M
@@ -422,7 +447,7 @@
         mapId: "forest_1",
         difficulty: "hard",
         title: "🌲 Forest — Сложная сложность",
-        subtitle: "Максимальный множитель классического каньона для опытных паркурщиков",
+        subtitle: "Максимальный уровень паркура ботов в каньоне и огромный множитель наград",
         multText: "Награды ×15",
         rewardMult: 15,
         unlockCost: 10000000000, // $10B
@@ -433,7 +458,7 @@
         mapId: "forest_2",
         difficulty: "forest2",
         title: "🔥 Forest 2.0 (1000×1000)",
-        subtitle: "Огромный лес + 2 быстрых босса tapo4ek и sane4ek (тег любого умножает баланс на ×1.5!)",
+        subtitle: "Гигантская арена + 2 быстрых босса tapo4ek и sane4ek (тег любого умножает баланс на ×1.5!)",
         multText: "Награды ×2.5 + Боссы ×1.5",
         rewardMult: 2.5,
         unlockCost: 1000000000, // $1B
@@ -448,9 +473,7 @@
     const cardsHtml = maps.map((m) => {
       const unlocked = !!window.gameState.unlockedMaps[m.key] || m.unlockCost === 0;
       const canAfford = window.gameState.money >= m.unlockCost;
-      const btnText = unlocked
-        ? "▶ Играть"
-        : `🔓 Открыть за $${formatNumber(m.unlockCost)}`;
+      const btnText = unlocked ? "▶ Играть" : `🔓 Купить за $${formatNumber(m.unlockCost)}`;
       const btnBg = unlocked ? "#16a34a" : (canAfford ? "#0284c7" : "#94a3b8");
 
       return `
@@ -470,7 +493,7 @@
     }).join("");
 
     backdrop.innerHTML = `
-      <div style="background:#ffffff;border-radius:20px;max-width:620px;width:100%;padding:22px;box-shadow:0 20px 45px rgba(15,23,42,0.25);border:1px solid #e2e8f0;">
+      <div style="background:#ffffff;border-radius:20px;max-width:630px;width:100%;padding:22px;box-shadow:0 20px 45px rgba(15,23,42,0.25);border:1px solid #e2e8f0;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <h3 style="margin:0;font-size:19px;color:#0f172a;">🗺️ Выбор арены ГТаг (3D)</h3>
           <button type="button" id="close-gtag-map-modal" style="background:#f1f5f9;border:none;border-radius:10px;padding:6px 12px;font-weight:700;color:#475569;cursor:pointer;">✕ Закрыть</button>
@@ -499,7 +522,7 @@
             window.gameState.unlockedMaps[cfg.key] = true;
             window.updateUI();
             window.saveGame();
-            openGTagMapSelectModal(); // Обновляем кнопку на «▶ Играть»
+            openGTagMapSelectModal();
           }
           return;
         }
@@ -518,14 +541,14 @@
             rewardMult: cfg.rewardMult
           });
         } else {
-          alert("Модуль forest_map_overhaul.js ещё не загружен!");
+          alert("Модуль forest_map_overhaul.js ещё не загружен в репозиторий!");
         }
       });
     });
   }
 
   // --------------------------------------------------------------------------
-  // 9. ОБНОВЛЕНИЕ ЗНАЧЕНИЙ В DOM (БЕЗ СБРОСА ПОЗИЦИИ СКРОЛЛА)
+  // 10. ОБНОВЛЕНИЕ ИНТЕРФЕЙСА (ТОЧЕЧНОЕ, БЕЗ ПЕРЕСОЗДАНИЯ ЭЛЕМЕНТОВ)
   // --------------------------------------------------------------------------
   window.updateUI = function () {
     const moneyEl = document.getElementById("money-display");
@@ -536,10 +559,18 @@
     if (cpsEl) cpsEl.textContent = "$" + formatNumber(window.gameState.cps) + " / сек";
     if (clickPowerEl) clickPowerEl.textContent = "+$" + formatNumber(window.gameState.clickPower) + " за клик";
 
+    // Обновление текущего лучшего VR-шлема на центральном стенде
+    const bestHeadset = getBestOwnedHeadset();
+    const standTitle = document.getElementById("vr-stand-title");
+    const standIcon = document.getElementById("vr-stand-icon");
+    const standSub = document.getElementById("vr-stand-sub");
+    if (standTitle) standTitle.textContent = bestHeadset.name;
+    if (standIcon) standIcon.textContent = bestHeadset.icon;
+    if (standSub) standSub.textContent = "Нажми по VR-гарнитуре: +$" + formatNumber(window.gameState.clickPower);
+
     if (!storeBuilt) buildStoreDOM();
     if (!gtagBuilt) buildGTagTabDOM();
 
-    // Точечное обновление кнопок магазина (не трогаем скролл)
     for (let i = 0; i < STORE_ITEMS.length; i++) {
       const it = STORE_ITEMS[i];
       const count = window.gameState.items[it.id] || 0;
@@ -554,7 +585,6 @@
       }
     }
 
-    // Точечное обновление вкладки ГТаг
     const lvl = window.gameState.gtagTagLevel || 1;
     const { upgradeCost } = getGTagLevelStats(lvl);
     const curReward = window.getGTagBaseReward();
@@ -568,28 +598,27 @@
 
     if (rewEl) rewEl.textContent = "$" + formatNumber(curReward);
     if (tagsEl) tagsEl.textContent = formatNumber(window.gameState.totalGTagTags || 0);
-    if (multEl) multEl.textContent = "×" + getEquippedCosmeticMult().toFixed(2).replace(/\.00$/, "");
-    if (lvlBadge) lvlBadge.textContent = `Ур. ${lvl} / 100`;
+    if (multEl) multEl.textContent = "×" + getActiveCosmeticMult().toFixed(2).replace(/\.00$/, "");
+    if (lvlBadge) lvlBadge.textContent = `Ур. ${lvl}/100`;
 
     if (lvl >= 100) {
-      if (lvlDesc) lvlDesc.textContent = "Максимальный 100-й уровень достигнут! Бонус за тег в квадриллионах!";
+      if (lvlDesc) lvlDesc.textContent = "Максимальный 100 уровень! Бонус за тег в квадриллионах (Qa)!";
       if (upgBtn) {
-        upgBtn.textContent = "MAX (100)";
+        upgBtn.textContent = "MAX";
         upgBtn.disabled = true;
       }
     } else {
       const nextStats = getGTagLevelStats(lvl + 1);
-      const nextReward = Math.round(nextStats.baseReward * getEquippedCosmeticMult());
-      if (lvlDesc) lvlDesc.textContent = `Следующий уровень: $${formatNumber(nextReward)} за тег`;
+      const nextReward = Math.round(nextStats.baseReward * getActiveCosmeticMult());
+      if (lvlDesc) lvlDesc.textContent = `След. уровень: +$${formatNumber(nextReward)} за каждый тег`;
       if (upgBtn) {
         upgBtn.textContent = "$" + formatNumber(upgradeCost);
         upgBtn.disabled = window.gameState.money < upgradeCost;
       }
     }
 
-    // Обновление кнопок 3D-косметики
-    const owned = window.gameState.ownedCosmetics || [];
-    const equipped = window.gameState.equippedCosmetic;
+    const owned = window.gameState.ownedCosmetics || ["no_hat"];
+    const equipped = window.gameState.equippedCosmetic || "no_hat";
     for (let i = 0; i < GTAG_COSMETICS.length; i++) {
       const c = GTAG_COSMETICS[i];
       const btn = document.getElementById(`cosm-btn-${c.id}`);
@@ -607,7 +636,7 @@
   };
 
   // --------------------------------------------------------------------------
-  // 10. ОБРАБОТЧИК КЛИКА ПО СТЕНДУ VR И ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
+  // 11. КЛИК ПО СТЕНДУ И ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК
   // --------------------------------------------------------------------------
   function handleMainClick(e) {
     const gain = window.gameState.clickPower || 1;
@@ -615,7 +644,6 @@
     window.gameState.totalEarned += gain;
     window.gameState.totalClicks += 1;
 
-    // Всплывающий текст +$
     if (e && typeof e.clientX === "number") {
       const floatEl = document.createElement("div");
       floatEl.textContent = "+$" + formatNumber(gain);
@@ -629,14 +657,14 @@
         pointerEvents: "none",
         zIndex: "9000",
         transform: "translate(-50%, -50%)",
-        transition: "all 0.65s ease-out"
+        transition: "all 0.6s ease-out"
       });
       document.body.appendChild(floatEl);
       requestAnimationFrame(() => {
-        floatEl.style.top = (e.clientY - 55) + "px";
+        floatEl.style.top = (e.clientY - 50) + "px";
         floatEl.style.opacity = "0";
       });
-      setTimeout(() => floatEl.remove(), 680);
+      setTimeout(() => floatEl.remove(), 620);
     }
 
     window.updateUI();
@@ -649,19 +677,26 @@
       clickZone.addEventListener("click", handleMainClick);
     }
 
-    // Карточки вокруг стенда в витрине META STORE (быстрый переход или покупка)
+    // Карточки аксессуаров и Long Arms вокруг стенда в META STORE
     document.querySelectorAll("[data-store-shortcut]").forEach((card) => {
+      card.addEventListener("mousedown", (e) => e.preventDefault());
       card.addEventListener("click", () => {
         const itemId = card.getAttribute("data-store-shortcut");
-        buyStoreItem(itemId);
+        if (itemId === "long_arms_promo") {
+          // Переключаем на вкладку ГТаг
+          const gtagTab = document.querySelector('.tab-btn[data-tab="tab-gtag"]');
+          if (gtagTab) gtagTab.click();
+        } else {
+          buyStoreItem(itemId);
+        }
       });
     });
 
-    // Переключение вкладок: Магазин / ГТаг / Сеть (Лобби)
     const tabBtns = document.querySelectorAll(".tab-btn[data-tab]");
     tabBtns.forEach((btn) => {
       btn.addEventListener("mousedown", (e) => e.preventDefault());
       btn.addEventListener("click", () => {
+        btn.blur();
         const target = btn.getAttribute("data-tab");
         tabBtns.forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
@@ -673,16 +708,12 @@
     });
   }
 
-  // --------------------------------------------------------------------------
-  // 11. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
-  // --------------------------------------------------------------------------
   function initApp() {
-    injectStabilityStyles();
+    injectNoOutlineStyles();
     loadGame();
     setupTabsAndControls();
     window.updateUI();
 
-    // Пассивный доход 10 раз в секунду для плавного роста баланса
     setInterval(() => {
       if (window.gameState.cps > 0) {
         const delta = window.gameState.cps / 10;
@@ -692,7 +723,6 @@
       }
     }, 100);
 
-    // Автосохранение каждые 15 секунд
     setInterval(() => {
       window.saveGame();
     }, 15000);
