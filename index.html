@@ -1,163 +1,263 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VR Clicker & ГТаг</title>
-  <link rel="stylesheet" href="style.css?v=1.5">
+  <link rel="stylesheet" href="style.css?v=20261217" />
   <style>
     html, body {
-      margin: 0 !important;
-      padding: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      background-color: #090d16 !important;
-      overflow: hidden !important;
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #0b1120;
     }
     #boot-loader {
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100vh;
-      background: radial-gradient(circle at center, #131c31 0%, #090d16 100%);
+      background: radial-gradient(circle at center, #141e33 0%, #090d16 100%);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       z-index: 999999;
       color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       transition: opacity 0.35s ease;
     }
-    #boot-loader.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
     .boot-logo {
-      font-size: 30px;
+      font-size: 28px;
       font-weight: 800;
-      margin-bottom: 18px;
       letter-spacing: 0.5px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
     .boot-bar-wrap {
       width: 340px;
       max-width: 82vw;
-      height: 12px;
-      background: rgba(255,255,255,0.12);
+      height: 10px;
+      background: rgba(255, 255, 255, 0.12);
       border-radius: 999px;
       overflow: hidden;
-      margin-bottom: 12px;
-      box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
     }
-    #boot-bar-fill {
+    .boot-bar-fill {
       width: 0%;
       height: 100%;
-      background: linear-gradient(90deg, #3b82f6, #10b981);
+      background: linear-gradient(90deg, #3b82f6, #06b6d4);
       border-radius: 999px;
-      transition: width 0.15s linear;
+      transition: width 0.2s ease-out;
     }
-    #boot-status {
-      font-size: 14px;
-      color: #e2e8f0;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-    .boot-eta {
-      font-size: 12px;
+    .boot-status {
+      margin-top: 12px;
+      font-size: 13px;
       color: #94a3b8;
+      font-weight: 500;
     }
-    #offline-modal, .offline-modal {
-      z-index: 1000000 !important;
+    .boot-hint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #64748b;
     }
   </style>
 </head>
 <body>
   <div id="boot-loader">
-    <div class="boot-logo">♾ VR Clicker &amp; ГТаг</div>
-    <div class="boot-bar-wrap"><div id="boot-bar-fill"></div></div>
-    <div id="boot-status">Загрузка игры... 0%</div>
-    <div class="boot-eta">Займёт примерно 10–15 секунд (при первом запуске — до 1 минуты)</div>
+    <div class="boot-logo">♾ VR Clicker & ГТаг</div>
+    <div class="boot-bar-wrap">
+      <div class="boot-bar-fill" id="boot-bar"></div>
+    </div>
+    <div class="boot-status" id="boot-status">Подготовка интерфейса... 0%</div>
+    <div class="boot-hint">Займёт примерно 10–15 секунд (при первом запуске — до 1 минуты)</div>
   </div>
 
-  <div id="app"></div>
+  <!-- Основной интерфейс игры -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="logo-icon">♾</div>
+      <span class="brand-title">Meta Store & VR Clicker</span>
+      <span class="version-badge">v1.4</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-play-gtag" class="btn-gtag">🦍 Играть в ГТаг (3D)</button>
+      <div class="autoclick-pill">
+        <span class="dot-status" id="auto-dot"></span>
+        <span>Автокликер: <strong id="auto-status-text">ВКЛ</strong></span>
+      </div>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-item">
+        <span class="stat-label">Баланс:</span>
+        <span class="stat-value money" id="money-display">$0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">За клик:</span>
+        <span class="stat-value" id="cpc-display">$1</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Доход/с:</span>
+        <span class="stat-value" id="cps-display">$0</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Тапов:</span>
+        <span class="stat-value" id="taps-display">0</span>
+      </div>
+      <button id="btn-settings" class="btn-settings">⚙ Настройки</button>
+    </div>
+  </header>
+
+  <main class="game-layout">
+    <section class="stage-area">
+      <div class="store-tag">♾ META STORE</div>
+      <h1 class="current-headset-title" id="headset-name">Google Cardboard</h1>
+
+      <div class="pedestal-wrapper">
+        <div class="side-panel left">
+          <div class="side-title">АКСЕССУАРЫ QUEST</div>
+          <div class="acc-grid">
+            <div class="acc-card"><div class="acc-icon">🎮</div><span>Touch Plus</span></div>
+            <div class="acc-card"><div class="acc-icon">🎧</div><span>Elite Strap</span></div>
+            <div class="acc-card"><div class="acc-icon">🔌</div><span>Link Кабель</span></div>
+            <div class="acc-card"><div class="acc-icon">🔋</div><span>Кейс Meta</span></div>
+          </div>
+        </div>
+
+        <div class="click-zone" id="click-zone">
+          <div class="halo-ring"></div>
+          <div class="headset-3d-box" id="headset-visual">
+            <div class="visor-face">
+              <span>O</span><span class="tri">△</span><span>O</span>
+            </div>
+          </div>
+          <div id="floating-texts"></div>
+        </div>
+
+        <div class="side-panel right">
+          <div class="side-title">PRO ТРЕКИНГ</div>
+          <div class="acc-grid">
+            <div class="acc-card"><div class="acc-icon">📡</div><span>Base Station</span></div>
+            <div class="acc-card"><div class="acc-icon">🔊</div><span>VR Audio</span></div>
+            <div class="acc-card"><div class="acc-icon">⚡</div><span>Док-станция</span></div>
+            <div class="acc-card"><div class="acc-icon">🧤</div><span>Перчатки</span></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="tap-hint" id="tap-hint-text">Нажми на VR-гарнитуру: +$1</p>
+
+      <div class="bottom-badges">
+        <span class="badge-pill">⚡ Демо-стенд Meta Quest 3</span>
+        <span class="badge-pill">🎮 Контроллеры Touch Pro</span>
+        <span class="badge-pill">🔋 Беспроводная зарядка</span>
+      </div>
+    </section>
+
+    <aside class="shop-sidebar">
+      <nav class="shop-tabs">
+        <button class="tab-btn active" data-tab="headsets">🥽 Шлемы</button>
+        <button class="tab-btn" data-tab="auto">⚡ Авто кликер</button>
+        <button class="tab-btn" data-tab="upgrades">🚀 Улучшения</button>
+        <button class="tab-btn" data-tab="quests">🎯 Задания</button>
+        <button class="tab-btn" data-tab="multiplayer">🌐 Multiplayer</button>
+        <button class="tab-btn" data-tab="gtag">🦍 ГТаг</button>
+      </nav>
+      <div class="shop-content" id="shop-list"></div>
+    </aside>
+  </main>
+
+  <!-- Three.js с надёжного CDN -->
+  <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
 
   <script>
     (function() {
-      const fill = document.getElementById('boot-bar-fill');
+      const bar = document.getElementById('boot-bar');
       const status = document.getElementById('boot-status');
       const loader = document.getElementById('boot-loader');
-      let pct = 0;
-      let scriptsReady = false;
 
-      const stages = [
-        { p: 15, text: 'Подключение сохранений...' },
-        { p: 35, text: 'Загрузка VR-гарнитур и экономики...' },
-        { p: 60, text: 'Подготовка 3D-мира ГТаг...' },
-        { p: 82, text: 'Настройка мультиплеера и ботов...' },
-        { p: 96, text: 'Почти готово...' }
+      let currentPct = 0;
+      let targetPct = 15;
+      let finished = false;
+
+      const labels = [
+        { p: 20, t: 'Подключение сохранений...' },
+        { p: 45, t: 'Загрузка магазина и VR-шлемов...' },
+        { p: 70, t: 'Подготовка 3D-мира ГТаг...' },
+        { p: 90, t: 'Синхронизация мультиплеера...' },
+        { p: 100, t: 'Готово! Запуск игры...' }
       ];
 
       const ticker = setInterval(() => {
-        if (!scriptsReady) {
-          if (pct < 92) {
-            pct += (pct < 40) ? 2 : 1;
+        if (currentPct < targetPct) {
+          currentPct += Math.max(1, Math.ceil((targetPct - currentPct) * 0.18));
+          if (currentPct > targetPct) currentPct = targetPct;
+          if (bar) bar.style.width = currentPct + '%';
+          if (status) {
+            const lbl = labels.find(x => currentPct <= x.p) || labels[labels.length - 1];
+            status.textContent = lbl.t + ' ' + currentPct + '%';
           }
-        } else {
-          pct += 6;
         }
-        if (pct > 100) pct = 100;
-
-        let label = 'Загрузка игры...';
-        for (let i = 0; i < stages.length; i++) {
-          if (pct >= stages[i].p) label = stages[i].text;
-        }
-        if (pct >= 100) label = 'Готово!';
-
-        fill.style.width = pct + '%';
-        status.textContent = label + ' ' + Math.round(pct) + '%';
-
-        if (pct >= 100 && scriptsReady) {
+        if (currentPct >= 100 && !finished) {
+          finished = true;
           clearInterval(ticker);
           setTimeout(() => {
-            loader.classList.add('hidden');
-            setTimeout(() => loader.remove(), 400);
-          }, 200);
+            if (loader) {
+              loader.style.opacity = '0';
+              loader.style.pointerEvents = 'none';
+              setTimeout(() => { if (loader.parentNode) loader.remove(); }, 400);
+            }
+          }, 250);
         }
       }, 60);
 
-      const scripts = [
-        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-        'save_system.js?v=1.5',
-        'headsets.js?v=1.5',
-        'gtag_upgrades.js?v=1.5',
-        'textures.js?v=1.5',
-        'forest_canyon.js?v=1.5',
-        'gtag_fix.js?v=1.5',
-        'multiplayer.js?v=1.5',
-        'app.js?v=1.5',
-        'app_patch.js?v=1.5',
-        'ui_patch.js?v=1.5',
-        'updater.js?v=1.5'
-      ];
-
-      function loadScript(src) {
+      function loadScriptSafe(src) {
         return new Promise((resolve) => {
           const s = document.createElement('script');
-          s.src = src;
-          s.async = false;
+          s.src = src + '?v=' + Date.now();
           s.onload = () => resolve(true);
-          s.onerror = () => resolve(false);
+          s.onerror = () => {
+            console.warn('Skip missing script:', src);
+            resolve(false);
+          };
           document.body.appendChild(s);
         });
       }
 
-      Promise.all(scripts.map(loadScript)).then(() => {
-        scriptsReady = true;
-      });
+      async function bootSequence() {
+        targetPct = 30;
+        await loadScriptSafe('save_system.js');
+        if (window.SaveSystem && typeof window.SaveSystem.init === 'function') {
+          try { await Promise.race([window.SaveSystem.init(), new Promise(r => setTimeout(r, 1200))]); } catch (e) {}
+        }
 
-      setTimeout(() => {
-        scriptsReady = true;
-      }, 15000);
+        targetPct = 55;
+        await loadScriptSafe('headsets.js');
+        await loadScriptSafe('gtag_upgrades.js');
+
+        targetPct = 78;
+        await loadScriptSafe('app.js');
+        await loadScriptSafe('ui_patch.js');
+        await loadScriptSafe('app_patch.js');
+
+        targetPct = 95;
+        await loadScriptSafe('forest_canyon.js');
+        await loadScriptSafe('gtag_fix.js');
+        await loadScriptSafe('multiplayer.js');
+
+        targetPct = 100;
+      }
+
+      // Страховочный таймер: даже если сеть тормозит, через 5 секунд загрузчик гарантированно откроет экран
+      setTimeout(() => { targetPct = 100; }, 5000);
+
+      bootSequence();
     })();
   </script>
 </body>
