@@ -3,271 +3,683 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meta Store & VR Clicker</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>VR Clicker &amp; ГТаг — Симулятор VR и 3D-паркура</title>
+
+  <!-- Three.js для 3D-режима ГТаг -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    html, body { width: 100vw; height: 100vh; overflow: hidden; background: #eef4fb; color: #0f172a; }
-    #boot-loader {
-      position: fixed; inset: 0; width: 100vw; height: 100vh;
-      background: #0b1120; color: #fff;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      z-index: 999999; transition: opacity 0.35s ease;
+    :root {
+      --bg-main: #f3f6fb;
+      --bg-card: #ffffff;
+      --bg-soft: #eef3fa;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-soft: #e0f2fe;
+      --border: #dbe4f0;
+      --success: #16a34a;
+      --shadow-sm: 0 4px 14px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08);
     }
-    .boot-logo { font-size: 32px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 18px; display: flex; align-items: center; gap: 10px; }
-    .boot-bar-wrap { width: 340px; max-width: 85%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
-    .boot-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0082fb, #38bdf8); border-radius: 999px; transition: width 0.18s ease; }
-    .boot-status { font-size: 13px; color: #94a3b8; font-weight: 600; margin-bottom: 6px; }
-    .boot-hint { font-size: 12px; color: #64748b; }
 
-    #app { display: flex; flex-direction: column; width: 100vw; height: 100vh; background: #eef4fb; }
+    * {
+      box-sizing: border-box;
+      outline: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ------------------------------------------------------------------------
+       ПЛАВНЫЙ ЭКРАН ЗАГРУЗКИ 0% -> 100% С ПОДПИСЬЮ О ВРЕМЕНИ ОЖИДАНИЯ
+       ------------------------------------------------------------------------ */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: linear-gradient(145deg, #ffffff 0%, #e6f0fc 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-logo {
+      font-size: 48px;
+      margin-bottom: 10px;
+      animation: floatLogo 2s ease-in-out infinite;
+    }
+
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .loader-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin: 0 0 6px 0;
+    }
+
+    .loader-subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin: 0 0 22px 0;
+    }
+
+    .loader-bar-wrap {
+      width: 100%;
+      max-width: 420px;
+      height: 14px;
+      background: #dbe7f5;
+      border-radius: 999px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+
+    .loader-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+
+    .loader-percent {
+      margin-top: 10px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .loader-wait-note {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #64748b;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+    }
+
+    /* ------------------------------------------------------------------------
+       ШАПКА И СТАТИСТИКА БАЛАНСА
+       ------------------------------------------------------------------------ */
     .topbar {
-      height: 60px; background: #ffffff; border-bottom: 1px solid #dbe4f0;
-      display: flex; align-items: center; justify-content: space-between; padding: 0 22px; flex-shrink: 0;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
+      position: sticky;
+      top: 0;
+      z-index: 100;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; color: #0f172a; }
-    .ver-badge { background: #dcfce7; color: #15803d; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
-    .stats-bar { display: flex; align-items: center; gap: 18px; font-size: 13px; font-weight: 700; color: #475569; }
-    .money-pill { background: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; padding: 6px 14px; border-radius: 12px; font-size: 15px; font-weight: 800; }
-    #settings-btn { background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; padding: 7px 12px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 
-    .main-grid { display: flex; flex: 1; min-height: 0; padding: 16px; gap: 16px; }
-    .left-panel {
-      flex: 1.15; background: #ffffff; border-radius: 22px; border: 1px solid #dbe4f0;
-      display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 18px 24px; position: relative;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 19px;
+      color: var(--text-main);
     }
-    .top-actions { display: flex; gap: 12px; width: 100%; justify-content: center; }
-    #play-gtag-btn {
-      background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; border: none;
-      padding: 11px 22px; border-radius: 13px; font-weight: 800; font-size: 14px; cursor: pointer;
-      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
-    }
-    #auto-toggle-btn {
-      background: #f8fafc; border: 1px solid #cbd5e1; color: #334155;
-      padding: 11px 18px; border-radius: 13px; font-weight: 700; font-size: 13px; cursor: pointer;
-    }
-    .store-tag { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #0082fb; text-transform: uppercase; margin-top: 8px; }
-    #current-headset-name { font-size: 22px; font-weight: 800; color: #0f172a; margin: 4px 0 8px; }
-    .stage-row { display: flex; align-items: center; justify-content: center; gap: 22px; width: 100%; }
-    .side-box {
-      width: 140px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 12px; text-align: center;
-    }
-    .side-box-title { font-size: 10px; font-weight: 800; color: #64748b; margin-bottom: 8px; text-transform: uppercase; }
-    .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 10px; color: #475569; font-weight: 600; }
-    .mini-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 4px; }
-    #headset-visual {
-      width: 230px; height: 230px; border-radius: 50%; background: radial-gradient(circle, #eff6ff 0%, #dbeafe 100%);
-      border: 4px solid #bfdbfe; display: flex; align-items: center; justify-content: center;
-      cursor: pointer; transition: transform 0.08s ease; box-shadow: 0 12px 32px rgba(0, 130, 251, 0.16); user-select: none;
-    }
-    #click-hint { font-size: 13px; font-weight: 700; color: #64748b; margin-top: 8px; }
-    .bottom-chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    .chip { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 99px; padding: 5px 12px; font-size: 11px; font-weight: 700; color: #475569; }
 
+    .brand-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 8px;
+    }
+
+    .balance-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .stat-pill.money {
+      background: #ecfdf5;
+      border-color: #bbf7d0;
+      color: #15803d;
+      font-size: 16px;
+    }
+
+    /* ------------------------------------------------------------------------
+       ОСНОВНОЙ КОНТЕЙНЕР: СЛЕВА ВИТРИНА META STORE, СПРАВА ВКЛАДКИ БЕЗ ПУСТОТ
+       ------------------------------------------------------------------------ */
+    .main-layout {
+      max-width: 1360px;
+      margin: 20px auto;
+      padding: 0 20px 30px 20px;
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Витрина ♾ META STORE с карточками контроллеров и VR-аксессуаров вокруг стенда */
+    .meta-showcase {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+
+    .meta-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .meta-sub {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .stand-orbit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .accessory-card {
+      background: var(--bg-soft);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 8px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      user-select: none;
+    }
+
+    .accessory-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .accessory-card .acc-icon {
+      font-size: 24px;
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .accessory-card .acc-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .accessory-card .acc-tag {
+      font-size: 10.5px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    /* Центральный интерактивный стенд VR-шлема */
+    #vr-stand-clicker {
+      grid-column: 2;
+      grid-row: 1 / 4;
+      background: linear-gradient(160deg, #ffffff 0%, #e0f2fe 100%);
+      border: 2px solid #bae6fd;
+      border-radius: 20px;
+      padding: 22px 12px;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.14);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    #vr-stand-clicker:active {
+      transform: scale(0.95);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+    }
+
+    .vr-headset-art {
+      font-size: 64px;
+      line-height: 1;
+      margin-bottom: 10px;
+      filter: drop-shadow(0 8px 12px rgba(2, 132, 199, 0.2));
+    }
+
+    .vr-stand-label {
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .vr-stand-hint {
+      font-size: 11.5px;
+      color: var(--accent);
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    /* ------------------------------------------------------------------------
+       ПРАВАЯ ПАНЕЛЬ С ВКЛАДКАМИ (БЕЗ ПУСТОГО ПРОБЕЛА СВЕРХУ, СЕСТЬ / ЛОББИ НАВЕРХУ)
+       ------------------------------------------------------------------------ */
     .right-panel {
-      flex: 0.95; background: #ffffff; border-radius: 22px; border: 1px solid #dbe4f0;
-      display: flex; flex-direction: column; min-height: 0; padding: 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 20px 22px 20px;
+      box-shadow: var(--shadow-md);
+      margin-top: 0;
     }
-    .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 14px; flex-shrink: 0; }
-    .tab-btn {
-      background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 11px; padding: 8px 4px;
-      font-size: 11px; font-weight: 800; color: #475569; cursor: pointer; text-align: center;
-    }
-    .tab-btn.active { background: #0082fb; color: #ffffff; border-color: #0082fb; }
-    #shop-list, #mp-panel { flex: 1; overflow-y: auto; padding-right: 4px; }
 
-    #native-settings {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none;
-      align-items: center; justify-content: center; z-index: 99990;
+    .tabs-nav {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1.5px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      align-items: center;
     }
-    .settings-card { background: #fff; border-radius: 20px; padding: 22px; width: 380px; max-width: 92%; }
-    #gtag-overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000; display: none; z-index: 99995; }
-    #gtag-canvas { width: 100%; height: 100%; display: block; }
-    #gtag-hud {
-      position: absolute; top: 16px; left: 20px; right: 20px; display: flex; justify-content: space-between;
-      pointer-events: none; color: #fff; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+
+    .tab-btn {
+      background: var(--bg-soft);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
     }
-    .hud-box { background: rgba(15, 23, 42, 0.72); padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); }
-    #gtag-controls-hint {
-      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.78); color: #fff; padding: 8px 18px; border-radius: 12px;
-      font-size: 13px; font-weight: 700; pointer-events: none;
+
+    .tab-btn:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* Списки карточек (стабильная прокрутка без скачков) */
+    #shop-list, #gtag-cosmetics-list, #gtag-upgrades-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 620px;
+      overflow-y: auto;
+      overflow-anchor: none;
+      padding-right: 4px;
+    }
+
+    .shop-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .shop-card-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .shop-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .shop-title {
+      font-weight: 800;
+      font-size: 14.5px;
+      color: var(--text-main);
+    }
+
+    .shop-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-left: 6px;
+    }
+
+    .shop-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .buy-btn {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 15px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 105px;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .buy-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .buy-btn:disabled {
+      background: #cbd5e1;
+      color: #64748b;
+      cursor: not-allowed;
+    }
+
+    /* Блок вкладки ГТаг */
+    .gtag-hero-card {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 1.5px solid #bae6fd;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .gtag-hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .gtag-play-3d-btn {
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.25);
+      transition: transform 0.12s ease;
+    }
+
+    .gtag-play-3d-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .gtag-stats-bar {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #bae6fd;
+      font-size: 13.5px;
+      color: var(--text-main);
+    }
+
+    .section-subtitle {
+      margin: 14px 0 8px 0;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* Вкладка «🌐 Сеть» (Лобби) — поднята наверх без пустого пробела */
+    .network-lobby-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 0;
+    }
+
+    .lobby-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .lobby-input {
+      flex: 1;
+      min-width: 180px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--text-main);
     }
   </style>
 </head>
 <body>
-  <div id="boot-loader">
-    <div class="boot-logo"><span>♾</span><span>VR Clicker &amp; ГТаг</span></div>
-    <div class="boot-bar-wrap"><div class="boot-bar-fill" id="boot-bar"></div></div>
-    <div class="boot-status" id="boot-status">Загрузка интерфейса... 0%</div>
-    <div class="boot-hint">Займёт примерно 10–15 секунд (при первом запуске — до 1 минуты)</div>
+
+  <!-- Плавный экран загрузки 0% -> 100% с подписью о времени ожидания -->
+  <div id="loading-screen">
+    <div class="loader-logo">🥽</div>
+    <h1 class="loader-title">VR Clicker &amp; ГТаг</h1>
+    <p class="loader-subtitle">Подготовка витрины META STORE и 3D-каньона Forest...</p>
+    <div class="loader-bar-wrap">
+      <div class="loader-bar-fill" id="loader-bar-fill"></div>
+    </div>
+    <div class="loader-percent" id="loader-percent">0%</div>
+    <div class="loader-wait-note" id="loader-wait-note">⏳ Ожидаемое время загрузки: ~2 секунды</div>
   </div>
 
-  <div id="app">
-    <header class="topbar">
-      <div class="brand">
-        <span style="color:#0082fb;font-size:22px;">♾</span>
-        <span>Meta Store &amp; VR Clicker</span>
-        <span class="ver-badge">v1.4</span>
+  <!-- Верхняя панель -->
+  <header class="topbar">
+    <div class="brand">
+      <span>🥽 VR Clicker &amp; ГТаг</span>
+      <span class="brand-badge">GTag 3D Edition</span>
+    </div>
+    <div class="balance-stats">
+      <div class="stat-pill money" id="money-display">$0</div>
+      <div class="stat-pill" id="cps-display">$0 / сек</div>
+      <div class="stat-pill" id="click-power-display">+$1 за клик</div>
+    </div>
+  </header>
+
+  <!-- Основная рабочая область -->
+  <main class="main-layout">
+
+    <!-- Левая колонка: Витрина ♾ META STORE с карточками контроллеров и VR-аксессуаров вокруг стенда -->
+    <section class="meta-showcase">
+      <div class="meta-header">♾ META STORE</div>
+      <div class="meta-sub">Нажимай на центральный VR-стенд или выбирай аксессуары вокруг него</div>
+
+      <div class="stand-orbit-grid">
+        <!-- Левый столбец аксессуаров -->
+        <div class="accessory-card" data-store-shortcut="touch_pro" title="Купить контроллеры Touch Pro">
+          <span class="acc-icon">🎮</span>
+          <div class="acc-title">Touch Pro</div>
+          <div class="acc-tag">Контроллеры</div>
+        </div>
+
+        <div class="accessory-card" data-store-shortcut="link_cable" title="Купить Link-кабель">
+          <span class="acc-icon">🔌</span>
+          <div class="acc-title">Link-кабель</div>
+          <div class="acc-tag">Автодоход</div>
+        </div>
+
+        <div class="accessory-card" data-store-shortcut="elite_strap" title="Купить Elite Strap">
+          <span class="acc-icon">🔋</span>
+          <div class="acc-title">Elite Strap</div>
+          <div class="acc-tag">Батарея</div>
+        </div>
+
+        <!-- Центральный стенд для кликов -->
+        <div id="vr-stand-clicker">
+          <div class="vr-headset-art">🥽</div>
+          <div class="vr-stand-label">VR-Стенд Quest</div>
+          <div class="vr-stand-hint">Кликай для заработка!</div>
+        </div>
+
+        <!-- Правый столбец аксессуаров -->
+        <div class="accessory-card" data-store-shortcut="charging_dock" title="Купить док-станцию">
+          <span class="acc-icon">⚡</span>
+          <div class="acc-title">Док-станция</div>
+          <div class="acc-tag">Зарядка</div>
+        </div>
+
+        <div class="accessory-card" data-store-shortcut="full_body" title="Купить трекеры FBT">
+          <span class="acc-icon">🦿</span>
+          <div class="acc-title">FBT Трекеры</div>
+          <div class="acc-tag">Трекинг тела</div>
+        </div>
+
+        <div class="accessory-card" data-store-shortcut="haptic_vest" title="Купить тактильный жилет">
+          <span class="acc-icon">🦺</span>
+          <div class="acc-title">VR-Жилет</div>
+          <div class="acc-tag">Тактильность</div>
+        </div>
       </div>
-      <div class="stats-bar">
-        <div class="money-pill" id="money">$0</div>
-        <div id="cpc">За клик: $1</div>
-        <div id="cps">Доход/с: $0</div>
-        <div id="tags-count">Тагов: 0</div>
-        <button id="settings-btn">⚙ Настройки</button>
-      </div>
-    </header>
+    </section>
 
-    <main class="main-grid">
-      <section class="left-panel">
-        <div class="top-actions">
-          <button id="play-gtag-btn">🦍 Играть в ГТаг (3D)</button>
-          <button id="auto-toggle-btn">🤖 Автокликер: ВКЛ</button>
-        </div>
+    <!-- Правая колонка: Вкладки (включая «🌐 Сеть» наверху без пустого пробела) -->
+    <section class="right-panel">
+      <nav class="tabs-nav">
+        <button type="button" class="tab-btn active" data-tab="tab-shop">🛒 Магазин VR</button>
+        <button type="button" class="tab-btn" data-tab="tab-gtag">🦍 ГТаг</button>
+        <button type="button" class="tab-btn" data-tab="tab-network">🌐 Сеть</button>
+      </nav>
 
-        <div style="text-align:center;">
-          <div class="store-tag">♾ META STORE</div>
-          <div id="current-headset-name">Google Cardboard</div>
-        </div>
-
-        <div class="stage-row">
-          <div class="side-box">
-            <div class="side-box-title">Аксессуары Quest</div>
-            <div class="mini-grid">
-              <div class="mini-card">🎮 Touch Plus</div>
-              <div class="mini-card">🔋 Elite Strap</div>
-              <div class="mini-card">🔌 Link Кабель</div>
-              <div class="mini-card">📡 Кейс Meta</div>
-            </div>
-          </div>
-
-          <div id="headset-visual"></div>
-
-          <div class="side-box">
-            <div class="side-box-title">PRO Трекинг</div>
-            <div class="mini-grid">
-              <div class="mini-card">👁 Eye Tracker</div>
-              <div class="mini-card">🎧 VR Audio</div>
-              <div class="mini-card">⚡ Док-станция</div>
-              <div class="mini-card">🧤 Перчатки</div>
-            </div>
-          </div>
-        </div>
-
-        <div style="text-align:center;">
-          <div id="click-hint">Нажми по VR-гарнитуре: +$1</div>
-          <div class="bottom-chips" style="margin-top:10px;">
-            <span class="chip">🥽 Демо-стенд Meta Quest 3</span>
-            <span class="chip">🎮 Контроллеры Touch Pro</span>
-            <span class="chip">⚡ Беспроводная зарядка</span>
-          </div>
-        </div>
-      </section>
-
-      <aside class="right-panel">
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="headsets">🥽 Шлемы</button>
-          <button class="tab-btn" data-tab="auto">⚡ Кликер</button>
-          <button class="tab-btn" data-tab="upgrades">🚀 Улучшения</button>
-          <button class="tab-btn" data-tab="quests">🎯 Задания</button>
-          <button class="tab-btn" data-tab="gtag">🦍 ГТаг</button>
-          <button class="tab-btn" data-tab="multiplayer">🌐 Лобби</button>
-        </div>
+      <!-- Вкладка 1: Магазин VR -->
+      <div id="tab-shop" class="tab-pane" style="display: block;">
         <div id="shop-list"></div>
-        <div id="mp-panel" style="display:none;"></div>
-      </aside>
-    </main>
-  </div>
-
-  <div id="native-settings">
-    <div class="settings-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="font-size:18px;font-weight:800;">⚙ Настройки игры</h3>
-        <button style="background:none;border:none;font-size:18px;cursor:pointer;">✕</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
-        <label>Ник в ГТаг: <input type="text" value="Gorilla" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;"></label>
-        <label>Цвет шерсти: <input type="color" value="#3a86ff" style="width:100%;height:34px;border:none;margin-top:4px;"></label>
-        <label><input type="checkbox" checked> Звуковые эффекты</label>
-        <label>Чувствительность мыши: <input type="number" step="0.1" value="1.0" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:8px;"></label>
-        <label>Угол обзора (FOV): <input type="number" value="80" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:8px;"></label>
-        <button style="background:#0082fb;color:#fff;border:none;padding:10px;border-radius:10px;font-weight:700;cursor:pointer;margin-top:6px;">💾 Сохранить</button>
-        <button style="background:#e2e8f0;color:#0f172a;border:none;padding:9px;border-radius:10px;font-weight:700;cursor:pointer;">🔄 Обновления</button>
-        <button style="background:#fee2e2;color:#b91c1c;border:none;padding:9px;border-radius:10px;font-weight:700;cursor:pointer;">🗑 Сбросить прогресс</button>
-      </div>
-    </div>
-  </div>
 
-  <div id="gtag-overlay">
-    <canvas id="gtag-canvas" tabindex="0"></canvas>
-    <div id="gtag-hud">
-      <div class="hud-box">
-        <div id="hud-round">⏳ Раунд 1: 60 с | Forest</div>
-        <div id="hud-role" style="color:#4ade80;font-size:13px;margin-top:2px;">Режим: Водящий</div>
-        <div id="hud-warning" style="display:none;color:#f87171;font-size:13px;margin-top:2px;">⚠️ Осторожно!</div>
+      <!-- Вкладка 2: ГТаг (заполняется из app.js: 100 уровней до Qa, 3D-косметика и выбор карт) -->
+      <div id="tab-gtag" class="tab-pane" style="display: none;">
+        <div id="gtag-tab-content"></div>
       </div>
-      <div class="hud-box">💵 Баланс: $<span id="hud-money">0</span></div>
-    </div>
-    <div id="gtag-controls-hint">WASD — бег | Space — прыжок / лазание по стенам | ЛКМ — таг | ESC — выход в меню</div>
-  </div>
 
+      <!-- Вкладка 3: 🌐 Сеть (Лобби) — поднята на самый верх панели без пустого пространства -->
+      <div id="tab-network" class="tab-pane" style="display: none;">
+        <div class="network-lobby-box" id="multiplayer-lobby-container">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <strong style="font-size:16px;color:#0f172a;">🌐 Сетевое лобби GTag</strong>
+            <span id="mp-status-badge" style="background:#dcfce7;color:#15803d;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;">Онлайн готов</span>
+          </div>
+          <p style="margin:6px 0 10px 0;font-size:13px;color:#475569;">
+            Подключайся к коду комнаты или создай своё лобби для совместного паркура.
+          </p>
+          <div class="lobby-controls">
+            <input type="text" id="mp-room-input" class="lobby-input" placeholder="Код комнаты (например: FOREST1)" maxlength="16" />
+            <button type="button" id="mp-join-btn" class="buy-btn" style="min-width:120px;">Войти в лобби</button>
+            <button type="button" id="mp-create-btn" class="buy-btn" style="background:#16a34a;min-width:130px;">Создать комнату</button>
+          </div>
+          <div id="mp-players-list" style="margin-top:12px;font-size:13px;color:#334155;">
+            Игроков в комнате: <b>1</b> (Вы)
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Плавная анимация загрузки 0% -> 100% -->
   <script>
-    (function() {
-      const bar = document.getElementById('boot-bar');
-      const status = document.getElementById('boot-status');
-      const loader = document.getElementById('boot-loader');
-      let pct = 0;
+    (function () {
+      const screen = document.getElementById("loading-screen");
+      const bar = document.getElementById("loader-bar-fill");
+      const pct = document.getElementById("loader-percent");
+      const note = document.getElementById("loader-wait-note");
+      let progress = 0;
 
-      function setProg(val, text) {
-        pct = Math.max(pct, Math.min(100, val));
-        if (bar) bar.style.width = pct + '%';
-        if (status) status.textContent = text + ' ' + Math.round(pct) + '%';
-      }
-
-      const tick = setInterval(() => {
-        if (pct < 92) setProg(pct + 4, 'Подготовка мира и сохранений...');
-      }, 120);
-
-      function finishBoot() {
-        clearInterval(tick);
-        setProg(100, 'Готово!');
-        setTimeout(() => {
-          if (loader) {
-            loader.style.opacity = '0';
-            setTimeout(() => loader.remove(), 350);
-          }
-        }, 200);
-      }
-
-      function loadScript(src) {
-        return new Promise((resolve) => {
-          const s = document.createElement('script');
-          s.src = src + '?v=' + Date.now();
-          s.onload = () => resolve(true);
-          s.onerror = () => resolve(false);
-          document.body.appendChild(s);
-        });
-      }
-
-      async function bootAll() {
-        setProg(15, 'Загрузка сохранений...');
-        await loadScript('save_system.js');
-        setProg(35, 'Загрузка Three.js...');
-        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js');
-        setProg(55, 'Загрузка кликера...');
-        await loadScript('app.js');
-        setProg(75, 'Загрузка карт и ботов...');
-        await loadScript('ui_patch.js');
-        await loadScript('gtag.js');
-        setProg(90, 'Подключение мультиплеера...');
-        await loadScript('multiplayer.js');
-        finishBoot();
-      }
-
-      setTimeout(finishBoot, 4500);
-      bootAll();
+      const timer = setInterval(() => {
+        progress += Math.floor(Math.random() * 9) + 6;
+        if (progress >= 100) {
+          progress = 100;
+          clearInterval(timer);
+          if (bar) bar.style.width = "100%";
+          if (pct) pct.textContent = "100%";
+          if (note) note.textContent = "✅ Готово! Добро пожаловать в VR Clicker & ГТаг";
+          setTimeout(() => {
+            if (screen) screen.classList.add("hidden");
+          }, 260);
+        } else {
+          if (bar) bar.style.width = progress + "%";
+          if (pct) pct.textContent = progress + "%";
+          const rem = Math.max(0.2, ((100 - progress) / 50)).toFixed(1);
+          if (note) note.textContent = "⏳ Осталось примерно " + rem + " сек...";
+        }
+      }, 90);
     })();
   </script>
+
+  <!-- Подключение скриптов игры -->
+  <script src="save_system.js"></script>
+  <script src="forest_map_overhaul.js"></script>
+  <script src="app.js"></script>
+  <script src="multiplayer.js"></script>
 </body>
 </html>
