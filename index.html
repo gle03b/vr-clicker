@@ -7,6 +7,15 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
     body { background: #f1f5f9; color: #0f172a; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Экран загрузки 0-100% */
+    #boot-loader { position: fixed; inset: 0; background: radial-gradient(circle at 50% 40%, #0f172a, #020617); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999999; transition: opacity 0.35s ease; }
+    .boot-logo { font-size: 32px; font-weight: 900; color: #38bdf8; letter-spacing: 0.5px; margin-bottom: 8px; text-shadow: 0 4px 20px rgba(56, 189, 248, 0.4); }
+    .boot-sub { font-size: 13px; color: #94a3b8; margin-bottom: 24px; font-weight: 600; }
+    .boot-bar-wrap { width: 340px; max-width: 82%; height: 14px; background: #1e293b; border-radius: 99px; overflow: hidden; border: 1px solid #334155; box-shadow: inset 0 2px 6px rgba(0,0,0,0.5); }
+    .boot-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0082fb, #38bdf8, #4ade80); border-radius: 99px; transition: width 0.2s ease-out; }
+    .boot-pct { margin-top: 10px; font-size: 16px; font-weight: 800; color: #e2e8f0; }
+
     header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; z-index: 10; }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: #0082fb; }
     .ver { background: #e0f2fe; color: #0284c7; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 700; }
@@ -31,7 +40,7 @@
     #headset-visual svg { pointer-events: none; }
     #click-hint { background: #ffffff; border: 1px solid #e2e8f0; padding: 6px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; color: #475569; }
     .bottom-stand { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 24px; font-size: 12px; font-weight: 700; color: #475569; display: flex; gap: 18px; }
-    .right-shop { width: 420px; background: #ffffff; border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; }
+    .right-shop { width: 410px; background: #ffffff; border-left: 1px solid #e2e8f0; display: flex; flex-direction: column; }
     .tabs { display: flex; border-bottom: 1px solid #e2e8f0; padding: 8px 6px 0; gap: 3px; background: #f8fafc; }
     .tab-btn { flex: 1; padding: 9px 3px; border: none; background: transparent; font-size: 11px; font-weight: 700; color: #64748b; cursor: pointer; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; }
     .tab-btn.active { color: #0082fb; background: #ffffff; border-bottom-color: #0082fb; }
@@ -51,8 +60,15 @@
   </style>
 </head>
 <body>
+  <div id="boot-loader">
+    <div class="boot-logo">♾ VR Clicker & ГТаг</div>
+    <div class="boot-sub" id="boot-status">Инициализация интерфейса...</div>
+    <div class="boot-bar-wrap"><div class="boot-bar-fill" id="boot-fill"></div></div>
+    <div class="boot-pct" id="boot-pct">0%</div>
+  </div>
+
   <header>
-    <div class="brand">♾ Meta Store & VR Clicker <span class="ver">v1.1</span></div>
+    <div class="brand">♾ Meta Store & VR Clicker <span class="ver">v1.2</span></div>
     <div class="stats">
       <div class="stat-pill stat-money" id="money">$0</div>
       <div class="stat-pill" id="cpc">За клик: $1</div>
@@ -130,7 +146,7 @@
       <div class="set-field"><label>Ник в ГТаг:</label><input type="text" value="Gorilla" /></div>
       <div class="set-field"><label>Цвет меха гориллы:</label><input type="color" value="#3a86ff" /></div>
       <div class="set-field" style="flex-direction:row;align-items:center;gap:8px;"><input type="checkbox" checked /><label>Звуки кликов</label></div>
-      <div class="set-field"><label>Чувствительность мыши (GTag):</label><input type="number" step="0.1" value="1.0" /></div>
+      <div class="set-field"><label>Чувствительность мыши (ГТаг):</label><input type="number" step="0.1" value="1.0" /></div>
       <div class="set-field"><label>Угол обзора (FOV):</label><input type="number" value="80" /></div>
       <div class="set-actions">
         <button style="background:#0082fb;color:#fff;">Сохранить</button>
@@ -144,7 +160,7 @@
     <canvas id="gtag-canvas" tabindex="0"></canvas>
     <div class="gtag-hud">
       <div>
-        <div id="hud-round">⏳ Раунд 1: 60 с | Боты | Gorilla</div>
+        <div id="hud-round">⏳ Раунд 1: 60 с | Forest | Gorilla</div>
         <div id="hud-role" style="color:#4ade80;margin-top:4px;">Режим: Водящий</div>
         <div id="hud-warning" style="display:none;color:#ff4d6d;margin-top:4px;">⚠ ОСОБЫЙ РАУНД: ВСЕ ЛАВА-ГОРИЛЛЫ ОХОТЯТСЯ НА ТЕБЯ!</div>
       </div>
@@ -153,15 +169,58 @@
     <div class="gtag-bottom-hud">WASD — бег | Space — прыжок / лазание по стенам | ЛКМ — таг | ESC — выход в меню</div>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="textures.js"></script>
-  <script src="headsets.js"></script>
-  <script src="gtag_upgrades.js"></script>
-  <script src="save_system.js"></script>
-  <script src="multiplayer.js"></script>
-  <script src="gtag.js"></script>
-  <script src="gtag_menu.js"></script>
-  <script src="updater.js"></script>
-  <script src="app.js"></script>
+  <script>
+    (function() {
+      let pct = 5;
+      const fill = document.getElementById('boot-fill');
+      const txt = document.getElementById('boot-pct');
+      const st = document.getElementById('boot-status');
+      const stages = [
+        [20, 'Загрузка сохранений...'],
+        [45, 'Подключение Meta Store...'],
+        [70, 'Подготовка 3D-движка ГТаг...'],
+        [92, 'Запуск игрового мира...']
+      ];
+      const iv = setInterval(() => {
+        if (pct < 94) {
+          pct += Math.floor(Math.random() * 6) + 2;
+          if (pct > 94) pct = 94;
+          if (fill) fill.style.width = pct + '%';
+          if (txt) txt.textContent = pct + '%';
+          for (const [lim, msg] of stages) {
+            if (pct >= lim && st) st.textContent = msg;
+          }
+        }
+      }, 140);
+
+      window.__finishBootLoader = function() {
+        clearInterval(iv);
+        if (fill) fill.style.width = '100%';
+        if (txt) txt.textContent = '100%';
+        if (st) st.textContent = 'Готово!';
+        setTimeout(() => {
+          const el = document.getElementById('boot-loader');
+          if (el) { el.style.opacity = '0'; setTimeout(() => el.remove(), 350); }
+        }, 250);
+      };
+      setTimeout(() => { if (window.__finishBootLoader) window.__finishBootLoader(); }, 6000);
+    })();
+  </script>
+
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script defer src="textures.js"></script>
+  <script defer src="headsets.js"></script>
+  <script defer src="save_system.js"></script>
+  <script defer src="gtag_maps.js"></script>
+  <script defer src="gtag_core.js"></script>
+  <script defer src="multiplayer.js"></script>
+  <script defer src="updater.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="app_patch.js"></script>
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => { if (window.__finishBootLoader) window.__finishBootLoader(); }, 300);
+    });
+  </script>
 </body>
 </html>
