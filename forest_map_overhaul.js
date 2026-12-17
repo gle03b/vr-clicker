@@ -22,7 +22,7 @@
       this.colliders = []; this.bots = []; this.bugs = []; this.dyn = []; this.keys = {};
       this.clock = new THREE.Clock();
       this.player = {
-        pos: new THREE.Vector3(0, 3.5, 42), vel: new THREE.Vector3(),
+        pos: new THREE.Vector3(12, 2.5, -52), vel: new THREE.Vector3(),
         yaw: Math.PI, pitch: 0, ground: false, wall: false, wNorm: new THREE.Vector3(), tags: 0, earned: 0
       };
       this._initThree();
@@ -50,7 +50,7 @@
       const isF2 = this.config.mapId === "forest_2";
       this.scene = new THREE.Scene();
       this.scene.background = new THREE.Color(isF2 ? 0x1a1025 : 0x7ec8e3);
-      this.scene.fog = new THREE.FogExp2(isF2 ? 0x1a1025 : 0x8fd3e8, isF2 ? 0.0018 : 0.0038);
+      this.scene.fog = new THREE.FogExp2(isF2 ? 0x1a1025 : 0x8fd3e8, isF2 ? 0.0018 : 0.0036);
       this.camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, 0.1, isF2 ? 1200 : 500);
       this.renderer = new THREE.WebGLRenderer({ antialias: true });
       this.renderer.setSize(innerWidth, innerHeight);
@@ -59,8 +59,8 @@
       Object.assign(this.renderer.domElement.style, { position: "fixed", inset: "0", zIndex: "9998" });
       document.body.appendChild(this.renderer.domElement);
 
-      this.scene.add(new THREE.HemisphereLight(isF2 ? 0xa882ff : 0xdff6ff, isF2 ? 0x241734 : 0x3b5e2b, 0.9));
-      const dl = new THREE.DirectionalLight(0xfff5d6, 1.1);
+      this.scene.add(new THREE.HemisphereLight(isF2 ? 0xa882ff : 0xdff6ff, isF2 ? 0x241734 : 0x3b5e2b, 0.92));
+      const dl = new THREE.DirectionalLight(0xfff5d6, 1.15);
       dl.position.set(110, 180, 90);
       dl.castShadow = true;
       this.scene.add(dl);
@@ -69,22 +69,43 @@
     _tex(t) {
       const c = document.createElement("canvas"); c.width = c.height = 128;
       const g = c.getContext("2d");
-      g.fillStyle = t === "grass" ? (this.config.mapId === "forest_2" ? "#263b32" : "#447a32")
-        : t === "wood" ? "#7a4e2d" : t === "red" ? "#a82828" : "#696e75";
-      g.fillRect(0, 0, 128, 128);
-      for (let i = 0; i < 200; i++) {
-        g.fillStyle = i % 2 ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.12)";
-        g.fillRect(Math.random() * 128, Math.random() * 128, t === "wood" ? 16 : 5, 4);
+      if (t === "face") {
+        // Пиксельная текстура лица персонажа (по референсу)
+        g.fillStyle = "#4b5563"; g.fillRect(0, 0, 128, 128);
+        g.fillStyle = "#9ca3af"; g.fillRect(14, 16, 100, 96);
+        g.fillStyle = "#111827";
+        g.fillRect(24, 30, 28, 26); g.fillRect(76, 30, 28, 26); // глаза
+        g.fillStyle = "#ffffff";
+        g.fillRect(36, 36, 8, 8); g.fillRect(88, 36, 8, 8);
+        g.fillStyle = "#1f2937";
+        g.fillRect(50, 66, 10, 8); g.fillRect(68, 66, 10, 8); // ноздри
+        g.fillRect(38, 92, 52, 8); // рот
+      } else if (t === "lava") {
+        g.fillStyle = "#1c0a05"; g.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 65; i++) {
+          g.fillStyle = i % 2 ? "#ff4500" : "#fbbf24";
+          g.fillRect(Math.random() * 116, Math.random() * 116, 14, 14);
+        }
+      } else {
+        g.fillStyle = t === "grass" ? (this.config.mapId === "forest_2" ? "#263b32" : "#4b8236")
+          : t === "wood" ? "#855633" : t === "red" ? "#b82c2c" : "#6b7078";
+        g.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 220; i++) {
+          g.fillStyle = i % 2 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.13)";
+          g.fillRect(Math.random() * 128, Math.random() * 128, t === "wood" ? 16 : 5, 4);
+        }
       }
       const tx = new THREE.CanvasTexture(c);
       tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
       return tx;
     },
 
-    _box(w, h, d, x, y, z, mat, ry = 0, col = true) {
+    _box(w, h, d, x, y, z, mat, ry = 0, rx = 0, rz = 0, col = true) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       if (ry) m.rotation.y = ry;
+      if (rx) m.rotation.x = rx;
+      if (rz) m.rotation.z = rz;
       m.castShadow = m.receiveShadow = true;
       this.scene.add(m);
       if (col) {
@@ -95,9 +116,12 @@
       return m;
     },
 
-    _ramp(x, y0, z0, w, h, l, dir, mat) {
+    _ramp(x, y0, z0, w, h, l, axis, dir, mat) {
       for (let i = 0; i < 20; i++) {
-        this._box(w, (h / 20) * 1.4, (l / 20) * 1.35, x, y0 + (i + 0.5) * (h / 20), z0 + (i + 0.5) * (l / 20) * dir, mat);
+        const cy = y0 + (i + 0.5) * (h / 20);
+        const off = (i + 0.5) * (l / 20) * dir;
+        if (axis === "z") this._box(w, (h / 20) * 1.4, (l / 20) * 1.35, x, cy, z0 + off, mat);
+        else this._box((l / 20) * 1.35, (h / 20) * 1.4, w, x + off, cy, z0, mat);
       }
     },
 
@@ -121,8 +145,10 @@
       const mDark = new THREE.MeshStandardMaterial({ color: 0x472d18, roughness: 0.85 });
       const mRock = new THREE.MeshStandardMaterial({ map: this._tex("rock"), roughness: 0.9 });
       const mRed = new THREE.MeshStandardMaterial({ map: this._tex("red"), roughness: 0.7 });
-      const mLeaf = new THREE.MeshStandardMaterial({ color: isF2 ? 0x2d4f44 : 0x2f6b24 });
+      const mLeaf = new THREE.MeshStandardMaterial({ color: isF2 ? 0x2d4f44 : 0x367529 });
+      const mBlossom = new THREE.MeshStandardMaterial({ color: isF2 ? 0x3b6e5c : 0xd98a9c });
 
+      // 1. Земля и стены каньона по схеме сверху
       this._box(sz, 2, sz, 0, -1, 0, mGrass);
       const wh = isF2 ? 68 : 48;
       this._box(sz + 28, wh, 14, 0, wh / 2 - 1, -half - 7, mRock);
@@ -130,45 +156,79 @@
       this._box(14, wh, sz, -half - 7, wh / 2 - 1, 0, mRock);
       this._box(14, wh, sz, half + 7, wh / 2 - 1, 0, mRock);
 
-      // Беседка в центре (4 столба, крыша, табло)
-      this._box(18, 1.2, 18, 0, 0.6, 0, mWood);
-      this._box(21, 0.6, 21, 0, 0.3, 0, mDark);
-      [[-7.2, -7.2], [7.2, -7.2], [-7.2, 7.2], [7.2, 7.2]].forEach(([px, pz]) => this._box(1.3, 10.5, 1.3, px, 6.2, pz, mDark));
-      this._box(21, 1.1, 21, 0, 11.8, 0, mRed);
-      this._box(15, 1.3, 15, 0, 13.0, 0, mRed);
-      this._box(8, 1.4, 8, 0, 14.3, 0, mDark);
+      // 2. ПОЛЫЙ ПЕНЬ (Stump) сверху по центру (Z = -66) с выходом и подъёмом наверх
+      const sx = 14, szp = -66;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        if (Math.sin(a) > 0.75) continue; // проход в сторону центра арены (+Z)
+        this._box(5.2, 13, 3.4, sx + Math.cos(a) * 12.5, 6.5, szp + Math.sin(a) * 12.5, mDark, -a + Math.PI / 2);
+      }
+      this._box(24, 1.4, 24, sx, 13.7, szp, mWood);
+      this._ramp(sx - 15, 0, szp + 2, 4.5, 13.5, 18, "z", -1, mWood); // горка-подъём на вершину пня
 
+      // 3. БЕСЕДКА (Gazebo) в центре с двускатной крышей, столиком, стульчиками и табло
+      this._box(16, 1.0, 16, 0, 0.5, 0, mWood);
+      [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]].forEach(([px, pz]) => this._box(1.1, 9.5, 1.1, px, 5.2, pz, mDark));
+      // Двускатная крыша (как на скриншоте)
+      this._box(10.5, 0.8, 18, -4.2, 11.4, 0, mWood, 0, 0, 0.45);
+      this._box(10.5, 0.8, 18, 4.2, 11.4, 0, mWood, 0, 0, -0.45);
+      // Столик и 4 стульчика внутри Беседки
+      this._box(3.6, 0.35, 3.6, 0, 2.3, 0, mWood);
+      this._box(0.6, 1.8, 0.6, 0, 1.4, 0, mDark);
+      [[-2.6, 0], [2.6, 0], [0, -2.6], [0, 2.6]].forEach(([cx, cz]) => this._box(1.1, 1.3, 1.1, cx, 1.15, cz, mDark));
+
+      // Табло со списком ботов/игроков на Беседке
       const sbc = document.createElement("canvas"); sbc.width = 512; sbc.height = 256;
       const sbt = new THREE.CanvasTexture(sbc);
-      const sbm = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 4.2), new THREE.MeshBasicMaterial({ map: sbt }));
-      sbm.position.set(0, 8.8, 7.95);
+      const sbm = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 3.9), new THREE.MeshBasicMaterial({ map: sbt }));
+      sbm.position.set(0, 7.6, -6.4);
       this.scene.add(sbm);
       this.sb = { c: sbc, t: sbt };
       this._updSB();
 
-      // Double Walls слева + звуковой пост с двумя динамиками
-      this._box(1.8, 22, 24, -46, 11, -6, mWood, 0.14);
-      this._box(1.8, 22, 24, -37.5, 11, -6, mWood, -0.14);
-      this._box(9.5, 0.8, 6, -41.8, 22.2, -14, mDark);
-      this._box(4.2, 5.5, 3.2, -55, 2.75, 16, mDark);
-      const spM = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-      const cnM = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
-      this._box(2.2, 2.4, 2.0, -54.5, 6.7, 14.4, spM);
-      this._box(2.2, 2.4, 2.0, -54.5, 6.7, 17.6, spM);
-      const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.3, 16), cnM); c1.rotation.z = Math.PI / 2; c1.position.set(-53.3, 6.7, 14.4);
-      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.3, 16), cnM); c2.rotation.z = Math.PI / 2; c2.position.set(-53.3, 6.7, 17.6);
-      this.scene.add(c1, c2);
-      this.dyn.push({ t: "spk", o: [c1, c2] });
+      // 4. ДВОЙНЫЕ СТЕНЫ (Double Walls) правее центра (как на схеме сверху)
+      this._box(1.8, 22, 24, 34, 11, -12, mRock, 0.12);
+      this._box(1.8, 22, 24, 42.5, 11, -12, mRock, -0.12);
 
-      // Полый пень с плавным выходом + костёр с камнями
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        if (Math.sin(a) < -0.78) continue;
-        this._box(4.8, 12, 3.2, 24 + Math.cos(a) * 11.5, 6, 44 + Math.sin(a) * 11.5, mDark, -a + Math.PI / 2);
+      // 5. КРАСНЫЙ ДОМИК (Treehouse) снизу-справа (X = 28, Z = 46) с наклонной горкой-подъёмом
+      const thx = 28, thz = 46;
+      this._box(5.0, 26, 5.0, thx, 13, thz, mDark);
+      this._box(22, 5.5, 22, thx, 26, thz, mBlossom);
+      this._box(14, 1.0, 14, thx, 13, thz, mWood);
+      this._box(12, 6.2, 0.8, thx, 16.6, thz + 5.6, mRed);
+      this._box(0.8, 6.2, 12, thx - 5.6, 16.6, thz, mRed);
+      this._box(0.8, 6.2, 12, thx + 5.6, 16.6, thz, mRed);
+      this._box(3.6, 6.2, 0.8, thx - 4.2, 16.6, thz - 5.6, mRed);
+      this._box(3.6, 6.2, 0.8, thx + 4.2, 16.6, thz - 5.6, mRed);
+      this._box(14.5, 1.2, 14.5, thx, 20.2, thz, mRed);
+      this._ramp(thx - 14, 0, thz - 5.6, 3.8, 13, 14, "x", 1, mWood); // наклонный подъём в домик
+
+      // 6. ДЕРЕВЬЯ С ВЕТКАМИ ДЛЯ ЛАЗАНИЯ, ПЛАТФОРМЫ И ПОДВЕСНЫЕ МОСТИКИ СЛЕВА (как на схеме)
+      const treeList = [
+        { x: -34, z: -28, py: 11 },
+        { x: -24, z: 4,   py: 12.5 },
+        { x: -16, z: 36,  py: 10.5 },
+        { x: -56, z: 12,  py: 11 },
+        { x: 58,  z: 22,  py: 11.5 }
+      ];
+      treeList.forEach((tr, idx) => {
+        this._box(3.6, 26, 3.6, tr.x, 13, tr.z, mDark);
+        this._box(12, 0.9, 12, tr.x, tr.py, tr.z, mWood);
+        // Наклонные ветки, по которым можно лазать и прыгать
+        this._box(11, 1.1, 1.3, tr.x + 5.5, tr.py + 3.5, tr.z, mDark, 0.2, 0, 0.35);
+        this._box(11, 1.1, 1.3, tr.x - 5.5, tr.py + 5.0, tr.z + 2, mDark, -0.2, 0, -0.35);
+        this._box(18, 5, 18, tr.x, 25, tr.z, idx % 2 ? mLeaf : mBlossom);
+      });
+
+      // Подвесные мостики между левыми платформами (как на виде сверху)
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        this._box(4.2, 0.45, 2.2, -34 + t * 10, 11 + t * 1.5 - Math.sin(t * Math.PI) * 0.9, -22 + t * 20, mWood, -0.3);
+        this._box(4.2, 0.45, 2.2, -24 + t * 8, 12.5 - t * 2.0 - Math.sin(t * Math.PI) * 0.9, 10 + t * 20, mWood, -0.25);
       }
-      this._box(22, 1.4, 22, 24, 12.7, 44, mWood);
-      this._ramp(24, 0, 32, 7.5, 1.6, 12, -1, mWood);
+      this._ramp(-34, 0, -45, 4.2, 11, 16, "z", 1, mWood);
 
+      // 7. КОСТЁР С КАМНЯМИ, СИРЕНА И ЗВУКОВОЙ ПОСТ С ДИНАМИКАМИ
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         this._box(1.3, 0.85, 1.3, 14 + Math.cos(a) * 3.1, 0.42, 21 + Math.sin(a) * 3.1, mRock, a);
@@ -179,46 +239,29 @@
       this.scene.add(flame, fLight);
       this.dyn.push({ t: "fire", f: flame, l: fLight });
 
-      // Красный домик на дереве с наклонной стремянкой сзади
-      this._box(5.5, 28, 5.5, 48, 14, -34, mDark);
-      this._box(24, 6, 24, 48, 28, -34, mLeaf);
-      this._box(14, 1.0, 14, 48, 14, -34, mWood);
-      this._box(12, 6.5, 0.8, 48, 17.7, -28.4, mRed);
-      this._box(0.8, 6.5, 12, 42.4, 17.7, -34, mRed);
-      this._box(0.8, 6.5, 12, 53.6, 17.7, -34, mRed);
-      this._box(3.6, 6.5, 0.8, 43.8, 17.7, -39.6, mRed);
-      this._box(3.6, 6.5, 0.8, 52.2, 17.7, -39.6, mRed);
-      this._box(14.5, 1.2, 14.5, 48, 21.4, -34, mDark);
-      for (let i = 0; i < 14; i++) {
-        const t = i / 13;
-        this._box(3.4, 0.55, 1.3, 48, 0.8 + t * 13.4, -17.5 - t * 9.5, mWood);
-      }
+      this._box(4.2, 5.5, 3.2, -55, 2.75, -12, mDark);
+      const spM = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const cnM = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+      this._box(2.2, 2.4, 2.0, -54.5, 6.7, -13.6, spM);
+      this._box(2.2, 2.4, 2.0, -54.5, 6.7, -10.4, spM);
+      const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.3, 16), cnM); c1.rotation.z = Math.PI / 2; c1.position.set(-53.3, 6.7, -13.6);
+      const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.3, 16), cnM); c2.rotation.z = Math.PI / 2; c2.position.set(-53.3, 6.7, -10.4);
+      this.scene.add(c1, c2);
+      this.dyn.push({ t: "spk", o: [c1, c2] });
 
-      // Платформы на деревьях, пандусы, подвесной мост и сирена между пандусами
-      [[-34, -42, 11], [0, -48, 13], [36, 10, 10.5], [-28, 34, 10.5]].forEach(([tx, tz, py]) => {
-        this._box(3.8, 26, 3.8, tx, 13, tz, mDark);
-        this._box(12.5, 0.9, 12.5, tx, py, tz, mWood);
-        this._box(18, 5, 18, tx, 25, tz, mLeaf);
-      });
-      for (let i = 0; i <= 12; i++) {
-        const t = i / 12;
-        this._box(2.2, 0.45, 4.4, -28 + t * 22, 11 + t * 2 - Math.sin(t * Math.PI) * 1.1, -43 - t * 4, mWood, -0.18);
-      }
-      this._ramp(-34, 0, -24, 4.2, 11, 16, -1, mWood);
-      this._ramp(36, 0, 27, 4.2, 10.5, 15, -1, mWood);
-
-      this._box(1.1, 14, 1.1, 2, 7, -26, mDark);
-      const sir = new THREE.Group(); sir.position.set(2, 14.3, -26);
+      this._box(1.1, 14, 1.1, -10, 7, -36, mDark);
+      const sir = new THREE.Group(); sir.position.set(-10, 14.3, -36);
       const hMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x991b1b, emissiveIntensity: 0.6 });
       const h1 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 12), hMat); h1.rotation.z = Math.PI / 2; h1.position.x = 1.1;
       const h2 = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 12), hMat); h2.rotation.z = -Math.PI / 2; h2.position.x = -1.1;
       sir.add(h1, h2); this.scene.add(sir);
       this.dyn.push({ t: "sir", m: sir });
 
-      const extra = isF2 ? 50 : 12;
+      // Камни на траве и дополнительные деревья для Forest 2.0 (1000×1000)
+      const extra = isF2 ? 52 : 10;
       for (let i = 0; i < extra; i++) {
         const a = (i / extra) * Math.PI * 2 + (i % 3) * 0.4;
-        const dist = 75 + ((i * 73) % Math.max(25, Math.floor(half - 100)));
+        const dist = 80 + ((i * 73) % Math.max(25, Math.floor(half - 105)));
         const tx = Math.cos(a) * dist, tz = Math.sin(a) * dist, h = 22 + (i % 4) * 5;
         this._box(3.6, h, 3.6, tx, h / 2, tz, mDark);
         this._box(16, 5, 16, tx, h + 1, tz, mLeaf);
@@ -229,14 +272,14 @@
     _updSB() {
       if (!this.sb) return;
       const g = this.sb.c.getContext("2d");
-      g.fillStyle = "#0f172a"; g.fillRect(0, 0, 512, 256);
-      g.strokeStyle = "#38bdf8"; g.lineWidth = 8; g.strokeRect(8, 8, 496, 240);
-      g.fillStyle = "#38bdf8"; g.font = "bold 28px sans-serif"; g.textAlign = "center";
-      g.fillText(this.config.mapId === "forest_2" ? "FOREST 2.0 (1000x1000) • x2.5" : "FOREST CANYON • GTAG 3D", 256, 54);
-      g.fillStyle = "#fff"; g.fillText(`ТЕГОВ: ${this.player.tags}`, 256, 118);
+      g.fillStyle = "#064e3b"; g.fillRect(0, 0, 512, 256);
+      g.strokeStyle = "#34d399"; g.lineWidth = 8; g.strokeRect(8, 8, 496, 240);
+      g.fillStyle = "#a7f3d0"; g.font = "bold 26px sans-serif"; g.textAlign = "center";
+      g.fillText(this.config.mapId === "forest_2" ? "FOREST 2.0 (1000x1000) • x2.5" : "FOREST CANYON • GTAG 3D", 256, 48);
+      g.fillStyle = "#fff"; g.fillText(`ИГРОКОВ В ЛОББИ: ${this.bots.length + 1} • ТЕГОВ: ${this.player.tags}`, 256, 108);
       const es = window.formatNumber ? window.formatNumber(this.player.earned) : Math.floor(this.player.earned);
-      g.fillStyle = "#4ade80"; g.fillText(`ДОХОД: $${es}`, 256, 176);
-      g.fillStyle = "#94a3b8"; g.font = "20px sans-serif"; g.fillText("ESC — мгновенный выход", 256, 224);
+      g.fillStyle = "#fde047"; g.fillText(`ЗАРАБОТАНО: $${es}`, 256, 166);
+      g.fillStyle = "#d1fae5"; g.font = "19px sans-serif"; g.fillText("Нажми ESC (1 раз) для выхода", 256, 220);
       this.sb.t.needsUpdate = true;
     },
 
@@ -253,19 +296,40 @@
         const wr = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), wm); wr.position.set(0, 0.45, -0.55);
         const lb = this._label(b.name, "rgba(15,23,42,0.75)", "#fde047"); lb.position.y = 1.35; lb.scale.set(2.8, 0.7, 1);
         gr.add(wl, wr, lb); this.scene.add(gr);
-        this.bugs.push({ gr, wl, wr, pos: b.p.clone(), vel: b.v.clone(), r: 0.8 });
+        this.bugs.push({ gr, wl, wr, pos: b.p.clone(), vel: b.v.clone() });
       });
     },
 
-    _charMesh(col, boss = false) {
-      const gr = new THREE.Group(), s = boss ? 1.25 : 1;
-      const mat = new THREE.MeshStandardMaterial({ color: col, emissive: boss ? col : 0, emissiveIntensity: boss ? 0.35 : 0 });
-      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * s, 0.68 * s, 1.35 * s, 10), mat); tr.position.y = 1.05 * s;
-      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.52 * s, 12, 12), mat); hd.position.y = 2.05 * s;
+    _charMesh(col, hatIdx = 0, isLavaBoss = false) {
+      const gr = new THREE.Group(), s = isLavaBoss ? 1.25 : 1;
+      const bodyMat = isLavaBoss
+        ? new THREE.MeshStandardMaterial({ map: this._tex("lava"), emissive: 0xff3b00, emissiveIntensity: 0.45 })
+        : new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+      const faceMat = new THREE.MeshStandardMaterial({ map: this._tex("face") });
+
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * s, 0.68 * s, 1.35 * s, 10), bodyMat); tr.position.y = 1.05 * s;
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.52 * s, 12, 12), bodyMat); hd.position.y = 2.05 * s;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(0.62 * s, 0.62 * s), faceMat);
+      face.position.set(0, 2.05 * s, 0.51 * s);
+
+      // 3D-шапки на головах ботов (банан, цилиндр, колпак, ушанка)
+      if (hatIdx === 1) {
+        const banana = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * s, 0.14 * s, 0.75 * s, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        banana.position.set(0, 2.68 * s, 0); banana.rotation.z = 0.45; gr.add(banana);
+      } else if (hatIdx === 2) {
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.65 * s, 0.65 * s, 0.08 * s, 12), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        brim.position.set(0, 2.52 * s, 0);
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * s, 0.42 * s, 0.55 * s, 12), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+        top.position.set(0, 2.8 * s, 0); gr.add(brim, top);
+      } else if (hatIdx === 3) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45 * s, 0.85 * s, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        cone.position.set(0, 2.85 * s, 0); gr.add(cone);
+      }
+
       const aG = new THREE.BoxGeometry(0.24 * s, 1.35 * s, 0.24 * s);
-      const aL = new THREE.Mesh(aG, mat); aL.position.set(-0.78 * s, 1.15 * s, 0.2 * s);
-      const aR = new THREE.Mesh(aG, mat); aR.position.set(0.78 * s, 1.15 * s, 0.2 * s);
-      gr.add(tr, hd, aL, aR);
+      const aL = new THREE.Mesh(aG, bodyMat); aL.position.set(-0.78 * s, 1.15 * s, 0.2 * s);
+      const aR = new THREE.Mesh(aG, bodyMat); aR.position.set(0.78 * s, 1.15 * s, 0.2 * s);
+      gr.add(tr, hd, face, aL, aR);
       return { gr, aL, aR };
     },
 
@@ -278,9 +342,9 @@
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2, d = 22 + (i % 4) * (spread / 4);
         const sx = Math.cos(a) * d, sz = Math.sin(a) * d;
-        const { gr, aL, aR } = this._charMesh(cols[i], false);
+        const { gr, aL, aR } = this._charMesh(cols[i], i % 4, false);
         gr.position.set(sx, 2, sz);
-        const lb = this._label(names[i]); lb.position.y = 3.05; gr.add(lb);
+        const lb = this._label(names[i]); lb.position.y = 3.25; gr.add(lb);
         this.scene.add(gr);
         this.bots.push({
           name: names[i], boss: false, gr, aL, aR, pos: new THREE.Vector3(sx, 2, sz), vel: new THREE.Vector3(),
@@ -292,10 +356,10 @@
 
       if (this.config.mapId === "forest_2") {
         [{ name: "tapo4ek", x: -95, z: -85 }, { name: "sane4ek", x: 105, z: 95 }].forEach((b, idx) => {
-          const { gr, aL, aR } = this._charMesh(0xff1e42, true);
+          const { gr, aL, aR } = this._charMesh(0xff1e42, 2, true);
           gr.position.set(b.x, 3, b.z);
           const lb = this._label(`★ ${b.name} ★`, "rgba(45,5,15,0.92)", "#ff2a55", "#ff1e42");
-          lb.scale.set(5.4, 1.35, 1); lb.position.y = 3.7; gr.add(lb);
+          lb.scale.set(5.4, 1.35, 1); lb.position.y = 3.9; gr.add(lb);
           this.scene.add(gr);
           this.bots.push({
             name: b.name, boss: true, gr, aL, aR, pos: new THREE.Vector3(b.x, 3, b.z), vel: new THREE.Vector3(),
@@ -304,6 +368,7 @@
           });
         });
       }
+      this._updSB();
     },
 
     _initHUD() {
@@ -367,7 +432,6 @@
       this.animId = requestAnimationFrame(() => this._loop());
       const dt = Math.min(this.clock.getDelta(), 0.05), el = this.clock.elapsedTime;
 
-      // Игрок (строго без bhop)
       const p = this.player, ph = this.phys;
       let fwd = (this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) - (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0);
       let str = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0);
@@ -391,7 +455,6 @@
       this.camera.position.set(p.pos.x, p.pos.y + 1.95, p.pos.z);
       this.camera.quaternion.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, "YXZ"));
 
-      // Боты и боссы
       for (let i = 0; i < this.bots.length; i++) {
         const b = this.bots[i];
         if (b.cd > 0) b.cd -= dt;
@@ -408,7 +471,7 @@
             const sgn = (i + Math.floor(el)) % 2 ? 1 : -1;
             b.dir.set(ax - az * 0.45 * sgn, 0, az + ax * 0.45 * sgn).normalize();
           } else {
-            const wps = [[0, 0], [-42, -6], [24, 44], [48, -34], [-34, -42], [36, 10]];
+            const wps = [[0, 0], [38, -12], [14, -66], [28, 46], [-34, -28], [-16, 36]];
             const [wx, wz] = wps[(i + Math.floor(el * 0.15)) % wps.length];
             b.dir.set(wx - b.pos.x, 0, wz - b.pos.z).normalize();
           }
@@ -454,7 +517,6 @@
         }
       }
 
-      // Жуки Даг и Доглина
       const half = this.config.mapSize / 2 - 4;
       this.bugs.forEach((bg, idx) => {
         bg.pos.addScaledVector(bg.vel, dt);
