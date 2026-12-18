@@ -1,7 +1,8 @@
 (function () {
   "use strict";
 
-  const SAVE_KEY = "vr_clicker_gtag_save_v26";
+  const SAVE_KEY = "vr_clicker_gtag_save_v27";
+  const LOBBY_KEY = "vr_clicker_gtag_real_lobbies_v1";
   const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
 
   window.formatNumber = function (n) {
@@ -10,7 +11,6 @@
     return (n / Math.pow(10, tier * 3)).toFixed(2) + SUFFIXES[tier];
   };
 
-  // Генератор SVG-моделей VR-гарнитур и аксессуаров (вместо обычных стикеров)
   function makeVRModelSVG(style, c1 = "#0284c7", c2 = "#1e293b") {
     if (style === "cardboard") {
       return `<svg viewBox="0 0 120 72"><rect x="18" y="14" width="84" height="44" rx="6" fill="#d97706" stroke="#92400e" stroke-width="3"/><circle cx="42" cy="36" r="11" fill="#1e293b"/><circle cx="78" cy="36" r="11" fill="#1e293b"/><path d="M54 58 L60 46 L66 58 Z" fill="#92400e"/></svg>`;
@@ -45,15 +45,11 @@
 
   window.gameState = Object.assign({}, DEFAULT_STATE);
 
-  // Надёжное сохранение и загрузка прогресса в localStorage
   window.saveGame = function () {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(window.gameState));
       const st = document.getElementById("save-status");
-      if (st) {
-        st.textContent = "💾 Сохранено";
-        st.style.opacity = "1";
-      }
+      if (st) st.textContent = "💾 Сохранено";
     } catch (e) {}
   };
 
@@ -70,6 +66,58 @@
       }
     } catch (e) {}
   };
+
+  // Реальные лобби, созданные игроками (никаких фейковых ботов-серверов по умолчанию!)
+  function getRealLobbies() {
+    try {
+      // Если подключён внешний multiplayer.js с реальным списком комнат — берём оттуда
+      if (window.Multiplayer && Array.isArray(window.Multiplayer.rooms)) {
+        return window.Multiplayer.rooms;
+      }
+      if (Array.isArray(window.activeRooms)) {
+        return window.activeRooms;
+      }
+      const raw = localStorage.getItem(LOBBY_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRealLobby(room) {
+    try {
+      const list = getRealLobbies();
+      const idx = list.findIndex((r) => r.id === room.id || r.name === room.name);
+      if (idx >= 0) list[idx] = room;
+      else list.unshift(room);
+      localStorage.setItem(LOBBY_KEY, JSON.stringify(list.slice(0, 30)));
+    } catch (e) {}
+  }
+
+  // Безопасный запуск 3D-леса без вылетов и конфликтов со старым multiplayer.js
+  function safeLaunchGTag3D(options) {
+    try {
+      // Сбрасываем любые залипшие состояния старых скриптов перед входом
+      if (window.ForestOverhaul && window.ForestOverhaul.active) {
+        window.ForestOverhaul.stop();
+      }
+      // Задержка 40 мс после клика защищает requestPointerLock от сбоя в браузере
+      setTimeout(() => {
+        try {
+          if (window.ForestOverhaul && typeof window.ForestOverhaul.start === "function") {
+            window.ForestOverhaul.start(options);
+          } else if (typeof window.startGTag3D === "function") {
+            window.startGTag3D(options);
+          }
+        } catch (err) {
+          console.error("GTag 3D launch error:", err);
+        }
+      }, 40);
+    } catch (e) {
+      console.error("Lobby enter error:", e);
+    }
+  }
 
   const HEADSETS = [
     { name: "Google Cardboard", desc: "Картонный старт", price: 0, cpc: 1, cps: 0, svg: makeVRModelSVG("cardboard") },
@@ -121,15 +169,6 @@
     { id: "forest_med", mapId: "forest_1", diff: "medium", name: "🌲 Forest — Средняя", desc: "Быстрые боты • Награды ×3", price: 100e6, mult: 3 },
     { id: "forest_2", mapId: "forest_2", diff: "forest2", name: "🔥 Forest 2.0 (1000×1000)", desc: "Награды ×2.5 + Боссы tapo4ek и sane4ek (баланс ×1.5!)", price: 1e9, mult: 2.5 },
     { id: "forest_hard", mapId: "forest_1", diff: "hard", name: "💀 Forest — Сложная", desc: "Хардкор паркур-боты • Награды ×15", price: 10e9, mult: 15 }
-  ];
-
-  const LOBBY_SERVERS = [
-    { name: "Forest_Public_01", mapId: "forest_1", diff: "easy", mult: 1, players: "12/16", bots: true },
-    { name: "Forest2_Bosses_Hunt", mapId: "forest_2", diff: "forest2", mult: 2.5, players: "9/16", bots: true },
-    { name: "Parkour_Training_NoBots", mapId: "forest_1", diff: "easy", mult: 1, players: "4/10", bots: false },
-    { name: "Pro_Tag_Arena_Hard", mapId: "forest_1", diff: "hard", mult: 15, players: "14/16", bots: true },
-    { name: "Chill_Gazebo_Lobby", mapId: "forest_1", diff: "medium", mult: 3, players: "6/12", bots: true },
-    { name: "GTag_Night_Canyon", mapId: "forest_1", diff: "easy", mult: 1, players: "11/16", bots: true }
   ];
 
   let activeTab = "headsets";
@@ -277,15 +316,19 @@
         </div>`;
       }).join("");
     } else if (activeTab === "network") {
-      const serversHtml = LOBBY_SERVERS.map((srv, idx) => `
-        <div class="server-item">
-          <div>
-            <div style="font-weight:800;font-size:13px;">${srv.name}</div>
-            <div style="font-size:11px;color:#64748b;">Игроков: ${srv.players} • ${srv.bots ? "С ботами" : "Без ботов"} • ×${srv.mult}</div>
+      // Только реальные лобби, созданные игроками (никаких выдуманных серверов)
+      const lobbies = getRealLobbies();
+      const serversHtml = lobbies.length === 0
+        ? `<div style="text-align:center;padding:18px 10px;color:#64748b;font-size:13px;">Активных комнат от игроков пока нет.<br>Создай своё лобби выше!</div>`
+        : lobbies.map((srv, idx) => `
+          <div class="server-item">
+            <div>
+              <div style="font-weight:800;font-size:13px;">${srv.name}</div>
+              <div style="font-size:11px;color:#64748b;">Мест: 1/${srv.maxPlayers || 8} • ${srv.bots ? "С ботами" : "Без ботов"}</div>
+            </div>
+            <button class="buy-btn can" style="min-width:78px;padding:7px 10px;font-size:12px;" data-act="join-srv" data-idx="${idx}">Войти</button>
           </div>
-          <button class="buy-btn can" style="min-width:78px;padding:7px 10px;font-size:12px;" data-act="join-srv" data-idx="${idx}">Войти</button>
-        </div>
-      `).join("");
+        `).join("");
 
       box.innerHTML = `
         <div class="lobby-box">
@@ -308,7 +351,7 @@
             <button class="buy-btn can" style="width:100%;margin-top:8px;" data-act="create-lobby">Создать и войти в лобби</button>
           </div>
           <div class="lobby-card">
-            <h4>🔍 Активные сервера (листай вниз)</h4>
+            <h4>👥 Комнаты реальных игроков (${lobbies.length})</h4>
             <div class="server-list">${serversHtml}</div>
           </div>
         </div>
@@ -390,14 +433,33 @@
       } else if (act === "open-maps") {
         openMapModal();
       } else if (act === "create-lobby") {
+        const rawName = (document.getElementById("lobby-name-inp")?.value || "").trim();
+        const roomName = rawName || ("Лобби #" + Math.floor(100 + Math.random() * 900));
         const withBots = document.getElementById("lobby-bots-sel")?.value !== "0";
-        if (typeof window.startGTag3D === "function") {
-          window.startGTag3D({ mapId: "forest_1", difficulty: "easy", rewardMult: 1, withBots });
-        }
+        const maxPlayers = Number(document.getElementById("lobby-max-sel")?.value || 8);
+
+        const newRoom = {
+          id: "room_" + Date.now(),
+          name: roomName,
+          mapId: "forest_1",
+          diff: "easy",
+          mult: 1,
+          bots: withBots,
+          maxPlayers: maxPlayers
+        };
+        saveRealLobby(newRoom);
+        renderTab();
+        safeLaunchGTag3D({ mapId: "forest_1", difficulty: "easy", rewardMult: 1, withBots });
       } else if (act === "join-srv") {
-        const srv = LOBBY_SERVERS[Number(actEl.getAttribute("data-idx"))];
-        if (srv && typeof window.startGTag3D === "function") {
-          window.startGTag3D({ mapId: srv.mapId, difficulty: srv.diff, rewardMult: srv.mult, withBots: srv.bots });
+        const lobbies = getRealLobbies();
+        const srv = lobbies[Number(actEl.getAttribute("data-idx"))];
+        if (srv) {
+          safeLaunchGTag3D({
+            mapId: srv.mapId || "forest_1",
+            difficulty: srv.diff || "easy",
+            rewardMult: srv.mult || 1,
+            withBots: srv.bots !== false
+          });
         }
       }
       return;
@@ -414,10 +476,13 @@
         updateUI(); saveGame();
       }
       document.getElementById("map-modal").style.display = "none";
-      if (typeof window.startGTag3D === "function") {
-        window.startGTag3D({ mapId: m.mapId, difficulty: m.diff, rewardMult: m.mult, withBots: true });
-      }
+      safeLaunchGTag3D({ mapId: m.mapId, difficulty: m.diff, rewardMult: m.mult, withBots: true });
     }
+  });
+
+  // Синхронизация списка реальных лобби между вкладками браузера в реальном времени
+  window.addEventListener("storage", (e) => {
+    if (e.key === LOBBY_KEY && activeTab === "network") renderTab();
   });
 
   window.addEventListener("beforeunload", () => saveGame());
@@ -468,7 +533,6 @@
       }
     }, 1000);
 
-    // Периодическое автосохранение каждые 5 секунд
     setInterval(() => saveGame(), 5000);
 
     renderTab();
