@@ -3,9 +3,9 @@
 
   const FO = {
     active: false, scene: null, camera: null, renderer: null, animId: null, clock: null,
-    config: { mapId: "forest_1", difficulty: "easy", rewardMult: 1, mapSize: 360 },
-    phys: { speed: 20.0, jump: 14.5, grav: 34.0, r: 0.9, h: 2.3, reach: 3.6, climb: 15.5, wallGrav: 0.35 },
-    player: { pos: null, vel: null, yaw: 0, pitch: 0, ground: false, wall: false, wNorm: null, tags: 0, earned: 0 },
+    config: { mapId: "forest_1", difficulty: "easy", rewardMult: 1, mapSize: 360, withBots: true },
+    phys: { speed: 20.0, jump: 14.5, grav: 34.0, r: 0.9, h: 2.3, reach: 4.2, climb: 14.5, wallGrav: 0.35 },
+    player: { pos: null, vel: null, yaw: 0, pitch: 0, ground: false, wall: false, wNorm: null, tags: 0, earned: 0, swingT: 0 },
     colliders: [], bots: [], bugs: [], dyn: [], keys: {}, hud: null, sb: null, arms: null,
 
     start(opt = {}) {
@@ -16,23 +16,25 @@
         mapId: opt.mapId || "forest_1",
         difficulty: opt.difficulty || (isF2 ? "forest2" : "easy"),
         rewardMult: opt.rewardMult || (isF2 ? 2.5 : 1),
-        mapSize: isF2 ? 1000 : 360
+        mapSize: isF2 ? 1000 : 360,
+        withBots: opt.withBots !== false
       };
       this.active = true;
       this.colliders = []; this.bots = []; this.bugs = []; this.dyn = []; this.keys = {};
       this.clock = new THREE.Clock();
-      // Спавн прямо внутри полого пня (Stump), как в оригинальной GTag
       this.player = {
         pos: new THREE.Vector3(14, 1.5, -66), vel: new THREE.Vector3(),
-        yaw: Math.PI, pitch: 0, ground: false, wall: false, wNorm: new THREE.Vector3(), tags: 0, earned: 0
+        yaw: Math.PI, pitch: 0, ground: false, wall: false, wNorm: new THREE.Vector3(), tags: 0, earned: 0, swingT: 0
       };
       this._initThree();
       this._initHUD();
       this._buildWorld();
       this._spawnBugs();
-      this._spawnBots();
+      if (this.config.withBots) this._spawnBots();
       this._bind();
-      if (this.renderer.domElement.requestPointerLock) this.renderer.domElement.requestPointerLock();
+      if (this.renderer.domElement.requestPointerLock) {
+        try { this.renderer.domElement.requestPointerLock(); } catch (e) {}
+      }
       this._loop();
     },
 
@@ -50,7 +52,6 @@
     _initThree() {
       const isF2 = this.config.mapId === "forest_2";
       this.scene = new THREE.Scene();
-      // Ночное звёздное небо со стеклянным геодезическим куполом сверху (как на видео!)
       this.scene.background = new THREE.Color(isF2 ? 0x090d1a : 0x0b132b);
       this.scene.fog = new THREE.FogExp2(isF2 ? 0x090d1a : 0x101c3d, isF2 ? 0.0016 : 0.0034);
       this.camera = new THREE.PerspectiveCamera(80, innerWidth / innerHeight, 0.1, isF2 ? 1300 : 600);
@@ -67,7 +68,6 @@
       moonLight.castShadow = true;
       this.scene.add(moonLight);
 
-      // Руки от первого лица (GTag стиль: две руки без ног)
       const armGrp = new THREE.Group();
       const armMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.6 });
       const handMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.7 });
@@ -135,16 +135,20 @@
       return m;
     },
 
-    _ramp(x, y0, z0, w, h, l, axis, dir, mat) {
-      for (let i = 0; i < 20; i++) {
-        const cy = y0 + (i + 0.5) * (h / 20);
-        const off = (i + 0.5) * (l / 20) * dir;
-        if (axis === "z") this._box(w, (h / 20) * 1.4, (l / 20) * 1.35, x, cy, z0 + off, mat);
-        else this._box((l / 20) * 1.35, (h / 20) * 1.4, w, x + off, cy, z0, mat);
+    // Точная лестница от точки (x0, y0, z0) до точки (x1, y1, z1) без вылета в небо и текстуры
+    _stairs(x0, y0, z0, x1, y1, z1, width, steps, mat) {
+      for (let i = 0; i < steps; i++) {
+        const t = (i + 0.5) / steps;
+        const cx = x0 + (x1 - x0) * t;
+        const cy = y0 + (y1 - y0) * t;
+        const cz = z0 + (z1 - z0) * t;
+        const stepH = Math.abs(y1 - y0) / steps;
+        const stepL = Math.hypot(x1 - x0, z1 - z0) / steps;
+        const angle = Math.atan2(x1 - x0, z1 - z0);
+        this._box(width, stepH * 1.25, stepL * 1.35, cx, cy, cz, mat, angle);
       }
     },
 
-    // Гирлянда из разноцветных огоньков вдоль балки (как на видео!)
     _garland(x1, y1, z1, x2, y2, z2, count = 10) {
       const cols = [0xef4444, 0x22c55e, 0x3b82f6, 0xfacc15, 0xec4899];
       for (let i = 0; i <= count; i++) {
@@ -180,7 +184,6 @@
       const mRed = new THREE.MeshStandardMaterial({ map: this._tex("red"), roughness: 0.7 });
       const mPine = new THREE.MeshStandardMaterial({ color: 0x166534 });
 
-      // 1. Земля и скальные стены каньона по периметру
       this._box(sz, 2, sz, 0, -1, 0, mGround);
       const wh = isF2 ? 75 : 54;
       this._box(sz + 28, wh, 14, 0, wh / 2 - 1, -half - 7, mRock);
@@ -188,7 +191,6 @@
       this._box(14, wh, sz, -half - 7, wh / 2 - 1, 0, mRock);
       this._box(14, wh, sz, half + 7, wh / 2 - 1, 0, mRock);
 
-      // Геодезический стеклянный купол над лесом + луна (как на видео!)
       const dome = new THREE.Mesh(
         new THREE.IcosahedronGeometry(isF2 ? 520 : 195, 2),
         new THREE.MeshBasicMaterial({ color: 0x93c5fd, wireframe: true, transparent: true, opacity: 0.24 })
@@ -200,17 +202,19 @@
       moon.position.set(45, isF2 ? 220 : 125, -60);
       this.scene.add(moon);
 
-      // 2. ПОЛЫЙ ПЕНЬ (Stump) со стартовой площадкой внутри, большим круглым выходом в лес и подъёмом наверх
-      const sx = 14, szp = -66;
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        if (Math.sin(a) > 0.72) continue; // широкий выход в лес (+Z)
-        this._box(4.8, 15, 3.4, sx + Math.cos(a) * 13.5, 7.5, szp + Math.sin(a) * 13.5, mDark, -a + Math.PI / 2);
+      // 1. ПОЛЫЙ ПЕНЬ (Stump) — чистый круглый интерьер без лишних колонн внутри и чёткая крыша
+      const sx = 14, szp = -66, stumpR = 14.5, stumpH = 14;
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2;
+        if (Math.sin(a) > 0.68) continue; // широкий выход в лес (+Z)
+        this._box(4.6, stumpH, 2.6, sx + Math.cos(a) * stumpR, stumpH / 2, szp + Math.sin(a) * stumpR, mDark, -a + Math.PI / 2);
       }
-      this._box(26, 1.4, 26, sx, 15.5, szp, mWood);
-      this._ramp(sx - 16, 0, szp + 2, 4.5, 15.2, 20, "z", -1, mWood);
+      // Плоская круглая вершина пня на высоте stumpH
+      this._box(29, 1.2, 29, sx, stumpH + 0.6, szp, mWood);
+      // Лестница строго от земли до края вершины пня (не уходит в небо и не врезается в стены)
+      this._stairs(sx - 18, 0, szp - 26, sx - 12, stumpH + 1.1, szp - 12, 4.4, 22, mWood);
 
-      // 3. БЕСЕДКА (Gazebo) в центре с двускатной крышей, гирляндами, столом-скамейками, табло и компьютером
+      // 2. БЕСЕДКА (Gazebo) в центре с гирляндами, столом, табло и ёлкой
       this._box(17, 1.0, 17, 0, 0.5, 0, mWood);
       [[-7, -7], [7, -7], [-7, 7], [7, 7]].forEach(([px, pz]) => this._box(1.1, 9.5, 1.1, px, 5.2, pz, mDark));
       this._box(11.2, 0.8, 19, -4.4, 11.4, 0, mWood, 0, 0, 0.45);
@@ -220,15 +224,10 @@
       this._garland(-8.5, 9.4, -9.2, 0, 13.3, -9.2, 10);
       this._garland(0, 13.3, -9.2, 8.5, 9.4, -9.2, 10);
 
-      // Деревянный стол со скамейками и свечами внутри Беседки (как на видео!)
       this._box(4.2, 0.35, 2.4, -2.5, 2.2, 0, mWood);
       this._box(0.5, 1.7, 2.0, -2.5, 1.35, 0, mDark);
       this._box(4.2, 0.25, 0.9, -2.5, 1.3, 1.9, mWood);
       this._box(4.2, 0.25, 0.9, -2.5, 1.3, -1.9, mWood);
-
-      // Компьютер-терминал и большое зелёное табло внутри Беседки
-      this._box(2.2, 1.4, 1.6, 3.8, 1.2, 3.5, mDark);
-      this._box(1.6, 1.3, 1.2, 3.8, 2.5, 3.5, new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
 
       const sbc = document.createElement("canvas"); sbc.width = 512; sbc.height = 256;
       const sbt = new THREE.CanvasTexture(sbc);
@@ -238,7 +237,6 @@
       this.sb = { c: sbc, t: sbt };
       this._updSB();
 
-      // Праздничная ёлка рядом с Беседкой (как на видео!)
       const tx0 = -13, tz0 = 6;
       this._box(1.0, 2.5, 1.0, tx0, 1.25, tz0, mDark);
       [5.2, 4.0, 2.8, 1.6].forEach((r, idx) => {
@@ -248,13 +246,13 @@
       });
       this._garland(tx0 - 2.5, 4.5, tz0 + 2.5, tx0 + 2.5, 7.5, tz0 + 2.5, 8);
 
-      // 4. ДВОЙНЫЕ СТЕНЫ (Double Walls) справа для лазания
+      // 3. ДВОЙНЫЕ СТЕНЫ (Double Walls) справа
       this._box(1.8, 24, 26, 36, 12, -10, mRock, 0.12);
       this._box(1.8, 24, 26, 44.5, 12, -10, mRock, -0.12);
 
-      // 5. КРАСНЫЙ ДОМИК НА ДЕРЕВЕ с гирляндами и наклонным подъёмом
+      // 4. КРАСНЫЙ ДОМИК НА ДЕРЕВЕ (ствол строго до пола домика Y=14, лестница точно до края пола)
       const thx = 28, thz = 46;
-      this._box(5.0, 28, 5.0, thx, 14, thz, mDark);
+      this._box(5.0, 14, 5.0, thx, 7, thz, mDark);
       this._box(14, 1.0, 14, thx, 14, thz, mWood);
       this._box(12, 6.2, 0.8, thx, 17.6, thz + 5.6, mRed);
       this._box(0.8, 6.2, 12, thx - 5.6, 17.6, thz, mRed);
@@ -263,9 +261,9 @@
       this._box(3.6, 6.2, 0.8, thx + 4.2, 17.6, thz - 5.6, mRed);
       this._box(14.5, 1.2, 14.5, thx, 21.2, thz, mRed);
       this._garland(thx - 7, 21.2, thz - 7, thx + 7, 21.2, thz - 7, 10);
-      this._ramp(thx - 15, 0, thz - 5.6, 3.8, 14, 15, "x", 1, mWood);
+      this._stairs(thx - 22, 0, thz - 5.6, thx - 7.2, 14.0, thz - 5.6, 3.8, 22, mWood);
 
-      // 6. ДЕРЕВЬЯ С ВЕТКАМИ, ПЛАТФОРМЫ, ПАНДУСЫ И МОСТИКИ С ГИРЛЯНДАМИ
+      // 5. ДЕРЕВЬЯ С МНОЖЕСТВОМ СВИСАЮЩИХ ВЕТОК, ПЛАТФОРМЫ И МОСТИКИ
       const treeList = [
         { x: -34, z: -28, py: 12 },
         { x: -24, z: 4,   py: 13.5 },
@@ -276,21 +274,25 @@
       treeList.forEach((tr) => {
         this._box(3.4, 34, 3.4, tr.x, 17, tr.z, mDark);
         this._box(12, 0.9, 12, tr.x, tr.py, tr.z, mWood);
-        this._box(12, 1.0, 1.2, tr.x + 6, tr.py + 4.5, tr.z, mDark, 0.2, 0, 0.32);
-        this._box(12, 1.0, 1.2, tr.x - 6, tr.py + 6.5, tr.z + 2, mDark, -0.2, 0, -0.32);
+        // Много свисающих веток на разной высоте для паркура
+        this._box(13, 0.9, 1.2, tr.x + 6.5, tr.py + 3.8, tr.z, mDark, 0.15, 0, -0.22);
+        this._box(13, 0.9, 1.2, tr.x - 6.5, tr.py + 5.2, tr.z + 2, mDark, -0.15, 0, 0.22);
+        this._box(1.2, 0.9, 13, tr.x + 1, tr.py + 7.5, tr.z + 6.5, mDark, 0.1, 0.22, 0);
+        this._box(1.2, 0.9, 13, tr.x - 1, tr.py + 9.0, tr.z - 6.5, mDark, -0.1, -0.22, 0);
         this._garland(tr.x - 6, tr.py + 0.5, tr.z - 6, tr.x + 6, tr.py + 0.5, tr.z - 6, 8);
       });
 
-      // Подвесные мостики с гирляндами
+      // Подвесные мостики строго между краями платформ
       for (let i = 0; i <= 10; i++) {
         const t = i / 10;
         this._box(4.2, 0.45, 2.2, -34 + t * 10, 12 + t * 1.5 - Math.sin(t * Math.PI) * 0.9, -22 + t * 20, mWood, -0.3);
         this._box(4.2, 0.45, 2.2, -24 + t * 8, 13.5 - t * 2.0 - Math.sin(t * Math.PI) * 0.9, 10 + t * 20, mWood, -0.25);
       }
       this._garland(-34, 13.2, -22, -24, 14.7, -2, 10);
-      this._ramp(-34, 0, -46, 4.4, 12, 17, "z", 1, mWood);
+      // Лестница строго до края первой платформы
+      this._stairs(-34, 0, -49, -34, 12.0, -34.2, 4.4, 20, mWood);
 
-      // 7. КОСТЁР, СИРЕНА И ЗВУКОВОЙ ПОСТ
+      // 6. КОСТЁР, СИРЕНА И ЗВУКОВОЙ ПОСТ
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         this._box(1.3, 0.85, 1.3, 14 + Math.cos(a) * 3.1, 0.42, 21 + Math.sin(a) * 3.1, mRock, a);
@@ -325,6 +327,7 @@
         const dist = 80 + ((i * 73) % Math.max(25, Math.floor(half - 105)));
         const tx = Math.cos(a) * dist, tz = Math.sin(a) * dist, h = 26 + (i % 4) * 6;
         this._box(3.4, h, 3.4, tx, h / 2, tz, mDark);
+        this._box(11, 0.9, 1.2, tx + 5.5, h * 0.65, tz, mDark, 0.2, 0, -0.2);
         if (isF2 && i % 3 === 0) this._box(11, 0.9, 11, tx, 12, tz, mWood);
       }
     },
@@ -339,7 +342,7 @@
       g.fillStyle = "#fff"; g.fillText(`ИГРОКОВ: ${this.bots.length + 1} • ТЕГОВ: ${this.player.tags}`, 256, 106);
       const es = window.formatNumber ? window.formatNumber(this.player.earned) : Math.floor(this.player.earned);
       g.fillStyle = "#fde047"; g.fillText(`ЗАРАБОТАНО: $${es}`, 256, 166);
-      g.fillStyle = "#d1fae5"; g.font = "19px sans-serif"; g.fillText("ESC (1 нажатие) — выход в меню", 256, 220);
+      g.fillStyle = "#d1fae5"; g.font = "19px sans-serif"; g.fillText("ЛКМ — тегнуть | ESC (1 раз) — выход", 256, 220);
       this.sb.t.needsUpdate = true;
     },
 
@@ -430,6 +433,51 @@
       this._updSB();
     },
 
+    _tryTagWithLMB() {
+      this.player.swingT = 0.25; // Замах правой рукой при клике ЛКМ
+      const pPos = this.player.pos;
+      let closestBot = null;
+      let minD = Infinity;
+
+      for (let i = 0; i < this.bots.length; i++) {
+        const b = this.bots[i];
+        if (b.cd > 0) continue;
+        const reach = b.boss ? this.phys.reach + 0.8 : this.phys.reach;
+        const d = b.pos.distanceTo(pPos);
+        if (d <= reach && d < minD) {
+          minD = d;
+          closestBot = b;
+        }
+      }
+
+      if (!closestBot) return;
+
+      const b = closestBot;
+      b.cd = 3.0;
+      this.player.tags++;
+      const sp = this.config.mapId === "forest_2" ? 260 : 85, ag = Math.random() * Math.PI * 2;
+      b.pos.set(Math.cos(ag) * sp, 4, Math.sin(ag) * sp);
+
+      const base = typeof window.getGTagBaseReward === "function" ? window.getGTagBaseReward() : 250;
+      const earn = base * this.config.rewardMult;
+      this.player.earned += earn;
+
+      if (window.gameState) {
+        window.gameState.money = (window.gameState.money || 0) + earn;
+        window.gameState.totalGTagTags = (window.gameState.totalGTagTags || 0) + 1;
+        if (b.boss) window.gameState.money *= 1.5;
+        if (typeof window.updateUI === "function") window.updateUI();
+        if (typeof window.saveGame === "function") window.saveGame();
+      }
+
+      const stEl = document.getElementById("gt-hud-st"), msgEl = document.getElementById("gt-hud-msg");
+      const fEarn = window.formatNumber ? window.formatNumber(this.player.earned) : Math.floor(this.player.earned);
+      const fOne = window.formatNumber ? window.formatNumber(earn) : Math.floor(earn);
+      if (stEl) stEl.textContent = `Тегов: ${this.player.tags} | Доход: $${fEarn}`;
+      if (msgEl) msgEl.textContent = b.boss ? `🔥 БОСС ${b.name} ПОЙМАН! Баланс ×1.5!` : `🦍 Тег по ЛКМ: ${b.name} (+$${fOne})`;
+      this._updSB();
+    },
+
     _initHUD() {
       const h = document.createElement("div");
       Object.assign(h.style, {
@@ -446,7 +494,7 @@
           <div id="gt-hud-msg" style="font-size:13px;color:#fde047;font-weight:700;margin-top:4px;"></div>
         </div>
         <div style="background:rgba(15,23,42,0.8);padding:10px 14px;border-radius:14px;text-align:right;font-size:13px;">
-          <div><b>WASD</b> — бег | <b>Пробел</b> — прыжок / wall-climb</div>
+          <div><b>ЛКМ</b> — тегнуть | <b>WASD</b> — бег | <b>Пробел</b> — прыжок / wall-climb</div>
           <div style="color:#f87171;font-weight:700;"><b>ESC</b> (1 нажатие) — выход</div>
         </div>
         <div style="position:fixed;top:50%;left:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid #fff;background:rgba(56,189,248,0.5);"></div>
@@ -507,18 +555,29 @@
 
       const wRun = p.wall && !p.ground && ml > 0 && p.vel.y < 0;
       p.vel.y -= (wRun ? ph.grav * ph.wallGrav : ph.grav) * dt;
-      if (this.keys.Space && p.wall && !p.ground) p.vel.y = Math.max(p.vel.y, 9.5);
+      // Лазание вдоль стены только если игрок реально упирается в стену (не в воздухе!)
+      if (this.keys.Space && p.wall && !p.ground) {
+        p.vel.y = Math.max(p.vel.y, 8.8);
+      }
 
       p.pos.addScaledVector(p.vel, dt);
       this._collide(p.pos, p.vel, ph.r, ph.h, p);
       this.camera.position.set(p.pos.x, p.pos.y + 1.95, p.pos.z);
       this.camera.quaternion.setFromEuler(new THREE.Euler(p.pitch, p.yaw, 0, "YXZ"));
 
-      // Анимация рук при движении
+      // Анимация рук (удар по ЛКМ + лёгкое покачивание при беге)
       if (this.arms) {
-        const swing = ml > 0 ? Math.sin(el * 12) * 0.14 : Math.sin(el * 2) * 0.02;
-        this.arms.l.rotation.x = swing;
-        this.arms.r.rotation.x = -swing;
+        if (p.swingT > 0) {
+          p.swingT -= dt;
+          const punch = Math.sin((1 - p.swingT / 0.25) * Math.PI);
+          this.arms.r.position.z = -0.55 - punch * 0.45;
+          this.arms.r.rotation.x = punch * 0.35;
+        } else {
+          this.arms.r.position.z = -0.55;
+          const swing = ml > 0 ? Math.sin(el * 12) * 0.12 : Math.sin(el * 2) * 0.02;
+          this.arms.l.rotation.x = swing;
+          this.arms.r.rotation.x = -swing;
+        }
       }
 
       for (let i = 0; i < this.bots.length; i++) {
@@ -559,28 +618,6 @@
         b.gr.rotation.y = Math.atan2(b.dir.x, b.dir.z);
         const sw = Math.sin(el * 13 + i) * 0.65;
         b.aL.rotation.x = -0.35 + sw; b.aR.rotation.x = -0.35 - sw;
-
-        if (b.pos.distanceTo(p.pos) <= (b.boss ? ph.reach + 0.7 : ph.reach) && b.cd <= 0) {
-          b.cd = 3.5; p.tags++;
-          const sp = this.config.mapId === "forest_2" ? 260 : 85, ag = Math.random() * Math.PI * 2;
-          b.pos.set(Math.cos(ag) * sp, 4, Math.sin(ag) * sp);
-          const base = typeof window.getGTagBaseReward === "function" ? window.getGTagBaseReward() : 250;
-          const earn = base * this.config.rewardMult;
-          p.earned += earn;
-          if (window.gameState) {
-            window.gameState.money = (window.gameState.money || 0) + earn;
-            window.gameState.totalGTagTags = (window.gameState.totalGTagTags || 0) + 1;
-            if (b.boss) window.gameState.money *= 1.5;
-            if (typeof window.updateUI === "function") window.updateUI();
-            if (typeof window.saveGame === "function") window.saveGame();
-          }
-          const stEl = document.getElementById("gt-hud-st"), msgEl = document.getElementById("gt-hud-msg");
-          const fEarn = window.formatNumber ? window.formatNumber(p.earned) : Math.floor(p.earned);
-          const fOne = window.formatNumber ? window.formatNumber(earn) : Math.floor(earn);
-          if (stEl) stEl.textContent = `Тегов: ${p.tags} | Доход: $${fEarn}`;
-          if (msgEl) msgEl.textContent = b.boss ? `🔥 БОСС ${b.name} ПОЙМАН! Баланс ×1.5!` : `🦍 Тег: ${b.name} (+$${fOne})`;
-          this._updSB();
-        }
       }
 
       const half = this.config.mapSize / 2 - 4;
@@ -613,7 +650,11 @@
 
     _bind() {
       this._kd = (e) => {
-        if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); this.stop(); return; }
+        if (e.code === "Escape") {
+          e.preventDefault(); e.stopPropagation();
+          this.stop();
+          return;
+        }
         this.keys[e.code] = true;
         if (e.code === "Space") {
           if (this.player.ground) { this.player.vel.y = this.phys.jump; this.player.ground = false; }
@@ -625,6 +666,12 @@
           }
         }
       };
+      // Выход по 1 нажатию ESC даже когда браузер перехватывает Escape для выхода из PointerLock
+      this._plc = () => {
+        if (this.active && !document.pointerLockElement) {
+          this.stop();
+        }
+      };
       this._ku = (e) => { this.keys[e.code] = false; };
       this._mm = (e) => {
         if (this.active && document.pointerLockElement === this.renderer.domElement) {
@@ -632,21 +679,29 @@
           this.player.pitch = Math.max(-1.5, Math.min(1.5, this.player.pitch - e.movementY * 0.0022));
         }
       };
-      this._ck = () => { if (this.active && document.pointerLockElement !== this.renderer.domElement) this.renderer.domElement.requestPointerLock(); };
+      this._md = (e) => {
+        if (!this.active || e.button !== 0) return;
+        if (document.pointerLockElement !== this.renderer.domElement) {
+          try { this.renderer.domElement.requestPointerLock(); } catch (err) {}
+        }
+        this._tryTagWithLMB();
+      };
       this._rs = () => { if (this.active) { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.renderer.setSize(innerWidth, innerHeight); } };
       addEventListener("keydown", this._kd, true);
       addEventListener("keyup", this._ku, true);
       addEventListener("mousemove", this._mm);
+      addEventListener("mousedown", this._md);
       addEventListener("resize", this._rs);
-      this.renderer.domElement.addEventListener("click", this._ck);
+      document.addEventListener("pointerlockchange", this._plc);
     },
 
     _unbind() {
       removeEventListener("keydown", this._kd, true);
       removeEventListener("keyup", this._ku, true);
       removeEventListener("mousemove", this._mm);
+      removeEventListener("mousedown", this._md);
       removeEventListener("resize", this._rs);
-      if (this.renderer?.domElement) this.renderer.domElement.removeEventListener("click", this._ck);
+      document.removeEventListener("pointerlockchange", this._plc);
     }
   };
 

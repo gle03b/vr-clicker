@@ -1,20 +1,41 @@
 (function () {
   "use strict";
 
+  const SAVE_KEY = "vr_clicker_gtag_save_v26";
   const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
+
   window.formatNumber = function (n) {
     if (!isFinite(n) || n < 1000) return Math.floor(n || 0).toString();
     const tier = Math.min(SUFFIXES.length - 1, Math.floor(Math.log10(Math.abs(n)) / 3));
-    const scaled = n / Math.pow(10, tier * 3);
-    return scaled.toFixed(2) + SUFFIXES[tier];
+    return (n / Math.pow(10, tier * 3)).toFixed(2) + SUFFIXES[tier];
   };
 
-  window.gameState = window.gameState || {
+  // Генератор SVG-моделей VR-гарнитур и аксессуаров (вместо обычных стикеров)
+  function makeVRModelSVG(style, c1 = "#0284c7", c2 = "#1e293b") {
+    if (style === "cardboard") {
+      return `<svg viewBox="0 0 120 72"><rect x="18" y="14" width="84" height="44" rx="6" fill="#d97706" stroke="#92400e" stroke-width="3"/><circle cx="42" cy="36" r="11" fill="#1e293b"/><circle cx="78" cy="36" r="11" fill="#1e293b"/><path d="M54 58 L60 46 L66 58 Z" fill="#92400e"/></svg>`;
+    }
+    if (style === "visor") {
+      return `<svg viewBox="0 0 120 72"><path d="M16 22 Q60 10 104 22 L100 50 Q60 62 20 50 Z" fill="${c2}" stroke="${c1}" stroke-width="3"/><path d="M22 26 Q60 17 98 26 L95 45 Q60 54 25 45 Z" fill="${c1}" opacity="0.85"/><path d="M28 29 Q60 22 92 29" stroke="#fff" stroke-width="2.5" fill="none" opacity="0.6"/></svg>`;
+    }
+    if (style === "cameras") {
+      return `<svg viewBox="0 0 120 72"><rect x="18" y="16" width="84" height="40" rx="16" fill="${c1}" stroke="${c2}" stroke-width="3"/><rect x="24" y="21" width="72" height="30" rx="12" fill="${c2}"/><circle cx="36" cy="36" r="5" fill="#38bdf8"/><circle cx="60" cy="36" r="4" fill="#38bdf8"/><circle cx="84" cy="36" r="5" fill="#38bdf8"/><path d="M18 32 L8 28 M102 32 L112 28" stroke="#64748b" stroke-width="4" stroke-linecap="round"/></svg>`;
+    }
+    if (style === "controllers") {
+      return `<svg viewBox="0 0 120 72"><circle cx="38" cy="28" r="14" fill="none" stroke="${c1}" stroke-width="4"/><rect x="33" y="36" width="10" height="24" rx="4" fill="${c2}"/><circle cx="82" cy="28" r="14" fill="none" stroke="${c1}" stroke-width="4"/><rect x="77" y="36" width="10" height="24" rx="4" fill="${c2}"/></svg>`;
+    }
+    if (style === "longarms") {
+      return `<svg viewBox="0 0 120 72"><rect x="24" y="10" width="12" height="52" rx="6" fill="#2563eb" transform="rotate(-14 30 36)"/><rect x="84" y="10" width="12" height="52" rx="6" fill="#2563eb" transform="rotate(14 90 36)"/><circle cx="24" cy="14" r="6" fill="#fde68a"/><circle cx="96" cy="14" r="6" fill="#fde68a"/></svg>`;
+    }
+    return `<svg viewBox="0 0 120 72"><rect x="16" y="16" width="88" height="40" rx="14" fill="${c2}" stroke="${c1}" stroke-width="3"/><path d="M24 26 L96 26 L90 46 L30 46 Z" fill="${c1}"/><circle cx="24" cy="22" r="3" fill="#fff"/></svg>`;
+  }
+
+  const DEFAULT_STATE = {
     money: 0,
     equippedHeadset: 0,
     ownedHeadsets: [0],
     upgradeLevels: {},
-    gtagTagLevel: 1,       // 1..100 уровней бонуса за тег (до квадриллионов Qa)
+    gtagTagLevel: 1,
     equippedCosmetic: 0,
     ownedCosmetics: [0],
     unlockedMaps: ["forest_easy"],
@@ -22,28 +43,55 @@
     autoClicker: false
   };
 
-  // 20 моделей VR-гарнитур (вдохновлены реальными гарнитурами)
+  window.gameState = Object.assign({}, DEFAULT_STATE);
+
+  // Надёжное сохранение и загрузка прогресса в localStorage
+  window.saveGame = function () {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(window.gameState));
+      const st = document.getElementById("save-status");
+      if (st) {
+        st.textContent = "💾 Сохранено";
+        st.style.opacity = "1";
+      }
+    } catch (e) {}
+  };
+
+  window.loadGame = function () {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        window.gameState = Object.assign({}, DEFAULT_STATE, parsed);
+        if (!Array.isArray(window.gameState.ownedHeadsets)) window.gameState.ownedHeadsets = [0];
+        if (!Array.isArray(window.gameState.ownedCosmetics)) window.gameState.ownedCosmetics = [0];
+        if (!Array.isArray(window.gameState.unlockedMaps)) window.gameState.unlockedMaps = ["forest_easy"];
+      }
+    } catch (e) {}
+  };
+
   const HEADSETS = [
-    { name: "Google Cardboard", desc: "Картонный старт", price: 0, cpc: 1, cps: 0, icon: "📦" },
-    { name: "Samsung Gear VR", desc: "Мобильный VR-шлем", price: 150, cpc: 5, cps: 2, icon: "📱" },
-    { name: "Oculus Go", desc: "Автономный первый VR", price: 1200, cpc: 25, cps: 12, icon: "🥽" },
-    { name: "PlayStation VR2", desc: "OLED 4K + трекинг глаз", price: 15000, cpc: 180, cps: 90, icon: "🎮" },
-    { name: "Meta Quest 2", desc: "Народный хит VR", price: 120000, cpc: 1200, cps: 600, icon: "⚪" },
-    { name: "Pico 4 Ultra", desc: "Смешанная реальность MR", price: 950000, cpc: 8500, cps: 4200, icon: "💠" },
-    { name: "Meta Quest 3", desc: "Цветной passthrough 4K+", price: 8e6, cpc: 65000, cps: 32000, icon: "🔵" },
-    { name: "HTC Vive XR Elite", desc: "Модульные VR-очки", price: 75e6, cpc: 520000, cps: 250000, icon: "🕶️" },
-    { name: "Valve Index", desc: "144 Гц и точный трекинг", price: 650e6, cpc: 4.5e6, cps: 2.1e6, icon: "🎧" },
-    { name: "HTC Vive Pro 2", desc: "5K разрешение для профи", price: 5.5e9, cpc: 38e6, cps: 18e6, icon: "🔷" },
-    { name: "Bigscreen Beyond", desc: "Ультралёгкий Micro-OLED", price: 48e9, cpc: 320e6, cps: 150e6, icon: "🪶" },
-    { name: "Varjo XR-4", desc: "Чёткость уровня глаза", price: 420e9, cpc: 2.8e9, cps: 1.3e9, icon: "👁️" },
-    { name: "Apple Vision Pro", desc: "Пространственный компьютер", price: 3.8e12, cpc: 24e9, cps: 11e9, icon: "🍎" },
-    { name: "Pimax Crystal Super", desc: "QLED 8K сверхширокий угол", price: 35e12, cpc: 210e9, cps: 95e9, icon: "💎" },
-    { name: "Meta Quest Pro 2", desc: "Флагман нейро-трекинга", price: 320e12, cpc: 1.9e12, cps: 850e9, icon: "♾️" },
-    { name: "Somnium VR1 Titan", desc: "Открытая архитектура 8K", price: 3e15, cpc: 18e12, cps: 8e12, icon: "⚙️" },
-    { name: "StarVR One Pro", desc: "Панорама 210° без рамок", price: 28e15, cpc: 165e12, cps: 75e12, icon: "🌟" },
-    { name: "Quantum Reality X", desc: "Голографическая оптика", price: 260e15, cpc: 1.5e15, cps: 700e12, icon: "🔮" },
-    { name: "Neural Link VR-9000", desc: "Прямой нейроинтерфейс", price: 2.5e18, cpc: 14e15, cps: 6.5e15, icon: "🧠" },
-    { name: "Singularity Core VR", desc: "Абсолютная реальность", price: 25e18, cpc: 140e15, cps: 65e15, icon: "🌌" }
+    { name: "Google Cardboard", desc: "Картонный старт", price: 0, cpc: 1, cps: 0, svg: makeVRModelSVG("cardboard") },
+    { name: "Samsung Gear VR", desc: "Мобильный VR-шлем", price: 150, cpc: 5, cps: 2, svg: makeVRModelSVG("box", "#334155", "#f8fafc") },
+    { name: "Oculus Go", desc: "Автономный первый VR", price: 1200, cpc: 25, cps: 12, svg: makeVRModelSVG("box", "#64748b", "#e2e8f0") },
+    { name: "PlayStation VR2", desc: "OLED 4K + трекинг глаз", price: 15000, cpc: 180, cps: 90, svg: makeVRModelSVG("visor", "#38bdf8", "#f8fafc") },
+    { name: "Meta Quest 2", desc: "Народный хит VR", price: 120000, cpc: 1200, cps: 600, svg: makeVRModelSVG("box", "#e2e8f0", "#ffffff") },
+    { name: "Pico 4 Ultra", desc: "Смешанная реальность MR", price: 950000, cpc: 8500, cps: 4200, svg: makeVRModelSVG("visor", "#0f172a", "#e2e8f0") },
+    { name: "Meta Quest 3", desc: "Цветной passthrough 4K+", price: 8e6, cpc: 65000, cps: 32000, svg: makeVRModelSVG("cameras", "#f8fafc", "#1e293b") },
+    { name: "HTC Vive XR Elite", desc: "Модульные VR-очки", price: 75e6, cpc: 520000, cps: 250000, svg: makeVRModelSVG("visor", "#3b82f6", "#0f172a") },
+    { name: "Valve Index", desc: "144 Гц и точный трекинг", price: 650e6, cpc: 4.5e6, cps: 2.1e6, svg: makeVRModelSVG("cameras", "#1e293b", "#090d16") },
+    { name: "HTC Vive Pro 2", desc: "5K разрешение для профи", price: 5.5e9, cpc: 38e6, cps: 18e6, svg: makeVRModelSVG("visor", "#2563eb", "#1e293b") },
+    { name: "Bigscreen Beyond", desc: "Ультралёгкий Micro-OLED", price: 48e9, cpc: 320e6, cps: 150e6, svg: makeVRModelSVG("visor", "#0284c7", "#0f172a") },
+    { name: "Varjo XR-4", desc: "Чёткость уровня глаза", price: 420e9, cpc: 2.8e9, cps: 1.3e9, svg: makeVRModelSVG("cameras", "#334155", "#020617") },
+    { name: "Apple Vision Pro", desc: "Пространственный компьютер", price: 3.8e12, cpc: 24e9, cps: 11e9, svg: makeVRModelSVG("visor", "#0ea5e9", "#cbd5e1") },
+    { name: "Pimax Crystal Super", desc: "QLED 8K сверхширокий угол", price: 35e12, cpc: 210e9, cps: 95e9, svg: makeVRModelSVG("visor", "#6366f1", "#0f172a") },
+    { name: "Meta Quest Pro 2", desc: "Флагман нейро-трекинга", price: 320e12, cpc: 1.9e12, cps: 850e9, svg: makeVRModelSVG("visor", "#1d4ed8", "#090d16") },
+    { name: "Somnium VR1 Titan", desc: "Открытая архитектура 8K", price: 3e15, cpc: 18e12, cps: 8e12, svg: makeVRModelSVG("cameras", "#475569", "#0f172a") },
+    { name: "StarVR One Pro", desc: "Панорама 210° без рамок", price: 28e15, cpc: 165e12, cps: 75e12, svg: makeVRModelSVG("visor", "#f59e0b", "#1e293b") },
+    { name: "Quantum Reality X", desc: "Голографическая оптика", price: 260e15, cpc: 1.5e15, cps: 700e12, svg: makeVRModelSVG("visor", "#a855f7", "#0f172a") },
+    { name: "Neural Link VR-9000", desc: "Прямой нейроинтерфейс", price: 2.5e18, cpc: 14e15, cps: 6.5e15, svg: makeVRModelSVG("visor", "#ec4899", "#090d16") },
+    { name: "Singularity Core VR", desc: "Абсолютная реальность", price: 25e18, cpc: 140e15, cps: 65e15, svg: makeVRModelSVG("visor", "#10b981", "#020617") }
   ];
 
   const UPGRADES = [
@@ -56,7 +104,6 @@
     { id: "holo", name: "Голографический проектор", desc: "Сверхдоход уровня Qa", basePrice: 25e9, mult: 1.72, cpcAdd: 180e6, cpsAdd: 140e6 }
   ];
 
-  // Новая дорогая 3D-косметика и шапки для ГТаг
   const COSMETICS = [
     { name: "Без шапки", desc: "Классический образ", price: 0, mult: 1.0, icon: "🦍" },
     { name: "Банан на голову", desc: "+20% к награде за тег", price: 25000, mult: 1.2, icon: "🍌" },
@@ -69,7 +116,6 @@
     { name: "Корона Квадриллионера", desc: "Награда за тег ×60", price: 45e15, mult: 60.0, icon: "💠" }
   ];
 
-  // Карты и сложности для меню «Играть в ГТаг (3D)»
   const MAPS = [
     { id: "forest_easy", mapId: "forest_1", diff: "easy", name: "🌲 Forest — Лёгкая", desc: "Бесплатно • Награды ×1", price: 0, mult: 1 },
     { id: "forest_med", mapId: "forest_1", diff: "medium", name: "🌲 Forest — Средняя", desc: "Быстрые боты • Награды ×3", price: 100e6, mult: 3 },
@@ -77,7 +123,38 @@
     { id: "forest_hard", mapId: "forest_1", diff: "hard", name: "💀 Forest — Сложная", desc: "Хардкор паркур-боты • Награды ×15", price: 10e9, mult: 15 }
   ];
 
+  const LOBBY_SERVERS = [
+    { name: "Forest_Public_01", mapId: "forest_1", diff: "easy", mult: 1, players: "12/16", bots: true },
+    { name: "Forest2_Bosses_Hunt", mapId: "forest_2", diff: "forest2", mult: 2.5, players: "9/16", bots: true },
+    { name: "Parkour_Training_NoBots", mapId: "forest_1", diff: "easy", mult: 1, players: "4/10", bots: false },
+    { name: "Pro_Tag_Arena_Hard", mapId: "forest_1", diff: "hard", mult: 15, players: "14/16", bots: true },
+    { name: "Chill_Gazebo_Lobby", mapId: "forest_1", diff: "medium", mult: 3, players: "6/12", bots: true },
+    { name: "GTag_Night_Canyon", mapId: "forest_1", diff: "easy", mult: 1, players: "11/16", bots: true }
+  ];
+
   let activeTab = "headsets";
+
+  function renderShowcaseGrid() {
+    const grid = document.getElementById("showcase-grid");
+    if (!grid) return;
+    const items = [
+      { label: "Quest Pro 2", svg: makeVRModelSVG("visor", "#1d4ed8", "#0f172a") },
+      { label: "Touch Pro Controllers", svg: makeVRModelSVG("controllers", "#0284c7", "#1e293b") },
+      { label: "GTag Long Arms", svg: makeVRModelSVG("longarms") },
+      { label: "Vision Pro 8K", svg: makeVRModelSVG("visor", "#0ea5e9", "#cbd5e1") },
+      { label: "Valve Index", svg: makeVRModelSVG("cameras", "#1e293b", "#090d16") },
+      null, null,
+      { label: "Pimax Crystal Super", svg: makeVRModelSVG("visor", "#6366f1", "#0f172a") },
+      { label: "Meta Quest 3", svg: makeVRModelSVG("cameras", "#f8fafc", "#1e293b") },
+      { label: "PlayStation VR2", svg: makeVRModelSVG("visor", "#38bdf8", "#f8fafc") },
+      { label: "Bigscreen Beyond", svg: makeVRModelSVG("visor", "#0284c7", "#0f172a") },
+      { label: "Varjo XR-4", svg: makeVRModelSVG("cameras", "#334155", "#020617") }
+    ];
+    grid.innerHTML = items.map((it) => {
+      if (!it) return `<div class="showcase-spacer"></div>`;
+      return `<div class="showcase-item">${it.svg}<small>${it.label}</small></div>`;
+    }).join("");
+  }
 
   function getStats() {
     const s = window.gameState;
@@ -91,14 +168,11 @@
     return { cpc, cps, headset: h };
   }
 
-  // Награда за 1 тег (100 уровней до квадриллионов Qa)
   window.getGTagBaseReward = function () {
     const s = window.gameState;
     const lvl = Math.min(100, Math.max(1, s.gtagTagLevel || 1));
     const cos = COSMETICS[s.equippedCosmetic] || COSMETICS[0];
-    // Экспоненциальный рост: от $250 на 1 ур. до ~2.5 Qa на 100 ур.
-    const base = 250 * Math.pow(1.425, lvl - 1);
-    return base * cos.mult;
+    return 250 * Math.pow(1.425, lvl - 1) * cos.mult;
   };
 
   function getTagUpgradePrice(lvl) {
@@ -114,14 +188,13 @@
     document.getElementById("ui-tags").textContent = s.totalGTagTags || 0;
 
     document.getElementById("stand-name").textContent = headset.name;
-    document.getElementById("stand-icon").textContent = headset.icon;
+    document.getElementById("stand-visual").innerHTML = headset.svg;
     document.getElementById("stand-sub").textContent = `Нажми по VR-гарнитуре: +$${formatNumber(cpc)}`;
 
     const autoBtn = document.getElementById("btn-autoclicker");
     autoBtn.textContent = s.autoClicker ? "🤖 Автокликер: ВКЛ" : "🤖 Автокликер: ВЫКЛ";
     autoBtn.style.background = s.autoClicker ? "#dcfce7" : "#ffffff";
 
-    // Обновляем состояние кнопок без перестройки DOM (чтобы список не скакал!)
     document.querySelectorAll("[data-price]").forEach((btn) => {
       if (btn.classList.contains("owned")) return;
       const pr = Number(btn.getAttribute("data-price"));
@@ -150,7 +223,8 @@
         else btnHtml = `<button class="buy-btn ${s.money >= h.price ? "can" : "cant"}" data-act="buy-hs" data-idx="${i}" data-price="${h.price}">$${formatNumber(h.price)}</button>`;
 
         return `<div class="item-card">
-          <div class="item-info"><h4>${h.icon} ${h.name}</h4><p>${h.desc} • +$${formatNumber(h.cpc)}/клик</p></div>
+          <div style="width:52px;height:34px;flex-shrink:0;">${h.svg}</div>
+          <div class="item-info" style="flex:1;"><h4>${h.name}</h4><p>${h.desc} • +$${formatNumber(h.cpc)}/клик</p></div>
           ${btnHtml}
         </div>`;
       }).join("");
@@ -164,7 +238,6 @@
         </div>`;
       }).join("");
     } else if (activeTab === "gtag") {
-      // Только 100 уровней бонуса за тег (без скорости и прыжка!)
       const lvl = s.gtagTagLevel || 1;
       const isMax = lvl >= 100;
       const price = getTagUpgradePrice(lvl);
@@ -174,7 +247,7 @@
         <div class="item-card">
           <div class="item-info">
             <h4>🦍 Бонус за тег (Ур. ${lvl}/100)</h4>
-            <p>Текущий доход за тег: <b>$${formatNumber(curReward)}</b> (до Qa!)</p>
+            <p>Текущий доход за тег по ЛКМ: <b>$${formatNumber(curReward)}</b> (до Qa!)</p>
           </div>
           ${isMax
             ? `<button class="buy-btn owned">МАКС</button>`
@@ -204,18 +277,39 @@
         </div>`;
       }).join("");
     } else if (activeTab === "network") {
-      // Поднято в самый верх без пустого пробела
+      const serversHtml = LOBBY_SERVERS.map((srv, idx) => `
+        <div class="server-item">
+          <div>
+            <div style="font-weight:800;font-size:13px;">${srv.name}</div>
+            <div style="font-size:11px;color:#64748b;">Игроков: ${srv.players} • ${srv.bots ? "С ботами" : "Без ботов"} • ×${srv.mult}</div>
+          </div>
+          <button class="buy-btn can" style="min-width:78px;padding:7px 10px;font-size:12px;" data-act="join-srv" data-idx="${idx}">Войти</button>
+        </div>
+      `).join("");
+
       box.innerHTML = `
         <div class="lobby-box">
           <div class="lobby-card">
-            <h4>🌐 Онлайн лобби ГТаг</h4>
-            <p style="font-size:12px;color:#64748b;margin-top:4px;">Создай комнату или подключись к игрокам в 3D-лесу</p>
-            <input id="lobby-name-inp" class="lobby-input" placeholder="Название комнаты (напр. Лес_1)" />
-            <button class="buy-btn can" style="width:100%;margin-top:8px;" data-act="create-lobby">Создать лобби</button>
+            <h4>🌐 Создать онлайн лобби ГТаг</h4>
+            <input id="lobby-name-inp" class="lobby-input" placeholder="Название комнаты (напр. Лес_Pro)" />
+            <div class="lobby-row">
+              <select id="lobby-bots-sel" class="lobby-select">
+                <option value="1">Режим: С ботами (12)</option>
+                <option value="0">Режим: Без ботов (тренировка)</option>
+              </select>
+              <select id="lobby-max-sel" class="lobby-select">
+                <option value="1">1 игрок</option>
+                <option value="2">2 игрока</option>
+                <option value="3">3 игрока</option>
+                <option value="8" selected>8 игроков</option>
+                <option value="16">16 игроков</option>
+              </select>
+            </div>
+            <button class="buy-btn can" style="width:100%;margin-top:8px;" data-act="create-lobby">Создать и войти в лобби</button>
           </div>
           <div class="lobby-card">
-            <h4>🔍 Активные комнаты</h4>
-            <p style="font-size:12px;color:#64748b;margin-top:4px;">Forest_Public_01 (12/16) • Forest2_Bosses (8/16)</p>
+            <h4>🔍 Активные сервера (листай вниз)</h4>
+            <div class="server-list">${serversHtml}</div>
           </div>
         </div>
       `;
@@ -259,11 +353,11 @@
           s.money -= HEADSETS[idx].price;
           s.ownedHeadsets.push(idx);
           s.equippedHeadset = idx;
-          renderTab(); updateUI();
+          renderTab(); updateUI(); saveGame();
         }
       } else if (act === "eq-hs") {
         s.equippedHeadset = Number(actEl.getAttribute("data-idx"));
-        renderTab(); updateUI();
+        renderTab(); updateUI(); saveGame();
       } else if (act === "buy-up") {
         const id = actEl.getAttribute("data-id");
         const u = UPGRADES.find((x) => x.id === id);
@@ -272,7 +366,7 @@
         if (s.money >= pr) {
           s.money -= pr;
           s.upgradeLevels[id] = lvl + 1;
-          renderTab(); updateUI();
+          renderTab(); updateUI(); saveGame();
         }
       } else if (act === "up-tag") {
         const lvl = s.gtagTagLevel || 1;
@@ -280,7 +374,7 @@
         if (lvl < 100 && s.money >= pr) {
           s.money -= pr;
           s.gtagTagLevel = lvl + 1;
-          renderTab(); updateUI();
+          renderTab(); updateUI(); saveGame();
         }
       } else if (act === "buy-cos") {
         const idx = Number(actEl.getAttribute("data-idx"));
@@ -288,17 +382,24 @@
           s.money -= COSMETICS[idx].price;
           s.ownedCosmetics.push(idx);
           s.equippedCosmetic = idx;
-          renderTab(); updateUI();
+          renderTab(); updateUI(); saveGame();
         }
       } else if (act === "eq-cos") {
         s.equippedCosmetic = Number(actEl.getAttribute("data-idx"));
-        renderTab(); updateUI();
+        renderTab(); updateUI(); saveGame();
       } else if (act === "open-maps") {
         openMapModal();
       } else if (act === "create-lobby") {
-        openMapModal();
+        const withBots = document.getElementById("lobby-bots-sel")?.value !== "0";
+        if (typeof window.startGTag3D === "function") {
+          window.startGTag3D({ mapId: "forest_1", difficulty: "easy", rewardMult: 1, withBots });
+        }
+      } else if (act === "join-srv") {
+        const srv = LOBBY_SERVERS[Number(actEl.getAttribute("data-idx"))];
+        if (srv && typeof window.startGTag3D === "function") {
+          window.startGTag3D({ mapId: srv.mapId, difficulty: srv.diff, rewardMult: srv.mult, withBots: srv.bots });
+        }
       }
-      if (typeof window.saveGame === "function") window.saveGame();
       return;
     }
 
@@ -310,18 +411,21 @@
         if (s.money < m.price) return;
         s.money -= m.price;
         s.unlockedMaps.push(m.id);
-        updateUI();
-        if (typeof window.saveGame === "function") window.saveGame();
+        updateUI(); saveGame();
       }
       document.getElementById("map-modal").style.display = "none";
       if (typeof window.startGTag3D === "function") {
-        window.startGTag3D({ mapId: m.mapId, difficulty: m.diff, rewardMult: m.mult });
+        window.startGTag3D({ mapId: m.mapId, difficulty: m.diff, rewardMult: m.mult, withBots: true });
       }
     }
   });
 
+  window.addEventListener("beforeunload", () => saveGame());
+
   window.addEventListener("DOMContentLoaded", () => {
-    // Плавный экран загрузки 0% -> 100%
+    loadGame();
+    renderShowcaseGrid();
+
     let pct = 0;
     const bar = document.getElementById("loader-bar");
     const txt = document.getElementById("loader-pct");
@@ -340,11 +444,13 @@
       const { cpc } = getStats();
       window.gameState.money += cpc;
       updateUI();
+      saveGame();
     });
 
     document.getElementById("btn-autoclicker").addEventListener("click", () => {
       window.gameState.autoClicker = !window.gameState.autoClicker;
       updateUI();
+      saveGame();
     });
 
     document.getElementById("btn-open-gtag").addEventListener("click", openMapModal);
@@ -361,6 +467,9 @@
         updateUI();
       }
     }, 1000);
+
+    // Периодическое автосохранение каждые 5 секунд
+    setInterval(() => saveGame(), 5000);
 
     renderTab();
     updateUI();
