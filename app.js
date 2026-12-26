@@ -3,7 +3,7 @@
 
   const SAVE_KEY = "vr_clicker_gtag_save_v27";
   const LOBBY_KEY = "vr_clicker_gtag_real_lobbies_v1";
-  const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
+  const SUFFIXES = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
 
   window.formatNumber = function (n) {
     if (!isFinite(n) || n < 1000) return Math.floor(n || 0).toString();
@@ -40,7 +40,9 @@
     ownedCosmetics: [0],
     unlockedMaps: ["forest_easy"],
     totalGTagTags: 0,
-    autoClicker: false
+    autoClicker: false,
+    griss: 0,
+    ny: { asked: 0, correct: 0, best: 0 }
   };
 
   window.gameState = Object.assign({}, DEFAULT_STATE);
@@ -139,7 +141,18 @@
     { name: "StarVR One Pro", desc: "Панорама 210° без рамок", price: 28e15, cpc: 165e12, cps: 75e12, svg: makeVRModelSVG("visor", "#f59e0b", "#1e293b") },
     { name: "Quantum Reality X", desc: "Голографическая оптика", price: 260e15, cpc: 1.5e15, cps: 700e12, svg: makeVRModelSVG("visor", "#a855f7", "#0f172a") },
     { name: "Neural Link VR-9000", desc: "Прямой нейроинтерфейс", price: 2.5e18, cpc: 14e15, cps: 6.5e15, svg: makeVRModelSVG("visor", "#ec4899", "#090d16") },
-    { name: "Singularity Core VR", desc: "Абсолютная реальность", price: 25e18, cpc: 140e15, cps: 65e15, svg: makeVRModelSVG("visor", "#10b981", "#020617") }
+    { name: "Singularity Core VR", desc: "Абсолютная реальность", price: 25e18, cpc: 140e15, cps: 65e15, svg: makeVRModelSVG("visor", "#10b981", "#020617") },
+    { name: "Photon Mesh Z1", desc: "Фотонная сетка 16K на глаз", price: 240e18, cpc: 1.3e18, cps: 600e15, svg: makeVRModelSVG("cameras", "#f97316", "#1c1917") },
+    { name: "Hyperion Lens 12", desc: "Объективы из метастекла", price: 2.3e21, cpc: 12e18, cps: 5.5e18, svg: makeVRModelSVG("visor", "#eab308", "#1e1b4b") },
+    { name: "Chrono Vision Omega", desc: "Видит будущее на 0.2 сек", price: 22e21, cpc: 110e18, cps: 50e18, svg: makeVRModelSVG("cameras", "#22d3ee", "#082f49") },
+    { name: "Nebula Dream Ω", desc: "Сны в разрешении галактики", price: 210e21, cpc: 1.0e21, cps: 460e18, svg: makeVRModelSVG("visor", "#c084fc", "#2e1065") },
+    { name: "Void Walker Infinity", desc: "Шлем из тёмной материи", price: 2.0e24, cpc: 9.5e21, cps: 4.4e21, svg: makeVRModelSVG("visor", "#f43f5e", "#000000") },
+    { name: "Omniverse Crown", desc: "Все реальности сразу", price: 19e24, cpc: 90e21, cps: 42e21, svg: makeVRModelSVG("cameras", "#fde047", "#111827") },
+    // ---- Лимитированные новогодние (только за grissi в ивенте). gmult = множитель к твоему лучшему обычному шлему ----
+    { name: "Frost Quest Snow Edition", desc: "Лимитка ивента: ×1.5 к лучшему шлему", price: 0, griss: 150, gmult: 1.5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#7dd3fc", "#0c4a6e") },
+    { name: "Aurora Vision Polar", desc: "Лимитка ивента: ×2.5 к лучшему шлему", price: 0, griss: 600, gmult: 2.5, cpc: 0, cps: 0, svg: makeVRModelSVG("cameras", "#a7f3d0", "#064e3b") },
+    { name: "Ded Moroz Ultra VR", desc: "Лимитка ивента: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
+    { name: "Midnight Chimes XR", desc: "Лимитка ивента: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") }
   ];
 
   const UPGRADES = [
@@ -149,7 +162,12 @@
     { id: "tracker", name: "Трекинг всего тела", desc: "Мощный бонус за активность", basePrice: 50000, mult: 1.55, cpcAdd: 420, cpsAdd: 380 },
     { id: "haptic", name: "Тактильный VR-костюм", desc: "Огромный прирост за клик", basePrice: 1.5e6, mult: 1.6, cpcAdd: 14000, cpsAdd: 9000 },
     { id: "quantum", name: "Квантовый VR-чип", desc: "Умножает поток данных", basePrice: 150e6, mult: 1.65, cpcAdd: 1.2e6, cpsAdd: 950000 },
-    { id: "holo", name: "Голографический проектор", desc: "Сверхдоход уровня Qa", basePrice: 25e9, mult: 1.72, cpcAdd: 180e6, cpsAdd: 140e6 }
+    { id: "holo", name: "Голографический проектор", desc: "Сверхдоход уровня Qa", basePrice: 25e9, mult: 1.72, cpcAdd: 180e6, cpsAdd: 140e6 },
+    { id: "neuro", name: "Нейро-перчатки", desc: "Клик силой мысли", basePrice: 4e12, mult: 1.75, cpcAdd: 25e9, cpsAdd: 16e9 },
+    { id: "server", name: "Серверная ферма VR", desc: "Доход капает с 1000 серверов", basePrice: 600e12, mult: 1.78, cpcAdd: 2.2e12, cpsAdd: 3.5e12 },
+    { id: "orbit", name: "Орбитальный ретранслятор", desc: "VR со спутника без задержки", basePrice: 90e15, mult: 1.8, cpcAdd: 300e12, cpsAdd: 260e12 },
+    { id: "fusion", name: "Термоядерный аккумулятор", desc: "Шлем никогда не разряжается", basePrice: 12e18, mult: 1.84, cpcAdd: 38e15, cpsAdd: 30e15 },
+    { id: "multiverse", name: "Портал в мультивселенную", desc: "Кликают все твои копии", basePrice: 1.5e21, mult: 1.9, cpcAdd: 4.5e18, cpsAdd: 3.6e18 }
   ];
 
   const COSMETICS = [
@@ -195,10 +213,17 @@
     }).join("");
   }
 
+  window.VRShop = { HEADSETS, UPGRADES, COSMETICS, getStats: () => getStats(), renderTab: () => renderTab() };
+
   function getStats() {
     const s = window.gameState;
     const h = HEADSETS[s.equippedHeadset] || HEADSETS[0];
     let cpc = h.cpc, cps = h.cps;
+    if (h.gmult) { // лимитка: множитель к лучшему обычному шлему игрока
+      let bc = 1, bs = 0;
+      (s.ownedHeadsets || []).forEach((i) => { const x = HEADSETS[i]; if (x && !x.gmult) { if (x.cpc > bc) bc = x.cpc; if (x.cps > bs) bs = x.cps; } });
+      cpc = bc * h.gmult; cps = bs * h.gmult;
+    }
     UPGRADES.forEach((u) => {
       const lvl = s.upgradeLevels[u.id] || 0;
       cpc += u.cpcAdd * lvl;
@@ -265,11 +290,12 @@
         let btnHtml = "";
         if (eq) btnHtml = `<button class="buy-btn owned">Надето</button>`;
         else if (owned) btnHtml = `<button class="buy-btn can" data-act="eq-hs" data-idx="${i}">Надеть</button>`;
+        else if (h.griss) btnHtml = `<button class="buy-btn can" style="background:#7c3aed;color:#fff;" data-act="open-ny">🎄 ${h.griss} grissi</button>`;
         else btnHtml = `<button class="buy-btn ${s.money >= h.price ? "can" : "cant"}" data-act="buy-hs" data-idx="${i}" data-price="${h.price}">$${formatNumber(h.price)}</button>`;
 
-        return `<div class="item-card">
+        return `<div class="item-card" ${h.griss ? 'style="border-color:#c4b5fd;background:linear-gradient(90deg,#f5f3ff,#fff)"' : ""}>
           <div style="width:52px;height:34px;flex-shrink:0;">${h.svg}</div>
-          <div class="item-info" style="flex:1;"><h4>${h.name}</h4><p>${h.desc} • +$${formatNumber(h.cpc)}/клик</p></div>
+          <div class="item-info" style="flex:1;"><h4>${h.griss ? "🎁 " : ""}${h.name}</h4><p>${h.desc}${h.gmult ? "" : " • +$" + formatNumber(h.cpc) + "/клик"}</p></div>
           ${btnHtml}
         </div>`;
       }).join("");
@@ -386,6 +412,7 @@
     const s = window.gameState;
     const tabBtn = e.target.closest(".tab-btn");
     if (tabBtn) {
+      if (tabBtn.getAttribute("data-tab") === "newyear") { if (window.NYEvent) window.NYEvent.open(); return; }
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       tabBtn.classList.add("active");
       activeTab = tabBtn.getAttribute("data-tab");
@@ -396,9 +423,11 @@
     const actEl = e.target.closest("[data-act]");
     if (actEl) {
       const act = actEl.getAttribute("data-act");
-      if (act === "buy-hs") {
+      if (act === "open-ny") {
+        if (window.NYEvent) window.NYEvent.open();
+      } else if (act === "buy-hs") {
         const idx = Number(actEl.getAttribute("data-idx"));
-        if (s.money >= HEADSETS[idx].price) {
+        if (!HEADSETS[idx].griss && s.money >= HEADSETS[idx].price) {
           s.money -= HEADSETS[idx].price;
           s.ownedHeadsets.push(idx);
           s.equippedHeadset = idx;
