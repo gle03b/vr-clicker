@@ -2,7 +2,15 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const GAME_URL = 'https://gle03b.github.io/vr-clicker/';
+const RELEASE_URL = 'https://gle03b.github.io/vr-clicker/';
+const BETA_URL = 'https://gle03b.github.io/vr-clicker/beta/';
+
+// Бета-режим: если рядом с main.js лежит файл beta.txt — грузим бета-версию игры.
+// У обычных игроков этого файла нет, они всегда получают релиз.
+function isBeta() {
+  try { return fs.existsSync(path.join(__dirname, 'beta.txt')); } catch (e) { return false; }
+}
+const GAME_URL = isBeta() ? BETA_URL : RELEASE_URL;
 
 function savePath() {
   return path.join(app.getPath('userData'), 'vrclicker_save.json');
@@ -52,7 +60,7 @@ function createWindow() {
     height: 760,
     minWidth: 1024,
     minHeight: 650,
-    title: 'VR Clicker & ГТаг',
+    title: isBeta() ? 'VR Clicker & ГТаг — БЕТА' : 'VR Clicker & ГТаг',
     icon: path.join(__dirname, 'vr_icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
