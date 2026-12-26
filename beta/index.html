@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>VR Clicker & Gorilla Tag 3D (500x500)</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: #10131c; color: #fff; overflow: hidden; height: 100vh; }
+
+        /* --- 2D КЛИКЕР МЕНЮ --- */
+        #clicker-screen {
+            display: flex; height: 100vh; width: 100vw; padding: 18px; gap: 18px;
+            background: radial-gradient(circle at top left, #1d2438, #0c0e14);
+        }
+        .panel {
+            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px; padding: 18px; display: flex; flex-direction: column;
+        }
+        #left-panel { flex: 1; align-items: center; justify-content: space-between; text-align: center; }
+        #right-panel { flex: 1.35; overflow: hidden; }
+
+        .stats-box h1 { font-size: 2.8rem; color: #4ade80; text-shadow: 0 0 18px rgba(74, 222, 128, 0.35); }
+        .stats-box p { color: #cbd5e1; font-size: 1.05rem; margin-top: 6px; }
+        .mult-badge {
+            display: inline-block; margin-top: 6px; padding: 4px 12px; border-radius: 20px;
+            background: rgba(56, 189, 248, 0.15); color: #38bdf8; font-weight: bold; font-size: 0.9rem;
+        }
+
+        #vr-headset-btn {
+            width: 230px; height: 230px; border-radius: 50%;
+            background: linear-gradient(145deg, #22293e, #151926);
+            border: 4px solid #38bdf8; box-shadow: 0 0 32px rgba(56, 189, 248, 0.25);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; transition: transform 0.07s, box-shadow 0.2s;
+        }
+        #vr-headset-btn:active { transform: scale(0.93); }
+        #headset-icon { font-size: 5.2rem; }
+        #headset-name { margin-top: 8px; font-weight: bold; color: #7dd3fc; font-size: 1.05rem; }
+        #headset-sub { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
+
+        .controls-row { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+        .btn {
+            padding: 11px 18px; border: none; border-radius: 10px; font-weight: bold;
+            font-size: 0.95rem; cursor: pointer; transition: 0.2s; color: #fff;
+        }
+        .btn-auto-off { background: #dc2626; }
+        .btn-auto-on { background: #16a34a; }
+        .btn-gtag {
+            background: linear-gradient(90deg, #f97316, #fb923c); color: #111827;
+            font-size: 1.05rem; padding: 12px 22px; box-shadow: 0 0 18px rgba(249, 115, 22, 0.4);
+        }
+        .btn-gtag:hover { filter: brightness(1.08); }
+        .btn-exit { background: #475569; }
+
+        /* ВКЛАДКИ МАГАЗИНА */
+        .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+        .tab-btn {
+            flex: 1; padding: 10px; border: 1px solid rgba(255,255,255,0.12);
+            background: rgba(0,0,0,0.3); color: #cbd5e1; border-radius: 10px;
+            font-weight: bold; cursor: pointer; transition: 0.15s;
+        }
+        .tab-btn.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
+
+        .tab-content { flex: 1; overflow-y: auto; display: none; flex-direction: column; gap: 10px; padding-right: 4px; }
+        .tab-content.active { display: flex; }
+
+        .shop-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0, 0, 0, 0.35); padding: 13px 16px; border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .shop-info h3 { font-size: 1rem; color: #f8fafc; }
+        .shop-info p { font-size: 0.84rem; color: #94a3b8; margin-top: 3px; }
+        .buy-btn {
+            background: #2563eb; color: #fff; border: none; padding: 9px 15px;
+            border-radius: 8px; font-weight: bold; cursor: pointer; min-width: 115px;
+        }.buy-btn:disabled { background: #1e293b; color: #64748b; cursor: not-allowed; }
+        .buy-btn.owned { background: #15803d; color: #fff; cursor: default; }
+        .buy-btn.claim { background: #eab308; color: #111827; animation: pulse 1.2s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        /* --- 3D GORILLA TAG ЭКРАН --- */
+        #gtag-screen { display: none; position: relative; width: 100vw; height: 100vh; }
+        #hud {
+            position: absolute; top: 14px; left: 14px; right: 14px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            pointer-events: none; z-index: 10;
+        }
+        .hud-card {
+            background: rgba(12, 17, 28, 0.78); padding: 12px 16px; border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+            line-height: 1.45; font-size: 0.92rem;
+        }
+        #crosshair {
+            position: absolute; top: 50%; left: 50%; width: 8px; height: 8px;
+            background: rgba(255,255,255,0.85); border-radius: 50%;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 10;
+        }
+        #infection-vignette {
+            position: absolute; inset: 0; pointer-events: none; z-index: 5;
+            box-shadow: inset 0 0 90px rgba(255, 40, 0, 0); transition: box-shadow 0.3s;
+        }
+
+        /* МЕНЮ ПАУЗЫ В 3D */
+        #pause-modal {
+            display: none; position: absolute; inset: 0; z-index: 30;
+            background: rgba(8, 11, 18, 0.8); backdrop-filter: blur(6px);
+            align-items: center; justify-content: center;
+        }
+        .pause-box {
+            background: #171d2e; border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 16px; padding: 28px; width: 380px; text-align: center;
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .pause-box h2 { margin-bottom: 6px; color: #38bdf8; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН 1: VR CLICKER -->
+    <div id="clicker-screen">
+        <div id="left-panel" class="panel">
+            <div class="stats-box">
+                <h1 id="money-display">$0</h1>
+                <p>За клик: <strong id="cpc-display">$1</strong> | Автокликер: <strong id="cps-display">$0</strong>/сек</p>
+                <div class="mult-badge" id="mult-display">Множитель шлема: x1.0</div>
+            </div>
+
+            <div id="vr-headset-btn" onclick="handleManualClick()">
+                <div id="headset-icon">📦</div>
+                <div id="headset-name">Google Cardboard</div>
+                <div id="headset-sub">Кликай для фарма $</div>
+            </div>
+
+            <div class="controls-row">
+                <button id="toggle-auto-btn" class="btn btn-auto-off" onclick="toggleAutoClicker()">Автокликер: ВЫКЛ</button>
+                <button class="btn btn-gtag" onclick="enterGorillaTag()">🦍 Gorilla Tag 3D (500x500)</button>
+                <button class="btn btn-exit" onclick="quitApp()">Выход (ESC)</button>
+            </div>
+        </div>
+
+        <div id="right-panel" class="panel">
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('upgrades', this)">⚡ Улучшения и Авто</button>
+                <button class="tab-btn" onclick="switchTab('headsets', this)">🥽 VR Шлемы</button>
+                <button class="tab-btn" onclick="switchTab('quests', this)">🏆 Квесты</button>
+            </div>
+
+            <div id="tab-upgrades" class="tab-content active"></div>
+            <div id="tab-headsets" class="tab-content"></div>
+            <div id="tab-quests" class="tab-content"></div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН 2: GORILLA TAG 3D (500x500) -->
+    <div id="gtag-screen">
+        <div id="infection-vignette"></div>
+        <div id="crosshair"></div>
+        <div id="hud">
+            <div class="hud-card"><div style="font-weight:bold; color:#fb923c;">GORILLA TAG — КАРТА FOREST 500x500</div>
+                <div><strong>WASD</strong> — бег | <strong>Пробел</strong> — прыжок | <strong>ЛКМ / ПКМ</strong> — удар рукой (таг)</div>
+                <div id="cam-status"><strong>V</strong> — камера: 1-е лицо | <strong>ESC</strong> — меню паузы</div>
+            </div>
+            <div class="hud-card" style="text-align:right;">
+                <div id="gtag-money" style="font-weight:bold; color:#4ade80; font-size:1.05rem;">Баланс: $0 | Коорд: 0, 0</div>
+                <div id="role-status" style="font-weight:bold; color:#f87171;">Роль: ОХОТНИК (Тагай ботов!)</div>
+                <div id="tag-counter">Поймано за раунд: 0/10</div>
+            </div>
+        </div>
+
+        <!-- МЕНЮ ПАУЗЫ ПО ESC -->
+        <div id="pause-modal">
+            <div class="pause-box">
+                <h2>ПАУЗА (GORILLA TAG 500x500)</h2>
+                <button class="btn btn-auto-on" onclick="resumeGorillaTag()">Продолжить игру</button>
+                <button class="btn" style="background:#2563eb;" onclick="togglePlayerRole()">Сменить роль (Охотник / Выживший)</button>
+                <button class="btn" style="background:#d97706;" onclick="teleportCenter()">В центр карты (0, 0)</button>
+                <button class="btn btn-auto-off" onclick="exitGorillaTag()">Выйти в меню VR Clicker</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js + Текстуры -->
+    <script src="https://cloudflare.com"></script>
+    <script src="textures.js"></script>
+
+    <script>
+        // ==========================================
+        // 1. ДАННЫЕ ИГРЫ: VR ШЛЕМЫ, АПГРЕЙДЫ, КВЕСТЫ
+        // ==========================================
+        const HEADSETS_DATA = [
+            { id: 'h0', name: 'Google Cardboard', icon: '📦', cost: 0, mult: 1.0, desc: 'Стартовый картонный шлем (x1.0 доход)' },{ id: 'h1', name: 'Oculus Rift S', icon: '🥽', cost: 250, mult: 1.5, desc: 'Классика ПК VR (x1.5 ко всему доходу)' },
+{ id: 'h2', name: 'Meta Quest 2', icon: '⚪', cost: 1200, mult: 2.2, desc: 'Автономный хит для Gorilla Tag (x2.2 доход)' },
+{ id: 'h3', name: 'PlayStation VR2', icon: '🎮', cost: 5000, mult: 3.5, desc: 'OLED HDR и тактильная отдача (x3.5 доход)' },
+{ id: 'h4', name: 'HTC Vive Pro 2', icon: '🕶️', cost: 18000, mult: 5.0, desc: 'Разрешение 5K и точный трекинг (x5.0 доход)' },
+{ id: 'h5', name: 'Meta Quest 3', icon: '🥽', cost: 65000, mult: 8.0, desc: 'Смешанная реальность и линзы Pancake (x8.0 доход)' },
+{ id: 'h6', name: 'Valve Index', icon: '🎧', cost: 220000, mult: 12.5, desc: 'Контроллеры Knuckles и 144 Гц (x12.5 доход)' },
+{ id: 'h7', name: 'Bigscreen Beyond', icon: '👓', cost: 850000, mult: 20.0, desc: 'Ультралёгкий Micro-OLED шлем (x20.0 доход)' },
+{ id: 'h8', name: 'Apple Vision Pro', icon: '🚀', cost: 3500000, mult: 35.0, desc: 'Пространственный компьютер M2 + R1 (x35.0 доход)' }
+];
+const UPGRADES_DATA = [
+{ id: 'c1', name: 'Силиконовые накладки', type: 'click', power: 1, baseCost: 15, desc: '+$1 базового дохода за клик' },
+{ id: 'a1', name: 'Автокликер v1.0', type: 'auto', power: 2, baseCost: 45, desc: '+$2/сек базового автодохода' },
+{ id: 'c2', name: 'Ремешок Elite Strap', type: 'click', power: 6, baseCost: 160, desc: '+$6 базового дохода за клик' },
+{ id: 'a2', name: 'Базовые станции 2.0', type: 'auto', power: 18, baseCost: 480, desc: '+$18/сек базового автодохода' },
+{ id: 'c3', name: 'Контроллеры Index Knuckles', type: 'click', power: 35, baseCost: 1500, desc: '+$35 базового дохода за клик' },
+{ id: 'a3', name: 'Сервер фарма в Gorilla Tag', type: 'auto', power: 120, baseCost: 5000, desc: '+$120/сек базового автодохода' },
+{ id: 'c4', name: 'Полный трекинг тела (Full-Body)', type: 'click', power: 220, baseCost: 22000, desc: '+$220 базового дохода за клик' },
+{ id: 'a4', name: 'ИИ-ферма VR-стримеров', type: 'auto', power: 1100, baseCost: 85000, desc: '+$1,100/сек базового автодохода' },
+{ id: 'c5', name: 'Нейрочип полного погружения', type: 'click', power: 1800, baseCost: 350000, desc: '+$1,800 базового дохода за клик' },
+{ id: 'a5', name: 'Квантовая Метавселенная', type: 'auto', power: 9500, baseCost: 1200000, desc: '+$9,500/сек базового автодохода' }
+];
+const QUESTS_DATA = [
+{ id: 'q1', title: 'Первые шаги в VR', desc: 'Сделай 50 кликов по шлему', type: 'clicks', target: 50, reward: 150 },
+{ id: 'q2', title: 'Охотник на горилл', desc: 'Затагай 3 ботов в Gorilla Tag 3D', type: 'tags', target: 3, reward: 800 },
+{ id: 'q3', title: 'Коллекционер шлемов', desc: 'Купи 3 разных VR-шлема', type: 'headsets', target: 3, reward: 2500 },
+{ id: 'q4', title: 'Кликер-машина', desc: 'Сделай 500 кликов по шлему', type: 'clicks', target: 500, reward: 6000 },
+{ id: 'q5', title: 'Король леса Forest', desc: 'Затагай 15 ботов в Gorilla Tag 3D', type: 'tags', target: 15, reward: 20000 },
+{ id: 'q6', title: 'Владелец топового VR', desc: 'Купи 7 разных VR-шлемов', type: 'headsets', target: 7, reward: 250000 }
+];
+let state = {
+money: 0,
+autoEnabled: false,
+levels: {},
+ownedHeadsets: ['h0'],
+equippedHeadset: 'h0',
+totalClicks: 0,
+totalTags: 0,
+claimedQuests: []
+};
+function loadGame() {
+try {
+const raw = localStorage.getItem('vr_clicker_gtag_dollar_v2');
+if (raw) {
+const p = JSON.parse(raw);
+state.money = Number(p.money) || 0;
+state.autoEnabled = Boolean(p.autoEnabled);
+state.levels = p.levels || {};
+state.ownedHeadsets = Array.isArray(p.ownedHeadsets) && p.ownedHeadsets.length ? p.ownedHeadsets : ['h0'];
+state.equippedHeadset = p.equippedHeadset || 'h0';
+state.totalClicks = Number(p.totalClicks) || 0;
+state.totalTags = Number(p.totalTags) || 0;
+state.claimedQuests = Array.isArray(p.claimedQuests) ? p.claimedQuests : [];
+}
+} catch (e) {}
+}
+function saveGame() {
+try {
+localStorage.setItem('vr_clicker_gtag_dollar_v2', JSON.stringify(state));
+} catch (e) {}
+}
+function getMultiplier() {const h = HEADSETS_DATA.find(item => item.id === state.equippedHeadset) || HEADSETS_DATA[0];
+return h.mult;
+}
+function getClickIncome() {
+let base = 1;
+UPGRADES_DATA.forEach(u => {
+if (u.type === 'click') base += (state.levels[u.id] || 0) * u.power;
+});
+return Math.floor(base * getMultiplier());
+}
+function getAutoIncome() {
+let base = 0;
+UPGRADES_DATA.forEach(u => {
+if (u.type === 'auto') base += (state.levels[u.id] || 0) * u.power;
+});
+return Math.floor(base * getMultiplier());
+}
+function getUpgradeCost(u) {
+const lvl = state.levels[u.id] || 0;
+return Math.floor(u.baseCost * Math.pow(1.38, lvl));
+}
+function handleManualClick() {
+state.money += getClickIncome();
+state.totalClicks++;
+updateUI();
+saveGame();
+}
+function toggleAutoClicker() {
+state.autoEnabled = !state.autoEnabled;
+updateUI();
+saveGame();
+}
+function buyUpgrade(id) {
+const u = UPGRADES_DATA.find(x => x.id === id);
+const cost = getUpgradeCost(u);
+if (state.money >= cost) {
+state.money -= cost;
+state.levels[id] = (state.levels[id] || 0) + 1;
+renderAllTabs();
+updateUI();
+saveGame();
+}
+}
+function buyOrEquipHeadset(id) {
+const h = HEADSETS_DATA.find(x => x.id === id);
+if (!h) return;
+if (state.ownedHeadsets.includes(id)) {
+state.equippedHeadset = id;
+} else if (state.money >= h.cost) {
+state.money -= h.cost;
+state.ownedHeadsets.push(id);
+state.equippedHeadset = id;
+}
+renderAllTabs();
+updateUI();
+saveGame();
+}
+function getQuestProgress(q) {
+if (q.type === 'clicks') return state.totalClicks;
+if (q.type === 'tags') return state.totalTags;
+if (q.type === 'headsets') return state.ownedHeadsets.length;
+return 0;
+}
+function claimQuest(id) {
+if (state.claimedQuests.includes(id)) return;
+const q = QUESTS_DATA.find(x => x.id === id);
+if (q && getQuestProgress(q) >= q.target) {
+state.claimedQuests.push(id);
+state.money += q.reward;
+renderAllTabs();
+updateUI();
+saveGame();
+}
+}
+function switchTab(tabName, btnEl) {
+document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+btnEl.classList.add('active');
+document.getElementById('tab-' + tabName).classList.add('active');
+}
+function renderAllTabs() {
+// 1. Улучшения и автокликеры
+const upgEl = document.getElementById('tab-upgrades');
+upgEl.innerHTML = '';
+UPGRADES_DATA.forEach(u => {
+const lvl = state.levels[u.id] || 0;
+const cost = getUpgradeCost(u);
+const div = document.createElement('div');
+div.className = 'shop-item';
+div.innerHTML = `
+
+${u.name} [Ур. ${lvl}]
+${u.desc}
+$${cost.toLocaleString()}
+`;
+upgEl.appendChild(div);
+});
+// 2. VR Шлемы
+const hsEl = document.getElementById('tab-headsets');
+hsEl.innerHTML = '';
+HEADSETS_DATA.forEach(h => {
+const owned = state.ownedHeadsets.includes(h.id);
+const equipped = state.equippedHeadset === h.id;
+let btnText = $${h.cost.toLocaleString()};
+let btnClass = 'buy-btn';
+if (equipped) { btnText = 'Надет'; btnClass += ' owned'; }
+else if (owned) { btnText = 'Надеть'; btnClass += ' owned'; }
+const div = document.createElement('div');
+div.className = 'shop-item';
+div.innerHTML = `
+
+${h.icon} ${h.name}
+${h.desc}
+${btnText}
+`;
+hsEl.appendChild(div);
+});
+// 3. Квесты
+const qEl = document.getElementById('tab-quests');
+qEl.innerHTML = '';
+QUESTS_DATA.forEach(q => {
+const prog = Math.min(getQuestProgress(q), q.target);
+const claimed = state.claimedQuests.includes(q.id);
+const ready = prog >= q.target && !claimed;
+let btnText = ${prog}/${q.target};
+let btnClass = 'buy-btn';
+if (claimed) { btnText = 'Получено ✔'; btnClass += ' owned'; }
+else if (ready) { btnText = Забрать $${q.reward.toLocaleString()}; btnClass += ' claim'; }
+const div = document.createElement('div');
+div.className = 'shop-item';
+div.innerHTML = `
+
+${q.title} (+$${q.reward.toLocaleString()})
+\({q.desc} — Прогресс: \){prog}/${q.target}
+<button class="${btnClass}" ${ready ? '' : 'disabled'} onclick="claimQuest('${q.id}')">${btnText}
+`;
+qEl.appendChild(div);
+});
+}
+function updateUI() {document.getElementById('money-display').innerText = $${Math.floor(state.money).toLocaleString()};
+document.getElementById('cpc-display').innerText = $${getClickIncome().toLocaleString()};
+document.getElementById('cps-display').innerText = $${getAutoIncome().toLocaleString()};
+document.getElementById('mult-display').innerText = Множитель шлема: x${getMultiplier().toFixed(1)};
+const autoBtn = document.getElementById('toggle-auto-btn');
+autoBtn.innerText = state.autoEnabled ? 'Автокликер: ВКЛ' : 'Автокликер: ВЫКЛ';
+autoBtn.className = state.autoEnabled ? 'btn btn-auto-on' : 'btn btn-auto-off';
+const currentH = HEADSETS_DATA.find(x => x.id === state.equippedHeadset) || HEADSETS_DATA[0];
+document.getElementById('headset-icon').innerText = currentH.icon;
+document.getElementById('headset-name').innerText = currentH.name;
+UPGRADES_DATA.forEach(u => {
+const b = document.getElementById(upg-btn-${u.id});
+if (b) b.disabled = state.money < getUpgradeCost(u);
+});
+HEADSETS_DATA.forEach(h => {
+const b = document.getElementById(hs-btn-${h.id});
+if (b && !state.ownedHeadsets.includes(h.id)) {
+b.disabled = state.money < h.cost;
+}
+});
+}
+setInterval(() => {
+if (state.autoEnabled) {
+const inc = getAutoIncome();
+if (inc > 0) {
+state.money += inc / 5;
+updateUI();
+}
+}
+}, 200);
+setInterval(saveGame, 3000);
+function quitApp() {
+saveGame();
+try {
+if (window.require) {
+const { ipcRenderer } = window.require('electron');
+ipcRenderer.send('quit-app');
+}
+} catch (e) {}
+window.close();
+}
+// ==========================================
+// 2. GORILLA TAG 3D (КАРТА FOREST 500x500)
+// ==========================================
+let isGTagActive = false;
+let isPaused = false;
+let scene, camera, renderer;
+let colliders = [];
+let bots = [];
+let playerGroup, leftArm, rightArm;
+// Роль: 'hunter' (игрок тагает ботов и получает $) или 'survivor' (убегает от лавовых)
+let playerRole = 'hunter';
+let playerInfected = true;
+let roundTags = 0;
+// Камера: 0 = 1-е лицо, 1 = 3-е лицо, 2 = Фрикам
+let cameraMode = 0;
+let yaw = 0, pitch = 0;
+let freeCamPos = new THREE.Vector3(0, 25, 40);
+const MAP_HALF = 245;
+let playerPos = new THREE.Vector3(0, 3, 18);
+let playerVel = new THREE.Vector3(0, 0, 0);
+let isGrounded = false;
+let leftSwing = 0, rightSwing = 0;
+const keys = {};
+function initThreeJS() {
+if (renderer) return;
+scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.FogExp2(0x87ceeb, 0.002);
+camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.2, 850);
+renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.getElementById('gtag-screen').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x326328, 0.9));
+const dir = new THREE.DirectionalLight(0xfff4d4, 0.85);
+dir.position.set(140, 220, 120);
+scene.add(dir);
+// Текстуры из textures.js (GameTextures)
+const grassTex = GameTextures.grass();
+const barkTex = GameTextures.bark();
+const woodTex = GameTextures.wood();
+const leavesTex = GameTextures.leaves();
+const rockTex = GameTextures.rock();
+const furTex = GameTextures.fur();
+// Земля 500x500
+const ground = new THREE.Mesh(
+new THREE.PlaneGeometry(500, 500),
+new THREE.MeshLambertMaterial({ map: grassTex })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+// Скалы по периметру 500x500
+const rockMat = new THREE.MeshLambertMaterial({ map: rockTex });
+addSolidBox(0, 22, -250, 500, 44, 6, rockMat);
+addSolidBox(0, 22, 250, 500, 44, 6, rockMat);
+addSolidBox(-250, 22, 0, 6, 44, 500, rockMat);
+addSolidBox(250, 22, 0, 6, 44, 500, rockMat);
+// Деревянный Gazebo в центре
+const woodMat = new THREE.MeshLambertMaterial({ map: woodTex });
+addSolidBox(0, 8, 0, 22, 1.5, 22, woodMat);
+addSolidBox(-9, 4, -9, 1.6, 8, 1.6, woodMat);
+addSolidBox(9, 4, -9, 1.6, 8, 1.6, woodMat);
+addSolidBox(-9, 4, 9, 1.6, 8, 1.6, woodMat);
+addSolidBox(9, 4, 9, 1.6, 8, 1.6, woodMat);
+for (let i = 1; i <= 5; i++) {addSolidBox(13 + i * 2.4, i * 1.5, 0, 2.8, 1.2, 6, woodMat);
+}
+// Гигантские деревья и мосты по карте 500x500
+const barkMat = new THREE.MeshLambertMaterial({ map: barkTex });
+const leavesMat = new THREE.MeshLambertMaterial({ map: leavesTex });
+const trees = [
+[-45, -45], [50, -40], [-55, 60], [65, 55],
+[-120, -110], [110, -120], [-130, 125], [135, 115],
+[0, -145], [0, 145], [-165, 0], [165, 0],
+[-195, -185], [190, -180], [-185, 195], [195, 190],
+[-85, 15], [90, -15], [20, 95], [-25, -90]
+];
+trees.forEach(([tx, tz], i) => {
+const h = 46 + (i % 3) * 12;
+addSolidBox(tx, h / 2, tz, 6, h, 6, barkMat);
+addSolidBox(tx, 14, tz, 14, 1.2, 14, woodMat);
+const crown = new THREE.Mesh(new THREE.BoxGeometry(26, 14, 26), leavesMat);
+crown.position.set(tx, h, tz);
+scene.add(crown);
+});
+// Мосты между деревьями
+addSolidBox(0, 14, -45, 90, 1, 5, woodMat);
+addSolidBox(0, 14, 58, 110, 1, 5, woodMat);
+addSolidBox(-50, 14, 8, 5, 1, 100, woodMat);
+addSolidBox(58, 14, 8, 5, 1, 90, woodMat);
+// Игрок
+playerGroup = createGorilla(0xff3b30, furTex);
+scene.add(playerGroup);
+leftArm = playerGroup.userData.leftArm;
+rightArm = playerGroup.userData.rightArm;
+// 10 ботов-горилл
+const colors = [0x34c759, 0x3b82f6, 0xf59e0b, 0xa855f7, 0xec4899, 0x06b6d4, 0xeab308, 0x10b981, 0x94a3b8, 0xf97316];
+for (let i = 0; i < 10; i++) {
+const mesh = createGorilla(colors[i], furTex);
+const ang = (i / 10) * Math.PI * 2;
+const dist = 35 + (i % 3) * 40;
+mesh.position.set(Math.cos(ang) * dist, 2, Math.sin(ang) * dist);
+scene.add(mesh);
+bots.push({
+mesh: mesh,
+baseColor: colors[i],
+infected: false,
+velY: 0,
+dirX: Math.cos(ang),
+dirZ: Math.sin(ang),
+timer: 1 + Math.random() * 2,
+jumpTimer: Math.random() * 2,
+speed: 13.5
+});
+}
+applyRoleState();
+window.addEventListener('resize', () => {
+if (!renderer) return;
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+}
+function addSolidBox(x, y, z, w, h, d, mat) {
+const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+m.position.set(x, y, z);
+scene.add(m);
+colliders.push({
+minX: x - w / 2, maxX: x + w / 2,
+minY: y - h / 2, maxY: y + h / 2,
+minZ: z - d / 2, maxZ: z + d / 2
+});
+}
+function createGorilla(colorHex, furTex) {
+const g = new THREE.Group();
+const mat = new THREE.MeshLambertMaterial({ color: colorHex, map: furTex });
+const visorMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+const torso = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 1.2), mat);
+torso.position.y = 1.6;
+g.add(torso);
+const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), mat);
+head.position.y = 3.0;
+g.add(head);
+const visor = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.2), visorMat);
+visor.position.set(0, 3.05, -0.52);
+g.add(visor);
+const lPivot = new THREE.Group();
+lPivot.position.set(-1.1, 2.3, 0);
+const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 0.5), mat);
+lMesh.position.y = -0.9;
+lPivot.add(lMesh);
+g.add(lPivot);
+const rPivot = new THREE.Group();
+rPivot.position.set(1.1, 2.3, 0);
+const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 0.5), mat);
+rMesh.position.y = -0.9;
+rPivot.add(rMesh);
+g.add(rPivot);
+g.userData = { leftArm: lPivot, rightArm: rPivot, mat: mat };
+return g;
+}
+function resolveCollisions(pos, radius, height) {
+let grounded = false;
+if (pos.y < 0) { pos.y = 0; grounded = true; }
+for (let i = 0; i < colliders.length; i++) {
+const c = colliders[i];
+if (pos.y + height > c.minY && pos.y < c.maxY) {
+const cx = Math.max(c.minX, Math.min(pos.x, c.maxX));
+const cz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+const dx = pos.x - cx;
+const dz = pos.z - cz;
+const distSq = dx * dx + dz * dz;
+if (distSq < radius * radius) {
+const overlapTop = c.maxY - pos.y;
+if (overlapTop > 0 && overlapTop < 1.15) {
+pos.y = c.maxY;
+grounded = true;
+} else {
+const dist = Math.sqrt(distSq) || 0.001;
+const push = radius - dist;
+pos.x += (dx / dist) * push;
+pos.z += (dz / dist) * push;
+}
+}
+}
+}pos.x = Math.max(-MAP_HALF, Math.min(MAP_HALF, pos.x));
+pos.z = Math.max(-MAP_HALF, Math.min(MAP_HALF, pos.z));
+return grounded;
+}
+function applyRoleState() {
+roundTags = 0;
+if (playerRole === 'hunter') {
+playerInfected = true;
+playerGroup.userData.mat.color.setHex(0xff3b30);
+document.getElementById('role-status').innerText = 'Роль: ОХОТНИК (Тагай ботов!)';
+document.getElementById('role-status').style.color = '#f87171';
+document.getElementById('infection-vignette').style.boxShadow = 'inset 0 0 80px rgba(255, 50, 0, 0.25)';
+bots.forEach(b => {
+b.infected = false;
+b.mesh.userData.mat.color.setHex(b.baseColor);
+});
+} else {
+playerInfected = false;
+playerGroup.userData.mat.color.setHex(0x3b82f6);
+document.getElementById('role-status').innerText = 'Роль: ВЫЖИВШИЙ (Убегай от лавовых!)';
+document.getElementById('role-status').style.color = '#4ade80';
+document.getElementById('infection-vignette').style.boxShadow = 'inset 0 0 80px rgba(255, 50, 0, 0)';
+bots.forEach((b, idx) => {
+b.infected = (idx < 2);
+b.mesh.userData.mat.color.setHex(b.infected ? 0xff2200 : b.baseColor);
+});
+}
+}
+function togglePlayerRole() {
+playerRole = (playerRole === 'hunter') ? 'survivor' : 'hunter';
+applyRoleState();
+resumeGorillaTag();
+}
+function teleportCenter() {
+playerPos.set(0, 12, 0);
+playerVel.set(0, 0, 0);
+resumeGorillaTag();
+}
+// Удар рукой (ЛКМ / ПКМ) — таг ботов перед собой + подтягивание на дерево
+function swingHand(side) {
+if (side === 'left') leftSwing = 0.25;
+if (side === 'right') rightSwing = 0.25;
+const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+// Если вплотную к стволу дерева — подтягиваемся вверх
+for (const c of colliders) {
+if (playerPos.y + 3 > c.minY && playerPos.y < c.maxY) {
+const cx = Math.max(c.minX, Math.min(playerPos.x, c.maxX));
+const cz = Math.max(c.minZ, Math.min(playerPos.z, c.maxZ));
+if (Math.hypot(playerPos.x - cx, playerPos.z - cz) < 2.3) {
+playerVel.y = 13.5;
+break;
+}
+}
+}
+// Проверяем попадание рукой по ботам в радиусе 5.5 метров
+bots.forEach(bot => {
+const dx = bot.mesh.position.x - playerPos.x;
+const dz = bot.mesh.position.z - playerPos.z;
+const dist = Math.hypot(dx, dz);
+if (dist < 5.5 && Math.abs(bot.mesh.position.y - playerPos.y) < 4.0) {
+if (playerInfected && !bot.infected) {
+tagBot(bot);
+}
+}
+});
+}
+function tagBot(bot) {
+bot.infected = true;
+bot.mesh.userData.mat.color.setHex(0xff2200);
+roundTags++;
+state.totalTags++;
+const reward = Math.floor(250 * getMultiplier());
+state.money += reward;
+updateUI();
+saveGame();
+// Если пойманы все 10 ботов — бонус раунда и респавн ботов
+if (roundTags >= bots.length) {
+state.money += Math.floor(1500 * getMultiplier());
+setTimeout(() => {
+roundTags = 0;
+bots.forEach((b, i) => {
+b.infected = false;
+b.mesh.userData.mat.color.setHex(b.baseColor);
+const ang = (i / 10) * Math.PI * 2;
+b.mesh.position.set(Math.cos(ang) * 75, 3, Math.sin(ang) * 75);
+});
+}, 600);
+}
+}
+let lastTime = performance.now();
+function animate() {
+requestAnimationFrame(animate);
+if (!isGTagActive || isPaused) return;
+const now = performance.now();
+const dt = Math.min((now - lastTime) / 1000, 0.05);
+lastTime = now;
+const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+if (cameraMode === 2) {
+const spd = 45 * dt;
+if (keys['KeyW']) freeCamPos.addScaledVector(forward, spd);
+if (keys['KeyS']) freeCamPos.addScaledVector(forward, -spd);
+if (keys['KeyA']) freeCamPos.addScaledVector(right, -spd);
+if (keys['KeyD']) freeCamPos.addScaledVector(right, spd);
+if (keys['Space']) freeCamPos.y += spd;
+if (keys['ShiftLeft']) freeCamPos.y -= spd;
+} else {
+// Бег на WASD
+let mx = 0, mz = 0;
+if (keys['KeyW']) { mx += forward.x; mz += forward.z; }
+if (keys['KeyS']) { mx -= forward.x; mz -= forward.z; }
+if (keys['KeyA']) { mx -= right.x; mz -= right.z; }
+if (keys['KeyD']) { mx += right.x; mz += right.z; }
+const len = Math.hypot(mx, mz);
+const runSpeed = playerInfected ? 18.0 : 16.5;
+if (len > 0) {
+playerVel.x = (mx / len) * runSpeed;playerVel.z = (mz / len) * runSpeed;
+} else {
+playerVel.x *= Math.pow(0.01, dt);
+playerVel.z *= Math.pow(0.01, dt);
+}
+// Прыжок на Пробел
+if (keys['Space'] && isGrounded) {
+playerVel.y = 15.0;
+isGrounded = false;
+}
+}
+playerVel.y -= 32 * dt;
+playerPos.x += playerVel.x * dt;
+playerPos.y += playerVel.y * dt;
+playerPos.z += playerVel.z * dt;
+const onGround = resolveCollisions(playerPos, 1.4, 3.2);
+if (onGround && playerVel.y < 0) {
+playerVel.y = 0;
+isGrounded = true;
+} else if (!onGround) {
+isGrounded = false;
+}
+playerGroup.position.copy(playerPos);
+playerGroup.rotation.y = yaw;
+if (leftSwing > 0) { leftSwing -= dt; leftArm.rotation.x = -Math.PI * 0.75; }
+else { leftArm.rotation.x = Math.sin(now * 0.01) * 0.25; }
+if (rightSwing > 0) { rightSwing -= dt; rightArm.rotation.x = -Math.PI * 0.75; }
+else { rightArm.rotation.x = -Math.sin(now * 0.01) * 0.25; }
+// Боты
+bots.forEach(bot => {
+bot.timer -= dt;
+bot.jumpTimer -= dt;
+const dx = playerPos.x - bot.mesh.position.x;
+const dz = playerPos.z - bot.mesh.position.z;
+const dist = Math.hypot(dx, dz);
+if (bot.timer <= 0) {
+bot.timer = 1.2 + Math.random() * 2.2;
+if (bot.infected && !playerInfected && dist < 95) {
+bot.dirX = dx / (dist || 1);
+bot.dirZ = dz / (dist || 1);
+} else if (!bot.infected && playerInfected && dist < 70) {
+bot.dirX = -dx / (dist || 1);
+bot.dirZ = -dz / (dist || 1);
+} else {
+const a = Math.random() * Math.PI * 2;
+bot.dirX = Math.cos(a);
+bot.dirZ = Math.sin(a);
+}
+}
+if (bot.jumpTimer <= 0 && bot.mesh.position.y <= 0.05) {
+bot.velY = 12 + Math.random() * 4;
+bot.jumpTimer = 1.5 + Math.random() * 2.5;
+}
+bot.velY -= 32 * dt;
+const spd = bot.infected ? 15.5 : 13.0;
+bot.mesh.position.x += bot.dirX * spd * dt;
+bot.mesh.position.z += bot.dirZ * spd * dt;
+bot.mesh.position.y += bot.velY * dt;
+const ox = bot.mesh.position.x, oz = bot.mesh.position.z;
+const bGround = resolveCollisions(bot.mesh.position, 1.4, 3.2);
+if (bGround && bot.velY < 0) bot.velY = 0;
+if (Math.abs(bot.mesh.position.x - ox) > 0.01 || Math.abs(bot.mesh.position.z - oz) > 0.01) {
+const a = Math.random() * Math.PI * 2;
+bot.dirX = Math.cos(a);
+bot.dirZ = Math.sin(a);
+}
+bot.mesh.rotation.y = Math.atan2(-bot.dirX, -bot.dirZ);
+bot.mesh.userData.leftArm.rotation.x = Math.sin(now * 0.012) * 0.7;
+bot.mesh.userData.rightArm.rotation.x = -Math.sin(now * 0.012) * 0.7;
+// Контактный таг при столкновении
+if (dist < 2.8 && Math.abs(playerPos.y - bot.mesh.position.y) < 3.0) {
+if (playerInfected && !bot.infected) {
+tagBot(bot);
+} else if (!playerInfected && bot.infected) {
+playerInfected = true;
+playerGroup.userData.mat.color.setHex(0xff2200);
+document.getElementById('role-status').innerText = 'Роль: ЗАРАЖЁН (Тагай ботов!)';
+document.getElementById('role-status').style.color = '#f87171';
+document.getElementById('infection-vignette').style.boxShadow = 'inset 0 0 90px rgba(255, 30, 0, 0.6)';
+}
+}
+});
+document.getElementById('gtag-money').innerText =
+Баланс: $${Math.floor(state.money).toLocaleString()} | Коорд: ${Math.round(playerPos.x)}, ${Math.round(playerPos.z)};
+document.getElementById('tag-counter').innerText = Поймано за раунд: ${roundTags}/${bots.length};
+// Камера
+const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+if (cameraMode === 0) {
+playerGroup.children[0].visible = false;
+playerGroup.children[1].visible = false;
+playerGroup.children[2].visible = false;
+camera.position.set(playerPos.x, playerPos.y + 2.9, playerPos.z);
+camera.quaternion.setFromEuler(euler);
+} else if (cameraMode === 1) {
+playerGroup.children[0].visible = true;
+playerGroup.children[1].visible = true;
+playerGroup.children[2].visible = true;
+const off = new THREE.Vector3(0, 4.5, 9).applyEuler(new THREE.Euler(0, yaw, 0));
+camera.position.copy(playerPos).add(off);
+camera.lookAt(playerPos.x, playerPos.y + 2.5, playerPos.z);
+} else {
+playerGroup.children[0].visible = true;
+playerGroup.children[1].visible = true;
+playerGroup.children[2].visible = true;
+camera.position.copy(freeCamPos);
+camera.quaternion.setFromEuler(euler);
+}
+renderer.render(scene, camera);
+}function enterGorillaTag() {
+initThreeJS();
+isGTagActive = true;
+isPaused = false;
+document.getElementById('pause-modal').style.display = 'none';
+document.getElementById('clicker-screen').style.display = 'none';
+document.getElementById('gtag-screen').style.display = 'block';
+lastTime = performance.now();
+renderer.domElement.requestPointerLock();
+}
+function pauseGorillaTag() {
+isPaused = true;
+if (document.pointerLockElement) document.exitPointerLock();
+document.getElementById('pause-modal').style.display = 'flex';
+}
+function resumeGorillaTag() {
+isPaused = false;
+document.getElementById('pause-modal').style.display = 'none';
+lastTime = performance.now();
+renderer.domElement.requestPointerLock();
+}
+function exitGorillaTag() {
+isGTagActive = false;
+isPaused = false;
+if (document.pointerLockElement) document.exitPointerLock();
+document.getElementById('pause-modal').style.display = 'none';
+document.getElementById('gtag-screen').style.display = 'none';
+document.getElementById('clicker-screen').style.display = 'flex';
+renderAllTabs();
+updateUI();
+saveGame();
+}
+document.addEventListener('keydown', (e) => {
+keys[e.code] = true;
+if (e.code === 'Escape') {
+if (isGTagActive) {
+if (isPaused) resumeGorillaTag();
+else pauseGorillaTag();
+} else {
+quitApp();
+}
+}
+if (isGTagActive && !isPaused && e.code === 'KeyV') {
+cameraMode = (cameraMode + 1) % 3;
+const names = ['1-е лицо', '3-е лицо', 'Фрикам (WASD + Пробел/Shift)'];
+document.getElementById('cam-status').innerHTML =
+<strong>V</strong> — камера: ${names[cameraMode]} | <strong>ESC</strong> — меню паузы;
+if (cameraMode === 2) freeCamPos.set(playerPos.x, playerPos.y + 8, playerPos.z + 10);
+}
+});
+document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+document.addEventListener('mousemove', (e) => {
+if (!isGTagActive || isPaused || document.pointerLockElement !== renderer?.domElement) return;
+yaw -= e.movementX * 0.0022;
+pitch -= e.movementY * 0.0022;
+pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+});
+document.addEventListener('mousedown', (e) => {
+if (!isGTagActive || isPaused) return;
+if (document.pointerLockElement !== renderer?.domElement) {
+renderer.domElement.requestPointerLock();
+return;
+}
+if (e.button === 0) swingHand('left');
+if (e.button === 2) swingHand('right');
+});
+document.addEventListener('contextmenu', (e) => { if (isGTagActive) e.preventDefault(); });
+// Инициализация
+loadGame();
+renderAllTabs();
+updateUI();
+animate();
