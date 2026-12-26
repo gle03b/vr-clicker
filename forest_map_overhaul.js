@@ -342,8 +342,27 @@ function onLMB(){
 
 function kd(e){if(!C.run)return;if(e.code==="Escape"||e.key==="Escape"){e.preventDefault();g.ForestOverhaul.stop();return;}C.keys[e.code]=true;}
 function ku(e){C.keys[e.code]=false;}
-function mm(e){if(!C.run)return;if(document.pointerLockElement===C.ren.domElement||e.buttons===2){C.pl.yaw-=e.movementX*.0022;C.pl.pitch=Math.max(-1.48,Math.min(1.48,C.pl.pitch-e.movementY*.0022));}}
-function md(e){if(!C.run)return;if(e.button===0){if(document.pointerLockElement!==C.ren.domElement&&C.ren.domElement.requestPointerLock)try{C.ren.domElement.requestPointerLock();}catch(er){}onLMB();}}
+// Захват (блокировка) мыши: курсор прячется и не выходит за окно, обзор крутится движением мыши
+let lockT=null,wasLocked=false;
+function isLocked(){return !!(C.ren&&document.pointerLockElement===C.ren.domElement);}
+function lockMouse(){
+  if(!C.run||!C.ren||isLocked())return;
+  const el=C.ren.domElement;if(!el.requestPointerLock)return;
+  try{const p=el.requestPointerLock();if(p&&typeof p.catch==="function")p.catch(()=>{});}catch(er){}
+}
+function plc(){
+  if(!C.run)return;
+  const now=isLocked();
+  if(now){wasLocked=true;if(C.boxEl)C.boxEl.style.cursor="none";}
+  else{
+    if(C.boxEl)C.boxEl.style.cursor="";
+    if(wasLocked)toast("Мышь отпущена: ЛКМ — снова захватить, ESC — выход");
+    wasLocked=false;
+  }
+}
+function ple(){/* браузер отказал в захвате — повторим при следующем клике */}
+function mm(e){if(!C.run)return;C.pl.yaw-=e.movementX*.0022;C.pl.pitch=Math.max(-1.48,Math.min(1.48,C.pl.pitch-e.movementY*.0022));}
+function md(e){if(!C.run)return;if(e.button===0){lockMouse();onLMB();}}
 function rs(){if(!C.run||!C.ren||!C.cam)return;C.cam.aspect=window.innerWidth/window.innerHeight;C.cam.updateProjectionMatrix();C.ren.setSize(window.innerWidth,window.innerHeight);}
 
 function loop(){
@@ -381,6 +400,7 @@ function loop(){
 }
 
 const API={
+  get active(){return C.run;},
   start(o){
     if(C.run)this.stop();
     const opt=typeof o==="string"?{mode:o}:(o||{});
@@ -399,11 +419,19 @@ const API={
     hud.innerHTML=`<div style="position:absolute;top:14px;left:16px;background:rgba(15,23,42,.78);padding:10px 14px;border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:13px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×2.5)":"FOREST"}</div><div>WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Выход</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы: tapo4ek и sane4ek (тег = баланс ×1.5)</div>':""}</div><div style="position:absolute;top:50%;left:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,255,255,.85);"></div><div id="gt-msg" style="position:absolute;top:88px;left:50%;transform:translateX(-50%);background:rgba(22,163,74,.92);padding:10px 20px;border-radius:10px;font-weight:bold;font-size:16px;opacity:0;transition:opacity .25s;"></div>`;
     box.appendChild(hud);C.hud=hud;
     window.addEventListener("keydown",kd);window.addEventListener("keyup",ku);window.addEventListener("mousemove",mm);window.addEventListener("mousedown",md);window.addEventListener("resize",rs);
-    C.run=true;loop();
+    document.addEventListener("pointerlockchange",plc);document.addEventListener("pointerlockerror",ple);
+    C.run=true;wasLocked=false;loop();
+    // Сразу захватываем мышь при входе в ГТаг 3D (пока ещё действует клик игрока по кнопке), плюс пара повторных попыток
+    ren.domElement.tabIndex=-1;try{ren.domElement.focus({preventScroll:true});}catch(e){}
+    lockMouse();
+    if(lockT)clearTimeout(lockT);
+    lockT=setTimeout(()=>{lockT=null;lockMouse();if(!isLocked())lockT=setTimeout(()=>{lockT=null;lockMouse();},350);},120);
   },
   stop(){
     if(!C.run)return;C.run=false;if(C.raf)cancelAnimationFrame(C.raf);
+    if(lockT){clearTimeout(lockT);lockT=null;}wasLocked=false;
     window.removeEventListener("keydown",kd);window.removeEventListener("keyup",ku);window.removeEventListener("mousemove",mm);window.removeEventListener("mousedown",md);window.removeEventListener("resize",rs);
+    document.removeEventListener("pointerlockchange",plc);document.removeEventListener("pointerlockerror",ple);
     if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
     C.boxEl=null;C.hud=null;C.sc=null;C.cam=null;C.ren=null;
