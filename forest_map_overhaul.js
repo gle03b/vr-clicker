@@ -147,7 +147,7 @@ function settings(){
 function applySettings(){
   if(!C.run||!C.ren||!C.cam)return;
   const s=settings();
-  const q=s.quality==="low"?.6:s.quality==="medium"?1:Math.min(window.devicePixelRatio||1,C.touch?1.5:2);
+  const q=basePixelRatio();C.prCur=q;
   C.ren.setPixelRatio(q);C.ren.setSize(window.innerWidth,window.innerHeight);
   C.cam.fov=Math.max(55,Math.min(115,Number(s.fov)||75));C.cam.aspect=window.innerWidth/window.innerHeight;C.cam.updateProjectionMatrix();
   if(C.fpsEl)C.fpsEl.style.display=s.showFps?"block":"none";
@@ -394,7 +394,7 @@ function buildForest1(sc,col,dyn){
   // ---- Костёр с брёвнами-сиденьями ----
   const fx=22,fz=52;
   for(let i=0;i<8;i++){const a=(i/8)*Math.PI*2;addBox(sc,null,fx+Math.cos(a)*1.3,.3,fz+Math.sin(a)*1.3,.6,.5,.6,mats.rock,false);}
-  const fire=new THREE.Mesh(new THREE.ConeGeometry(.75,1.5,6),new THREE.MeshBasicMaterial({color:0xff5500}));fire.position.set(fx,.8,fz);sc.add(fire);
+  const fire=new THREE.Mesh(new THREE.ConeGeometry(.75,1.5,6),new THREE.MeshBasicMaterial({color:0xff5500}));fire.position.set(fx,.8,fz);fire.userData.dyn=1;sc.add(fire);
   const fl=new THREE.PointLight(0xff6a00,1.4,16);fl.position.set(fx,2,fz);sc.add(fl);
   dyn.push({up(dt,el){fire.scale.y=1+Math.sin(el*9)*.15;fl.intensity=1.3+Math.sin(el*13)*.3;}});
   [[fx-4,fz,0],[fx+4,fz,0],[fx,fz+4,1]].forEach(l=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,3.6,8),mats.bark);m.position.set(l[0],.5,l[1]);m.rotation.z=l[2]?0:Math.PI*.5;m.rotation.x=l[2]?Math.PI*.5:0;sc.add(m);col.push({t:"box",x0:l[0]-(l[2]?.5:1.8),x1:l[0]+(l[2]?.5:1.8),y0:0,y1:1,z0:l[1]-(l[2]?1.8:.5),z1:l[1]+(l[2]?1.8:.5),cl:false});});
@@ -419,7 +419,7 @@ function buildForest1(sc,col,dyn){
   [{n:"Даг",c:0xef4444,p:new THREE.Vector3(2,8.5,2),v:new THREE.Vector3(7.5,1.8,5.2)},
    {n:"Доглина",c:0x38bdf8,p:new THREE.Vector3(-6,9.2,-4),v:new THREE.Vector3(-6.8,-1.5,6.1)}].forEach(bg=>{
     const m=new THREE.Mesh(new THREE.SphereGeometry(.42,8,8),new THREE.MeshStandardMaterial({color:bg.c,roughness:.3}));
-    const lb=P.tag(bg.n,false);lb.position.y=.9;m.add(lb);m.position.copy(bg.p);sc.add(m);
+    const lb=P.tag(bg.n,false);lb.position.y=.9;m.add(lb);m.position.copy(bg.p);m.userData.dyn=1;sc.add(m);
     dyn.push({up(dt){m.position.addScaledVector(bg.v,dt);
       const d=Math.hypot(m.position.x,m.position.z);if(d>62){bg.v.x*=-1;bg.v.z*=-1;}
       if(m.position.y<6||m.position.y>24)bg.v.y*=-1;}});
@@ -535,7 +535,7 @@ function buildForest2(sc,col,dyn){
   rocks.instanceMatrix.needsUpdate=true;sc.add(rocks);
 
   // ---- Светлячки (живость) ----
-  const fg=new THREE.Group();const fls=[];
+  const fg=new THREE.Group();fg.userData.dyn=1;const fls=[];
   for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.18,5,5),new THREE.MeshBasicMaterial({color:0xffd166}));const a=rnd()*6.28,d=rnd()*170;m.position.set(Math.cos(a)*d,3+rnd()*10,Math.sin(a)*d);fg.add(m);fls.push({m,ph:rnd()*6,b:m.position.clone()});}
   sc.add(fg);if(dyn)dyn.push({up(dt,el){fls.forEach(f=>{f.m.position.set(f.b.x+Math.sin(el*.7+f.ph)*3,f.b.y+Math.sin(el*1.3+f.ph)*1.2,f.b.z+Math.cos(el*.5+f.ph)*3);f.m.visible=Math.sin(el*3+f.ph)>-.4;});}});
 
@@ -557,11 +557,108 @@ function buildFPHands(cam){
   C.pl.la=mk(-1);C.pl.ra=mk(1);cam.add(rig);
 }
 
+/* ================================================================
+   Оптимизация сцены: уровни качества, дешёвые материалы,
+   склейка статичной геометрии (меньше draw calls), адаптивное разрешение
+   ================================================================ */
+function qLevel(){const q=settings().quality;return q==="low"?0:q==="medium"?1:2;}
+function basePixelRatio(){
+  const L=qLevel(),dpr=window.devicePixelRatio||1;
+  if(L===0)return C.touch?.5:.6;
+  if(L===1)return C.touch?.75:1;
+  return Math.min(dpr,C.touch?1.5:2);
+}
+function isDynObj(o){for(let p=o;p;p=p.parent){if(p.userData&&p.userData.dyn)return true;}return false;}
+/* MeshStandardMaterial (PBR, дорогой на телефоне) -> MeshLambertMaterial (дешёвый) */
+const _cheapCache=new Map();
+function cheapMat(m){
+  if(!m||!m.isMeshStandardMaterial)return m;
+  if(_cheapCache.has(m))return _cheapCache.get(m);
+  const o={color:m.color.clone(),map:m.map||null,transparent:m.transparent,opacity:m.opacity,side:m.side,alphaTest:m.alphaTest,fog:m.fog!==false};
+  if(m.emissive&&m.emissive.getHex()!==0){o.emissive=m.emissive.clone();o.emissiveIntensity=m.emissiveIntensity;}
+  const n=new THREE.MeshLambertMaterial(o);_cheapCache.set(m,n);return n;
+}
+function cheapenMaterials(root){
+  root.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))o.material=cheapMat(o.material);});
+}
+function matKey(m){
+  return [m.type,m.color?m.color.getHex():0,m.map?m.map.uuid:0,m.emissive?m.emissive.getHex():0,m.emissiveIntensity||0,
+    m.roughness!==undefined?m.roughness:"",m.metalness!==undefined?m.metalness:"",m.flatShading?1:0,m.transparent?1:0,m.opacity,m.side,m.alphaTest||0,m.wireframe?1:0].join("|");
+}
+/* Склейка всех статичных мешей с одинаковым материалом в один меш (по чанкам, чтобы работал frustum culling) */
+function mergeStatic(sc){
+  sc.updateMatrixWorld(true);
+  const CH=120,groups=new Map(),list=[];
+  sc.traverse(o=>{
+    if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry||!o.geometry.isBufferGeometry||!o.material||Array.isArray(o.material))return;
+    if(!o.visible||isDynObj(o))return;
+    const g=o.geometry;if(!g.attributes.position||!g.attributes.normal)return;
+    if(g.morphAttributes&&Object.keys(g.morphAttributes).length)return;
+    list.push(o);
+  });
+  if(list.length<40)return 0;
+  const V=new THREE.Vector3();
+  for(const o of list){
+    V.setFromMatrixPosition(o.matrixWorld);
+    const hasUv=!!o.geometry.attributes.uv;
+    const key=matKey(o.material)+"#"+(hasUv?1:0)+"#"+Math.floor(V.x/CH)+","+Math.floor(V.z/CH);
+    let gr=groups.get(key);if(!gr){gr={mat:o.material,uv:hasUv,items:[],n:0};groups.set(key,gr);}
+    gr.items.push(o);
+  }
+  let merged=0,removed=0;
+  groups.forEach(gr=>{
+    if(gr.items.length<2)return;
+    const pos=[],nor=[],uv=[];let total=0;
+    for(const o of gr.items){
+      let g=o.geometry;if(g.index)g=g.toNonIndexed();else g=g.clone();
+      g.applyMatrix4(o.matrixWorld);
+      pos.push(g.attributes.position.array);nor.push(g.attributes.normal.array);if(gr.uv)uv.push(g.attributes.uv.array);
+      total+=g.attributes.position.count;
+    }
+    const cat=(arrs,n)=>{const out=new Float32Array(total*n);let off=0;for(const a of arrs){out.set(a,off);off+=a.length;}return out;};
+    const ng=new THREE.BufferGeometry();
+    ng.setAttribute("position",new THREE.BufferAttribute(cat(pos,3),3));
+    ng.setAttribute("normal",new THREE.BufferAttribute(cat(nor,3),3));
+    if(gr.uv)ng.setAttribute("uv",new THREE.BufferAttribute(cat(uv,2),2));
+    ng.computeBoundingSphere();
+    const m=new THREE.Mesh(ng,gr.mat);m.matrixAutoUpdate=false;m.userData.merged=1;sc.add(m);merged++;
+    for(const o of gr.items){if(o.parent)o.parent.remove(o);try{o.geometry.dispose();}catch(e){}removed++;}
+  });
+  C.optInfo={merged,removed};return merged;
+}
+/* Применяется один раз при старте арены, сразу после постройки карты (до ботов и рук) */
+function optimizeScene(sc,cam){
+  const L=qLevel();
+  // 1. Точечные источники света: на телефоне/низком — убираем, на среднем — оставляем 4 самых ярких
+  const pls=[];sc.traverse(o=>{if(o.isPointLight)pls.push(o);});
+  if(L<2&&pls.length){
+    pls.sort((a,b)=>b.intensity*b.distance-a.intensity*a.distance);
+    const keep=L===0?0:4;
+    pls.slice(keep).forEach(l=>{if(l.parent)l.parent.remove(l);});
+  }
+  // 2. Дешёвые материалы (Lambert вместо PBR)
+  if(L<2)cheapenMaterials(sc);
+  // 3. Дальность камеры по туману (дальше всё равно ничего не видно)
+  if(sc.fog&&sc.fog.isFogExp2&&cam){const d=sc.fog.density||.003;cam.far=L===0?Math.round(2/d):L===1?Math.round(2.6/d):1500;cam.updateProjectionMatrix();}
+  // 4. Склейка статичной геометрии (всегда — чистый выигрыш по draw calls)
+  try{mergeStatic(sc);}catch(e){console.warn("mergeStatic",e);}
+}
+/* Адаптивное разрешение: если FPS проседает — рендерим в меньшем разрешении */
+function adaptiveRes(){
+  if(!C.ren||C.paused)return;
+  const base=basePixelRatio(),minPr=qLevel()===0?.35:qLevel()===1?.5:.7;
+  if(C.prCur===undefined)C.prCur=base;
+  const f=C.fps.v;if(!f)return;
+  let pr=C.prCur;
+  if(f<45&&pr>minPr)pr=Math.max(minPr,pr-.08);
+  else if(f>57&&pr<base)pr=Math.min(base,pr+.04);
+  if(Math.abs(pr-C.prCur)>.001){C.prCur=pr;C.ren.setPixelRatio(pr);C.ren.setSize(window.innerWidth,window.innerHeight);}
+}
 
 /* ================================================================
    Боты и боссы
    ================================================================ */
-function furMat(ch){try{return ch.root.children[0].material;}catch(e){return null;}}
+function furMat(ch){try{if(qLevel()<2)cheapenMaterials(ch.root);return ch.root.children[0].material;}catch(e){return null;}}
 function spawnBots(sc,mode,diff){
   C.bots=[];
   if(!C.withBots)return;
@@ -583,7 +680,7 @@ function spawnBots(sc,mode,diff){
     [{name:"tapo4ek",x:44,z:28,a:.8},{name:"sane4ek",x:-46,z:-34,a:3.9}].forEach((b,i)=>{
       const ch=P.char({fur:0xff3300,hat:2,hatCol:0xffaa00,lava:true});
       ch.root.scale.set(1.25,1.25,1.25);ch.root.position.set(b.x,.2,b.z);
-      const lt=new THREE.PointLight(0xff3b00,2.2,18);lt.position.y=1.6;ch.root.add(lt);
+      if(qLevel()>0){const lt=new THREE.PointLight(0xff3b00,2.2,18);lt.position.y=1.6;ch.root.add(lt);}
       const tg=P.tag(b.name,true);tg.position.y=2.55;ch.root.add(tg);sc.add(ch.root);
       C.bots.push({name:b.name,boss:true,ch,fur:furMat(ch),pos:ch.root.position,vel:new THREE.Vector3(),gnd:false,
         spd:BOSS.spd,jmp:BOSS.jmp,flee:BOSS.flee,react:BOSS.react,jit:BOSS.jit,idle:0,jumpCh:BOSS.jumpCh,wallJump:true,stun:BOSS.stun,
@@ -925,6 +1022,7 @@ function loop(){
       C.pl.la.position.set(-.42,-.34-wb,-.45);
     }
     for(const d of C.dyn)d.up(dt,el);
+    C.adT=(C.adT||0)+dt;if(C.adT>1){C.adT=0;adaptiveRes();}
 
     // Боты: убегают от игрока, паркурят, боссы — очень быстрые, но иногда «выдыхаются»
     for(let i=0;i<C.bots.length;i++){
@@ -998,12 +1096,12 @@ const API={
     box.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:10000;background:#000;overflow:hidden;touch-action:none;";
     document.body.appendChild(box);C.boxEl=box;
     const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1500);sc.add(cam);
-    const ren=new THREE.WebGLRenderer({antialias:settings().quality!=="low"});ren.setSize(window.innerWidth,window.innerHeight);
+    const ren=new THREE.WebGLRenderer({antialias:settings().quality==="high",powerPreference:"high-performance",precision:settings().quality==="low"?"mediump":"highp"});ren.setSize(window.innerWidth,window.innerHeight);
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
     const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
-    finalizeCols();buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
+    finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(qLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
     hud.innerHTML=`<div style="position:absolute;top:${C.touch?8:14}px;left:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:${C.touch?11:13}px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":"FOREST • "+D.label+" (×"+C.rewardMult+")"}</div><div>${C.touch?"Джойстик — бег | Тап — тег | ПРЫЖОК | ⏸ — меню":"WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню"}</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
@@ -1033,7 +1131,7 @@ const API={
     if(!C.run||!C.sc||C.remotes[uid])return C.remotes[uid];
     const ch=P.char({fur:fur||0x3b82f6,hat:hat||0,hatCol:0xfacc15,lava:false});
     const tg=P.tag(String(name||"Игрок").slice(0,16),false);tg.position.y=2.35;ch.root.add(tg);
-    ch.root.position.copy(C.pl.pos);C.sc.add(ch.root);
+    ch.root.position.copy(C.pl.pos);if(qLevel()<2)cheapenMaterials(ch.root);C.sc.add(ch.root);
     const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null};
     C.remotes[uid]=r;return r;
   },

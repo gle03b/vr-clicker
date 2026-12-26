@@ -12,6 +12,11 @@
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) cur = Object.assign({}, DEF, JSON.parse(raw));
+    else {
+      // Первый запуск на телефоне/планшете — сразу «Низкое», чтобы было 60 FPS
+      const touch = (navigator.maxTouchPoints > 0 || "ontouchstart" in window) && window.matchMedia("(pointer:coarse)").matches;
+      if (touch) cur.quality = "low";
+    }
   } catch (e) {}
 
   function persist() {
@@ -48,9 +53,9 @@
           </div>
           <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
             <div style="font-size:17px;font-weight:900;">🎨 Качество графики</div>
-            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Если в 3D низкий FPS — поставь «Низкое»</div>
+            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Если в 3D низкий FPS — поставь «Низкое». Применяется при следующем входе на арену. Низкое/Среднее: простое освещение, меньше разрешение; при просадках FPS разрешение снижается автоматически.</div>
             <select id="st-quality" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:14px;font-weight:700;background:#fff;">
-              <option value="low">Низкое (максимальный FPS)</option>
+              <option value="low">Низкое (телефон, максимальный FPS)</option>
               <option value="medium">Среднее</option>
               <option value="high">Высокое</option>
             </select>
