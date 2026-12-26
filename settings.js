@@ -29,11 +29,11 @@
     overlay.style.cssText = "position:fixed;inset:0;z-index:10500;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;";
     overlay.innerHTML = `
       <div style="width:95vw;height:94vh;background:#ffffff;border-radius:26px;border:1px solid #e2e8f0;box-shadow:0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:22px 32px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:clamp(10px,3vw,22px) clamp(12px,3vw,32px);border-bottom:1px solid #e2e8f0;background:#f8fafc;">
           <div style="font-size:28px;font-weight:900;color:#0284c7;">⚙ Настройки</div>
           <button id="st-close" style="border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:10px 18px;font-weight:800;font-size:15px;cursor:pointer;">✕ Закрыть</button>
         </div>
-        <div style="flex:1;overflow-y:auto;padding:26px 32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;align-content:start;">
+        <div style="flex:1;overflow-y:auto;padding:clamp(10px,3vw,26px) clamp(10px,3vw,32px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:18px;align-content:start;">
           <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
             <div style="font-size:17px;font-weight:900;">🖱 Чувствительность мыши</div>
             <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Скорость поворота камеры в ГТаг 3D</div>
