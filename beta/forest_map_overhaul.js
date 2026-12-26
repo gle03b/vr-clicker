@@ -136,7 +136,7 @@ function matOf(kind,rx,ry,extra){
    ================================================================ */
 const C={run:false,paused:false,mode:"forest",diff:"easy",rewardMult:1,withBots:true,
   sc:null,cam:null,ren:null,clk:null,raf:null,boxEl:null,hud:null,pauseEl:null,fpsEl:null,
-  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,
+  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,roam:0,
   fps:{t:0,n:0,v:0},
   pl:{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,gnd:false,r:.52,h:1.75,cd:0,sw:0,la:null,ra:null,lastWall:null}};
 
@@ -160,7 +160,7 @@ const DIFF={
   easy:   {label:"ЛЁГКАЯ",   count:10,spd:9.5, jmp:11,  flee:11,react:1.6,jit:1.1,idle:.3, jumpCh:.006,wallJump:false,stun:5},
   medium: {label:"СРЕДНЯЯ",  count:12,spd:15,  jmp:13.5,flee:22,react:1.0,jit:.7, idle:.05,jumpCh:.02, wallJump:true, stun:4},
   hard:   {label:"СЛОЖНАЯ",  count:14,spd:19,  jmp:15,  flee:34,react:.6, jit:.45,idle:0,  jumpCh:.04, wallJump:true, stun:3},
-  forest2:{label:"FOREST 2.0",count:12,spd:17, jmp:14.5,flee:30,react:.7, jit:.5, idle:0,  jumpCh:.03, wallJump:true, stun:3.5}
+  forest2:{label:"FOREST 2.0",count:20,spd:17, jmp:14.5,flee:30,react:.7, jit:.5, idle:0,  jumpCh:.03, wallJump:true, stun:3.5}
 };
 const BOSS={spd:26.5,jmp:17,flee:48,react:.45,jit:.25,jumpCh:.05,stun:20,tiredEvery:[6.5,9],tiredFor:1.7,tiredSpd:.22};
 function diffOf(d){return DIFF[d]||DIFF.easy;}
@@ -283,7 +283,7 @@ function buildForest1(sc,col,dyn){
     leaf:new THREE.MeshStandardMaterial({map:texOf("leaves",1,1),roughness:.9,flatShading:true}),
     rings:matOf("rings",1,1),rope:new THREE.MeshStandardMaterial({color:0x8b6b3e,roughness:1})
   };
-  C.bound=makeCanyonBound();C.R=canyonR;C.half=0;C.ceil=46;
+  C.bound=makeCanyonBound();C.R=canyonR;C.half=0;C.ceil=46;C.roam=0;
 
   // Земля + проплешины
   const gnd=new THREE.Mesh(new THREE.CircleGeometry(140,64),mats.grass);gnd.rotation.x=-Math.PI*.5;sc.add(gnd);
@@ -430,30 +430,116 @@ function buildForest1(sc,col,dyn){
 /* ================================================================
    FOREST 2.0 — сумеречная арена 1000×1000 с лавой и боссами
    ================================================================ */
-function buildForest2(sc,col){
+// Простые сосны для массовой посадки — рисуются через InstancedMesh (2 вызова отрисовки на весь лес, не грузит ПК)
+function makeSimpleForest(sc,col,list,mats){
+  const n=list.length;if(!n)return;
+  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,1,1,7),mats.bark,n);
+  const crown=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),mats.leaf,n*3);
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),pos=new THREE.Vector3(),scl=new THREE.Vector3(),e=new THREE.Euler();
+  list.forEach((t,i)=>{
+    const [x,z,h,s]=t,rB=.8*s;
+    pos.set(x,h*.5,z);scl.set(rB/1,h,rB/1);q.identity();M.compose(pos,q,scl);trunk.setMatrixAt(i,M);
+    addCylCol(col,x,z,0,h,rB*.92,true);
+    for(let k=0;k<3;k++){const lr=(2.4-k*.5)*s,ly=h-1.6+k*1.5;pos.set(x,ly,z);scl.set(lr*1.3,lr*.7,lr*1.3);e.set(0,k+x,0);q.setFromEuler(e);M.compose(pos,q,scl);crown.setMatrixAt(i*3+k,M);}
+    addCylCol(col,x,z,h-1.6-2.4*s*.6,h+1.4+1.4*s*.6,2.4*s*1.15,false); // одна коллизия на всю крону
+  });
+  trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;sc.add(trunk);sc.add(crown);
+}
+// Каменный столб с площадкой наверху
+function pillar(sc,col,x,z,h,r,mats){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.85,r,h,9),mats.rock);m.position.set(x,h*.5,z);sc.add(m);addCylCol(col,x,z,0,h,r*.9,true);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(r*1.15,r*.9,.6,9),mats.rock);cap.position.set(x,h+.3,z);sc.add(cap);addCylCol(col,x,z,h,h+.6,r*1.1,false);
+}
+function buildForest2(sc,col,dyn){
   seed=777;
   sc.background=new THREE.Color(0x1f1116);sc.fog=new THREE.FogExp2(0x2a141c,.0026);
   sc.add(new THREE.HemisphereLight(0xffedd5,0x451a03,1.0));
   const sun=new THREE.DirectionalLight(0xff7b39,1.25);sun.position.set(120,180,90);sc.add(sun);
-  const mats={rock:matOf("rock",40,4,{color:0x8a6a66}),plank:matOf("planks",2,2),bark:matOf("darkbark",2,4),
+  const mats={rock:matOf("rock",40,4,{color:0x8a6a66}),rockS:matOf("rock",3,3,{color:0x7d6360}),plank:matOf("planks",2,2),darkbark:matOf("darkbark",3,3),bark:matOf("darkbark",2,4),rings:matOf("rings",1,1),
+    rope:new THREE.MeshStandardMaterial({color:0x6b4b2e,roughness:1}),
     leaf:new THREE.MeshStandardMaterial({map:texOf("leaves",1,1),color:0xc08090,roughness:.9,flatShading:true})};
-  C.R=null;C.bound=null;C.half=498;C.ceil=60;
+  C.R=null;C.bound=null;C.half=498;C.ceil=60;C.roam=190;
   const gnd=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),matOf("grass",120,120,{color:0x6a5a70}));gnd.rotation.x=-Math.PI*.5;sc.add(gnd);
   addBox(sc,col,0,22,-505,1020,44,10,mats.rock,true);addBox(sc,col,0,22,505,1020,44,10,mats.rock,true);
   addBox(sc,col,-505,22,0,10,44,1000,mats.rock,true);addBox(sc,col,505,22,0,10,44,1000,mats.rock,true);
   const lavaM=new THREE.MeshBasicMaterial({color:0xff3b00});
-  for(let i=0;i<24;i++){
-    const lx=((i*173)%820)-410,lz=((i*293)%820)-410;if(Math.hypot(lx,lz)<35)continue;
-    const pool=new THREE.Mesh(new THREE.CylinderGeometry(8+(i%7)*2,9+(i%7)*2,.12,8),lavaM);pool.position.set(lx,.06,lz);sc.add(pool);
-    const pl=new THREE.PointLight(0xff4400,1.2,40);pl.position.set(lx,3,lz);sc.add(pl);
+  const lavas=[];
+  function lava(lx,lz,r){const pool=new THREE.Mesh(new THREE.CylinderGeometry(r,r+1,.12,10),lavaM);pool.position.set(lx,.06,lz);sc.add(pool);
+    const pl=new THREE.PointLight(0xff4400,1.2,Math.max(30,r*4));pl.position.set(lx,3,lz);sc.add(pl);lavas.push([lx,lz,r]);}
+  for(let i=0;i<34;i++){const lx=((i*173)%820)-410,lz=((i*293)%820)-410;if(Math.hypot(lx,lz)<60)continue;lava(lx,lz,8+(i%7)*2);}
+  // лавовое кольцо вокруг центра (через него — по мостам из камня)
+  for(let k=0;k<8;k++){const a=k*Math.PI/4+.3;lava(Math.cos(a)*48,Math.sin(a)*48,7);}
+  const blocked=(x,z,pad)=>lavas.some(l=>Math.hypot(x-l[0],z-l[1])<l[2]+pad);
+
+  // ---- Центр: каменная башня с полками-спиралью и площадкой наверху ----
+  pillar(sc,col,0,0,26,7,mats);
+  for(let i=0;i<16;i++){const a=i*.55,rr=7+2.2,y=2.4+i*1.45;const m=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2,1,8),mats.rockS);m.position.set(Math.cos(a)*rr,y,Math.sin(a)*rr);sc.add(m);addCylCol(col,Math.cos(a)*rr,Math.sin(a)*rr,y-.5,y+.5,2.3,false);}
+  platform(sc,col,0,27.2,0,9,9,mats);
+
+  // ---- Кольцо из 8 больших деревьев с платформами и мостами (r=80) ----
+  const nodes=[];
+  for(let k=0;k<8;k++){
+    const a=k*Math.PI/4,x=Math.cos(a)*80,z=Math.sin(a)*80,py=12+(k%2)*3;
+    pine(sc,col,x,z,36,1.5,mats,{skipY:[py]});platform(sc,col,x,py,z,6.5,6.5,mats);nodes.push({x,z,py,a});
   }
-  for(let i=0;i<60;i++){
-    const a=i*2.39996,d=28+(i/60)*420;
-    pine(sc,col,Math.cos(a)*d,Math.sin(a)*d,22+(i%3)*6,1.3+(i%3)*.2,mats);
+  for(let k=0;k<8;k++){const A=nodes[k],B=nodes[(k+1)%8],dx=B.x-A.x,dz=B.z-A.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;bridge(sc,col,A.x+ux*3.3,A.py,A.z+uz*3.3,B.x-ux*3.3,B.py,B.z-uz*3.3,mats,2);}
+  [0,2,4,6].forEach(k=>{const T=nodes[k];const dir=Math.abs(Math.cos(T.a))>Math.abs(Math.sin(T.a))?[Math.sign(Math.cos(T.a)),0]:[0,Math.sign(Math.sin(T.a))];ladder(sc,col,T.x,T.z,dir,T.py+.2,mats);});
+  // 4 моста от кольца к центральной башне через промежуточные деревья
+  [1,3,5,7].forEach(k=>{const T=nodes[k],mx=Math.cos(T.a)*40,mz=Math.sin(T.a)*40,my=T.py+6;
+    pine(sc,col,mx,mz,30,1.3,mats,{skipY:[my]});platform(sc,col,mx,my,mz,5,5,mats);
+    const ux=(mx-T.x)/40,uz=(mz-T.z)/40;const l1=Math.hypot(mx-T.x,mz-T.z);
+    bridge(sc,col,T.x+(mx-T.x)/l1*3.3,T.py,T.z+(mz-T.z)/l1*3.3,mx-(mx-T.x)/l1*2.5,my,mz-(mz-T.z)/l1*2.5,mats,1.5);
+    const l2=Math.hypot(mx,mz);bridge(sc,col,mx-mx/l2*2.5,my,mz-mz/l2*2.5,mx/l2*4.6,27.2,mz/l2*4.6,mats,2.2);
+  });
+
+  // ---- Каменные столбы-прыжковые цепочки (4 направления) ----
+  for(let q=0;q<4;q++){const a=q*Math.PI/2+Math.PI/4;
+    for(let i=0;i<6;i++){const d=105+i*9,h=4+i*2.2;pillar(sc,col,Math.cos(a)*d+Math.sin(a)*(i%2?4:-4),Math.sin(a)*d-Math.cos(a)*(i%2?4:-4),h,2.4,mats);}
+    const d=160;pine(sc,col,Math.cos(a)*d,Math.sin(a)*d,32,1.5,mats,{skipY:[17]});platform(sc,col,Math.cos(a)*d,17,Math.sin(a)*d,6,6,mats);
   }
-  addBox(sc,col,35,12,0,2,24,18,mats.rock,true);addBox(sc,col,41,12,0,2,24,18,mats.rock,true);
+  // ---- Парные стены для wall-jump (3 пары) ----
+  [[35,0,0],[-120,60,1],[90,-130,0]].forEach(w=>{const [wx,wz,rot]=w;
+    if(rot){addBox(sc,col,wx,12,wz,18,24,2,mats.rock,true);addBox(sc,col,wx,12,wz+6,18,24,2,mats.rock,true);addBox(sc,col,wx,20,wz+3,6,1.2,8,mats.plank,false);}
+    else{addBox(sc,col,wx,12,wz,2,24,18,mats.rock,true);addBox(sc,col,wx+6,12,wz,2,24,18,mats.rock,true);addBox(sc,col,wx+3,20,wz,8,1.2,6,mats.plank,false);}
+  });
+  // ---- Руины: каменные блоки-ступени ----
+  [[-70,-110],[130,70],[-150,-20]].forEach(r=>{for(let i=0;i<7;i++){const bx=r[0]+((i*37)%21)-10,bz=r[1]+((i*53)%21)-10,bh=2+(i%4)*1.6;addBox(sc,col,bx,bh*.5,bz,4+(i%3),bh,4+((i+1)%3),mats.rockS,false);}});
+  // ---- Поваленные брёвна ----
+  for(let i=0;i<10;i++){const a=i*.9+.2,d=120+(i%3)*25,lx=Math.cos(a)*d,lz=Math.sin(a)*d,L=14+(i%3)*4,alongX=i%2===0;
+    if(blocked(lx,lz,10))continue;
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.2,L,8),mats.bark);m.position.set(lx,1.1,lz);if(alongX)m.rotation.z=Math.PI*.5;else m.rotation.x=Math.PI*.5;sc.add(m);
+    col.push({t:"box",x0:lx-(alongX?L*.5:1.1),x1:lx+(alongX?L*.5:1.1),y0:0,y1:2.1,z0:lz-(alongX?1.1:L*.5),z1:lz+(alongX?1.1:L*.5),cl:false});}
+  // ---- Ступеньки-платформы (как было) ----
   for(let i=0;i<10;i++)addBox(sc,col,-60+i*14,2+(i%4)*3,60,5,1,5,mats.plank,false);
-  return{spawn:new THREE.Vector3(0,.5,0)};
+
+  // ---- Деревья: плотный лес в центре (полные сосны) и массовый лес до стен (простые) ----
+  const trees=[];const occupied=(x,z,min)=>trees.some(t=>Math.hypot(x-t[0],z-t[1])<min)||nodes.some(t=>Math.hypot(x-t.x,z-t.z)<9)||Math.hypot(x,z)<14||blocked(x,z,4);
+  let tries=0;
+  while(trees.length<70&&tries<3000){tries++;const a=rnd()*6.28,d=20+rnd()*165,x=Math.cos(a)*d,z=Math.sin(a)*d;
+    if(occupied(x,z,9))continue;
+    if(nodes.some((A,k)=>{const B=nodes[(k+1)%8];const t=((x-A.x)*(B.x-A.x)+(z-A.z)*(B.z-A.z))/((B.x-A.x)**2+(B.z-A.z)**2);if(t<=0||t>=1)return false;return Math.hypot(x-(A.x+(B.x-A.x)*t),z-(A.z+(B.z-A.z)*t))<4.5;}))continue;
+    if(Math.abs(x-35)<14&&Math.abs(z)<14)continue;
+    trees.push([x,z]);pine(sc,col,x,z,24+rnd()*12,1.1+rnd()*.4,mats);}
+  tries=0;const simple=[];
+  const cell=new Map(),ck=(x,z)=>((x/12)|0)+","+((z/12)|0);
+  const nearTree=(x,z,min)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=cell.get(((x/12|0)+i)+","+((z/12|0)+j));if(l&&l.some(t=>Math.hypot(x-t[0],z-t[1])<min))return true;}return false;};
+  trees.forEach(t=>{const k=ck(t[0],t[1]);(cell.get(k)||cell.set(k,[]).get(k)).push(t);});
+  while(simple.length<1500&&tries<40000){tries++;const x=(rnd()*2-1)*485,z=(rnd()*2-1)*485;const d=Math.hypot(x,z);
+    if(d<185||nearTree(x,z,7)||blocked(x,z,4))continue;
+    const t=[x,z];trees.push(t);const k=ck(x,z);(cell.get(k)||cell.set(k,[]).get(k)).push(t);simple.push([x,z,20+rnd()*14,1+rnd()*.5]);}
+  makeSimpleForest(sc,col,simple,mats);
+  // валуны (тоже через InstancedMesh)
+  const nb=260,rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,1),mats.rockS,nb),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  for(let i=0;i<nb;i++){const x=(rnd()*2-1)*480,z=(rnd()*2-1)*480,sz=1.2+rnd()*2.4;if(Math.hypot(x,z)<16||blocked(x,z,3)){i--;continue;}
+    e.set(rnd(),rnd()*6,rnd());q.setFromEuler(e);M.compose(new THREE.Vector3(x,sz*.45,z),q,new THREE.Vector3(sz*1.25,sz*.8,sz));rocks.setMatrixAt(i,M);addCylCol(col,x,z,0,sz*.9,sz*1.05,true);}
+  rocks.instanceMatrix.needsUpdate=true;sc.add(rocks);
+
+  // ---- Светлячки (живость) ----
+  const fg=new THREE.Group();const fls=[];
+  for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.18,5,5),new THREE.MeshBasicMaterial({color:0xffd166}));const a=rnd()*6.28,d=rnd()*170;m.position.set(Math.cos(a)*d,3+rnd()*10,Math.sin(a)*d);fg.add(m);fls.push({m,ph:rnd()*6,b:m.position.clone()});}
+  sc.add(fg);if(dyn)dyn.push({up(dt,el){fls.forEach(f=>{f.m.position.set(f.b.x+Math.sin(el*.7+f.ph)*3,f.b.y+Math.sin(el*1.3+f.ph)*1.2,f.b.z+Math.cos(el*.5+f.ph)*3);f.m.visible=Math.sin(el*3+f.ph)>-.4;});}});
+
+  return{spawn:new THREE.Vector3(0,.5,22)};
 }
 
 /* ================================================================
@@ -480,13 +566,13 @@ function spawnBots(sc,mode,diff){
   C.bots=[];
   if(!C.withBots)return;
   const D=diffOf(diff);
-  const names=["MonkePro","KiberKot","BananV2","ShadowTag","PixelRunner","LavaJumper","TreeKing","FastPaw","NeonFur","StumpMaster","SkyClimber","GTagNinja","QuickMonke","ZeroPing"];
-  const cols=[0x26282c,0x3b82f6,0x10b981,0xf59e0b,0x8b5cf6,0xec4899,0x06b6d4,0x84cc16,0xf97316,0x6366f1,0x14b8a6,0xe11d48,0x0ea5e9,0xa3e635];
+  const names=["MonkePro","KiberKot","BananV2","ShadowTag","PixelRunner","LavaJumper","TreeKing","FastPaw","NeonFur","StumpMaster","SkyClimber","GTagNinja","QuickMonke","ZeroPing","DuskMonke","EmberTail","MossBack","RootRunner","FogWalker","CinderPaw","NightBranch","VinePro"];
+  const cols=[0x26282c,0x3b82f6,0x10b981,0xf59e0b,0x8b5cf6,0xec4899,0x06b6d4,0x84cc16,0xf97316,0x6366f1,0x14b8a6,0xe11d48,0x0ea5e9,0xa3e635,0x7c2d12,0xb45309,0x365314,0x9a3412,0x475569,0x7f1d1d,0x1e3a8a,0x15803d];
   const hCols=[0xef4444,0x3b82f6,0xeab308,0x22c55e,0xa855f7];
   const n=Math.min(names.length,D.count);
   for(let i=0;i<n;i++){
     const ch=P.char({fur:cols[i],hat:i%5,hatCol:hCols[i%5],lava:false});
-    const a=(i/n)*Math.PI*2,d=mode==="forest2"?32+(i%4)*24:14+(i%3)*7;
+    const a=(i/n)*Math.PI*2,d=mode==="forest2"?60+(i%5)*22:14+(i%3)*7;
     ch.root.position.set(Math.cos(a)*d,.2,Math.sin(a)*d);
     const tg=P.tag(names[i],false);tg.position.y=2.35;ch.root.add(tg);sc.add(ch.root);
     C.bots.push({name:names[i],boss:false,ch,fur:furMat(ch),pos:ch.root.position,vel:new THREE.Vector3(),gnd:false,
@@ -510,6 +596,20 @@ function spawnBots(sc,mode,diff){
    Физика: боксы, цилиндры (стволы/валуны), кольца (полый пень), граница каньона
    ================================================================ */
 const BOUND={t:"bound"};
+// Описанные окружности коллайдеров — быстрый отсев далёких объектов
+const GS=16;
+function finalizeCols(){
+  const grid=new Map();
+  for(const c of C.col){
+    let x0,x1,z0,z1;
+    if(c.t==="box"){x0=c.x0;x1=c.x1;z0=c.z0;z1=c.z1;}else if(c.t==="cyl"){x0=c.x-c.r;x1=c.x+c.r;z0=c.z-c.r;z1=c.z+c.r;}else{x0=c.x-c.r1;x1=c.x+c.r1;z0=c.z-c.r1;z1=c.z+c.r1;}
+    const i0=Math.floor((x0-2)/GS),i1=Math.floor((x1+2)/GS),j0=Math.floor((z0-2)/GS),j1=Math.floor((z1+2)/GS);
+    for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=i*100000+j;let l=grid.get(k);if(!l){l=[];grid.set(k,l);}l.push(c);}
+  }
+  C.grid=grid;
+}
+const EMPTY=[];
+function colsNear(p){if(!C.grid)return C.col;return C.grid.get(Math.floor(p.x/GS)*100000+Math.floor(p.z/GS))||EMPTY;}
 function inGap(c,a){if(c.g0===undefined)return false;let x=a;while(x<0)x+=Math.PI*2;while(x>=Math.PI*2)x-=Math.PI*2;return x>c.g0&&x<c.g1;}
 function stepPhys(e,dt,isPl){
   const p=e.pos,v=e.vel,r=isPl?C.pl.r:.55,h=isPl?C.pl.h:1.8;
@@ -517,8 +617,8 @@ function stepPhys(e,dt,isPl){
   const yOv=c=>p.y+h>c.y0+.05&&p.y<c.y1-.05;
   // --- X ---
   p.x+=v.x*dt;
-  for(let i=0;i<C.col.length;i++){
-    const c=C.col[i];if(!yOv(c))continue;
+  for(let L=colsNear(p),i=0;i<L.length;i++){
+    const c=L[i];if(!yOv(c))continue;
     if(c.t==="box"){
       if(p.z+r>c.z0&&p.z-r<c.z1&&p.x+r>c.x0&&p.x-r<c.x1){p.x=v.x>0?c.x0-r:c.x1+r;v.x=0;if(c.cl)wall=c;}
     }else if(c.t==="cyl"){
@@ -533,8 +633,8 @@ function stepPhys(e,dt,isPl){
   }
   // --- Z ---
   p.z+=v.z*dt;
-  for(let i=0;i<C.col.length;i++){
-    const c=C.col[i];if(c.t!=="box"||!yOv(c))continue;
+  for(let L=colsNear(p),i=0;i<L.length;i++){
+    const c=L[i];if(c.t!=="box"||!yOv(c))continue;
     if(p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1){p.z=v.z>0?c.z0-r:c.z1+r;v.z=0;if(c.cl)wall=c;}
   }
   // --- Граница арены (каньон — по тем же плоским сегментам, что нарисованы) ---
@@ -549,8 +649,8 @@ function stepPhys(e,dt,isPl){
   e.gnd=false;p.y+=v.y*dt;
   if(p.y<=0){p.y=0;v.y=0;e.gnd=true;}
   if(p.y+h>C.ceil){p.y=C.ceil-h;if(v.y>0)v.y=0;}
-  for(let i=0;i<C.col.length;i++){
-    const c=C.col[i];let over=false;
+  for(let L=colsNear(p),i=0;i<L.length;i++){
+    const c=L[i];let over=false;
     if(c.t==="box")over=p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1;
     else if(c.t==="cyl")over=Math.hypot(p.x-c.x,p.z-c.z)<c.r+r*.6;
     else{const ds=Math.hypot(p.x-c.x,p.z-c.z);over=ds>c.r0-r*.6&&ds<c.r1+r*.6&&!inGap(c,Math.atan2(p.z-c.z,p.x-c.x));}
@@ -750,7 +850,7 @@ function loop(){
         if(ds<b.flee&&!b.idling){b.ang=Math.atan2(-toP.x,-toP.z)+(Math.random()-.5)*b.jit*2;}
         else b.ang+=(Math.random()-.5)*2.0;
         // Не упираться в край арены — поворачиваем к центру
-        const dc=Math.hypot(b.pos.x,b.pos.z),lim=C.R?C.R(Math.atan2(b.pos.z,b.pos.x))-10:C.half-14;
+        const dc=Math.hypot(b.pos.x,b.pos.z),lim=C.R?C.R(Math.atan2(b.pos.z,b.pos.x))-10:(C.roam||C.half-14);
         if(dc>lim)b.ang=Math.atan2(-b.pos.x,-b.pos.z)+(Math.random()-.5)*1.2;
       }
       if(b.idling&&b.cd<=0){b.vel.x*=.8;b.vel.z*=.8;}
@@ -788,9 +888,9 @@ const API={
     const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1500);sc.add(cam);
     const ren=new THREE.WebGLRenderer({antialias:settings().quality!=="low"});ren.setSize(window.innerWidth,window.innerHeight);
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
-    const md0=C.mode==="forest2"?buildForest2(sc,C.col):buildForest1(sc,C.col,C.dyn);
+    const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;
-    buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
+    finalizeCols();buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
     hud.innerHTML=`<div style="position:absolute;top:14px;left:16px;background:rgba(15,23,42,.78);padding:10px 14px;border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:13px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":"FOREST • "+D.label+" (×"+C.rewardMult+")"}</div><div>WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
@@ -824,7 +924,7 @@ const API={
     window.removeEventListener("gamesettingschange",onSettingsChanged);
     if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
-    C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.dyn=[];
+    C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
     if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
     if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}
   }
