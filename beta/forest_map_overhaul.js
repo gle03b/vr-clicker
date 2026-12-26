@@ -136,7 +136,7 @@ function matOf(kind,rx,ry,extra){
    ================================================================ */
 const C={run:false,paused:false,mode:"forest",diff:"easy",rewardMult:1,withBots:true,
   sc:null,cam:null,ren:null,clk:null,raf:null,boxEl:null,hud:null,pauseEl:null,fpsEl:null,
-  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,roam:0,
+  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,roam:0,touch:false,tmove:{x:0,y:0},touchEl:null,
   fps:{t:0,n:0,v:0},
   pl:{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,gnd:false,r:.52,h:1.75,cd:0,sw:0,la:null,ra:null,lastWall:null}};
 
@@ -147,7 +147,7 @@ function settings(){
 function applySettings(){
   if(!C.run||!C.ren||!C.cam)return;
   const s=settings();
-  const q=s.quality==="low"?.6:s.quality==="medium"?1:Math.min(window.devicePixelRatio||1,2);
+  const q=s.quality==="low"?.6:s.quality==="medium"?1:Math.min(window.devicePixelRatio||1,C.touch?1.5:2);
   C.ren.setPixelRatio(q);C.ren.setSize(window.innerWidth,window.innerHeight);
   C.cam.fov=Math.max(55,Math.min(115,Number(s.fov)||75));C.cam.aspect=window.innerWidth/window.innerHeight;C.cam.updateProjectionMatrix();
   if(C.fpsEl)C.fpsEl.style.display=s.showFps?"block":"none";
@@ -738,8 +738,15 @@ function onLMB(){
    Ввод, захват мыши, пауза
    ================================================================ */
 let lockT=null,wasLocked=false;
+function isTouchDevice(){try{return (navigator.maxTouchPoints>0||"ontouchstart" in window)&&window.matchMedia("(pointer:coarse)").matches;}catch(e){return false;}}
+function setOrientation(mode){ // "landscape" | "portrait" — для Android-приложения и браузеров, где это разрешено
+  try{if(g.AndroidApp&&typeof g.AndroidApp.setOrientation==="function"){g.AndroidApp.setOrientation(mode);return;}}catch(e){}
+  try{if(screen.orientation&&screen.orientation.lock){const p=screen.orientation.lock(mode==="landscape"?"landscape":"portrait");if(p&&p.catch)p.catch(()=>{});}}catch(e){}
+  if(mode!=="landscape"){try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();}catch(e){}}
+}
 function isLocked(){return !!(C.ren&&document.pointerLockElement===C.ren.domElement);}
 function lockMouse(){
+  if(C.touch)return;
   if(!C.run||C.paused||!C.ren||isLocked())return;
   const el=C.ren.domElement;if(!el.requestPointerLock)return;
   try{const p=el.requestPointerLock();if(p&&typeof p.catch==="function")p.catch(()=>{});}catch(er){}
@@ -779,30 +786,89 @@ function setPaused(p){
   if(p){if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}if(C.boxEl)C.boxEl.style.cursor="";}
   else{if(C.clk)C.clk.getDelta();lockMouse();}
 }
+/* ================================================================
+   Сенсорное управление (телефон/планшет)
+   ================================================================ */
+function buildTouchControls(box){
+  const el=document.createElement("div");
+  el.style.cssText="position:absolute;inset:0;z-index:10003;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;";
+  el.innerHTML=`
+    <div id="tc-stick" style="position:absolute;left:28px;bottom:28px;width:150px;height:150px;border-radius:50%;background:rgba(15,23,42,.35);border:2px solid rgba(255,255,255,.35);">
+      <div id="tc-knob" style="position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.55);border:2px solid rgba(255,255,255,.8);"></div>
+    </div>
+    <div id="tc-jump" style="position:absolute;right:28px;bottom:36px;width:96px;height:96px;border-radius:50%;background:rgba(34,197,94,.75);border:3px solid rgba(255,255,255,.7);color:#fff;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;">ПРЫ-<br>ЖОК</div>
+    <div id="tc-tag" style="position:absolute;right:140px;bottom:20px;width:82px;height:82px;border-radius:50%;background:rgba(239,68,68,.78);border:3px solid rgba(255,255,255,.7);color:#fff;font-weight:900;font-size:17px;display:flex;align-items:center;justify-content:center;">ТЕГ</div>
+    <div id="tc-pause" style="position:absolute;top:64px;right:8px;padding:8px 16px;border-radius:12px;background:rgba(15,23,42,.78);border:1px solid rgba(255,255,255,.4);color:#fff;font-weight:800;font-size:15px;">⏸ МЕНЮ</div>`;
+  box.appendChild(el);
+  const stick=el.querySelector("#tc-stick"),knob=el.querySelector("#tc-knob");
+  let stickId=null,sx=0,sy=0,lookId=null,lx=0,ly=0,lt=0,lmoved=0;
+  const R=52;
+  function setKnob(dx,dy){knob.style.transform=`translate(${dx}px,${dy}px)`;}
+  function stickFrom(t){
+    const r=stick.getBoundingClientRect();let dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2);
+    const L=Math.hypot(dx,dy);if(L>R){dx*=R/L;dy*=R/L;}
+    setKnob(dx,dy);C.tmove.x=dx/R;C.tmove.y=dy/R;
+  }
+  el.addEventListener("touchstart",e=>{
+    if(!C.run)return;
+    for(const t of e.changedTouches){
+      const tg=document.elementFromPoint(t.clientX,t.clientY);
+      if(C.paused)continue;
+      if(tg&&(tg===stick||stick.contains(tg))&&stickId===null){stickId=t.identifier;stickFrom(t);}
+      else if(tg&&tg.id==="tc-jump"){C.keys["Space"]=true;tg.style.transform="scale(.92)";}
+      else if(tg&&tg.id==="tc-tag"){onLMB();tg.style.transform="scale(.92)";}
+      else if(tg&&tg.id==="tc-pause"){setPaused(true);}
+      else if(lookId===null&&t.clientX>window.innerWidth*.35){lookId=t.identifier;lx=t.clientX;ly=t.clientY;lt=performance.now();lmoved=0;}
+    }
+    e.preventDefault();
+  },{passive:false});
+  el.addEventListener("touchmove",e=>{
+    for(const t of e.changedTouches){
+      if(t.identifier===stickId)stickFrom(t);
+      else if(t.identifier===lookId&&!C.paused){
+        const dx=t.clientX-lx,dy=t.clientY-ly;lx=t.clientX;ly=t.clientY;lmoved+=Math.abs(dx)+Math.abs(dy);
+        const sN=(Number(settings().sens)||1)*.0055;C.pl.yaw-=dx*sN;C.pl.pitch=Math.max(-1.48,Math.min(1.48,C.pl.pitch-dy*sN));
+      }
+    }
+    e.preventDefault();
+  },{passive:false});
+  const end=e=>{
+    for(const t of e.changedTouches){
+      if(t.identifier===stickId){stickId=null;setKnob(0,0);C.tmove.x=0;C.tmove.y=0;}
+      else if(t.identifier===lookId){if(performance.now()-lt<220&&lmoved<12&&!C.paused)onLMB();lookId=null;}
+    }
+    el.querySelector("#tc-jump").style.transform="";el.querySelector("#tc-tag").style.transform="";C.keys["Space"]=false;
+    e.preventDefault();
+  };
+  el.addEventListener("touchend",end,{passive:false});el.addEventListener("touchcancel",end,{passive:false});
+  return el;
+}
 function buildPauseMenu(box){
   const el=document.createElement("div");
   el.style.cssText="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(15,23,42,.55);z-index:10005;font-family:system-ui,-apple-system,sans-serif;";
-  el.innerHTML=`<div style="width:min(92vw,1100px);height:min(90vh,760px);background:#ffffff;border-radius:26px;border:1px solid #e2e8f0;padding:34px 40px;display:flex;flex-direction:column;color:#0f172a;box-shadow:0 30px 80px rgba(0,0,0,.35);">
-      <div style="font-size:34px;font-weight:900;color:#0284c7;">⏸ Пауза — ГТаг 3D</div>
+  const T=!!C.touch;
+  el.innerHTML=`<div style="width:min(94vw,1100px);height:min(92vh,760px);background:#ffffff;border-radius:${T?16:26}px;border:1px solid #e2e8f0;padding:${T?"12px 16px":"34px 40px"};display:flex;flex-direction:column;color:#0f172a;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:auto;">
+      <div style="font-size:${T?20:34}px;font-weight:900;color:#0284c7;">⏸ Пауза — ГТаг 3D</div>
       <div style="margin-top:6px;color:#64748b;font-weight:600;">${C.mode==="forest2"?"FOREST 2.0 • боссы tapo4ek и sane4ek":"FOREST • сложность: "+diffOf(C.diff).label} • награды ×${C.rewardMult}</div>
-      <div id="gt-pause-stats" style="margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;"></div>
-      <div style="margin-top:auto;display:flex;flex-direction:column;gap:12px;max-width:520px;">
-        <button id="gt-resume" style="padding:16px;border:none;border-radius:14px;background:#16a34a;color:#fff;font-weight:900;font-size:18px;cursor:pointer;">▶ Продолжить (ESC)</button>
-        <button id="gt-settings" style="padding:14px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:#0f172a;font-weight:800;font-size:16px;cursor:pointer;">⚙ Настройки</button>
-        <button id="gt-exit" style="padding:14px;border:none;border-radius:14px;background:#dc2626;color:#fff;font-weight:800;font-size:16px;cursor:pointer;">⏏ Выйти в главное меню</button>
+      <div id="gt-pause-stats" style="margin-top:${T?10:22}px;display:grid;grid-template-columns:repeat(3,1fr);gap:${T?8:14}px;"></div>
+      <div style="margin-top:${T?"12px":"auto"};display:flex;flex-direction:column;gap:${T?8:12}px;max-width:520px;">
+        <button id="gt-resume" style="padding:${T?12:16}px;border:none;border-radius:14px;background:#16a34a;color:#fff;font-weight:900;font-size:${T?16:18}px;cursor:pointer;">▶ Продолжить${T?"":" (ESC)"}</button>
+        <button id="gt-settings" style="padding:${T?10:14}px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:#0f172a;font-weight:800;font-size:${T?14:16}px;cursor:pointer;">⚙ Настройки</button>
+        <button id="gt-exit" style="padding:${T?10:14}px;border:none;border-radius:14px;background:#dc2626;color:#fff;font-weight:800;font-size:${T?14:16}px;cursor:pointer;">⏏ Выйти в главное меню</button>
       </div>
-      <div style="margin-top:14px;font-size:12px;color:#94a3b8;">WASD — бег • Пробел — прыжок (у стены — отскок) • ЛКМ — тег • ESC — меню</div>
+      <div style="margin-top:${T?8:14}px;font-size:12px;color:#94a3b8;">${T?"Джойстик — бег • правая часть экрана — поворот камеры • тап по экрану или ТЕГ — тег • ПРЫЖОК (у стены — отскок)":"WASD — бег • Пробел — прыжок (у стены — отскок) • ЛКМ — тег • ESC — меню"}</div>
     </div>`;
   box.appendChild(el);
   el.querySelector("#gt-resume").onclick=()=>setPaused(false);
   el.querySelector("#gt-exit").onclick=()=>API.stop();
   el.querySelector("#gt-settings").onclick=()=>{if(g.GameSettings&&typeof g.GameSettings.open==="function")g.GameSettings.open();else toast("Файл settings.js не подключён");};
   el.addEventListener("mousedown",e=>e.stopPropagation());
+  el.addEventListener("touchstart",e=>e.stopPropagation(),{passive:true});
   return el;
 }
 function refreshPauseStats(){
   if(!C.pauseEl)return;const st=state();const box=C.pauseEl.querySelector("#gt-pause-stats");if(!box)return;
-  const card=(t,v)=>`<div style="border:1px solid #e2e8f0;border-radius:16px;padding:14px 16px;background:#f8fafc;"><div style="font-size:12px;color:#64748b;font-weight:700;">${t}</div><div style="font-size:22px;font-weight:900;color:#0f172a;margin-top:4px;">${v}</div></div>`;
+  const card=(t,v)=>`<div style="border:1px solid #e2e8f0;border-radius:16px;padding:${C.touch?"8px 10px":"14px 16px"};background:#f8fafc;"><div style="font-size:12px;color:#64748b;font-weight:700;">${t}</div><div style="font-size:${C.touch?16:22}px;font-weight:900;color:#0f172a;margin-top:4px;">${v}</div></div>`;
   box.innerHTML=card("Баланс","$"+fmt(st?st.money:0))+card("За один тег","+$"+fmt(tagReward()))+card("Всего тегов",fmt(st?(st.totalGTagTags||0):0));
 }
 
@@ -815,9 +881,10 @@ function loop(){
   // FPS
   C.fps.n++;C.fps.t+=rawDt;if(C.fps.t>=.5){C.fps.v=Math.round(C.fps.n/C.fps.t);C.fps.n=0;C.fps.t=0;if(C.fpsEl)C.fpsEl.textContent=C.fps.v+" FPS";}
   if(!C.paused){
-    const mf=(C.keys["KeyW"]?1:0)-(C.keys["KeyS"]?1:0),mr=(C.keys["KeyD"]?1:0)-(C.keys["KeyA"]?1:0);
+    let mf=(C.keys["KeyW"]?1:0)-(C.keys["KeyS"]?1:0),mr=(C.keys["KeyD"]?1:0)-(C.keys["KeyA"]?1:0);
+    if(C.tmove.x||C.tmove.y){mf-=C.tmove.y;mr+=C.tmove.x;}
     const dir=new THREE.Vector3(-Math.sin(C.pl.yaw)*mf+Math.cos(C.pl.yaw)*mr,0,-Math.cos(C.pl.yaw)*mf-Math.sin(C.pl.yaw)*mr);
-    if(dir.lengthSq()>0){dir.normalize();C.pl.vel.x=dir.x*20;C.pl.vel.z=dir.z*20;}else{C.pl.vel.x=0;C.pl.vel.z=0;}
+    if(dir.lengthSq()>0){const amp=Math.min(1,dir.length());dir.normalize();C.pl.vel.x=dir.x*20*amp;C.pl.vel.z=dir.z*20*amp;}else{C.pl.vel.x=0;C.pl.vel.z=0;}
     if(C.keys["Space"]&&C.pl.gnd){C.pl.vel.y=14.5;C.pl.gnd=false;C.keys["Space"]=false;}
     const wall=stepPhys(C.pl,dt,true);
     if(wall&&wall!==BOUND&&wall!==C.pl.lastWall&&C.keys["Space"]&&!C.pl.gnd){C.pl.vel.y=11.5;C.pl.lastWall=wall;C.keys["Space"]=false;}
@@ -881,9 +948,10 @@ const API={
     if(!DIFF[C.diff])C.diff="easy";
     C.rewardMult=Number(opt.rewardMult||opt.mult)||(C.mode==="forest2"?2.5:1);
     C.withBots=opt.withBots!==false;
-    C.col=[];C.dyn=[];C.bots=[];C.keys={};C.paused=false;wasLocked=false;
+    C.col=[];C.dyn=[];C.bots=[];C.keys={};C.paused=false;wasLocked=false;C.touch=isTouchDevice();C.tmove={x:0,y:0};
+    if(C.touch)setOrientation("landscape");
     const box=document.createElement("div");box.id="gtag-overhaul-container";
-    box.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:10000;background:#000;overflow:hidden;";
+    box.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;z-index:10000;background:#000;overflow:hidden;touch-action:none;";
     document.body.appendChild(box);C.boxEl=box;
     const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1500);sc.add(cam);
     const ren=new THREE.WebGLRenderer({antialias:settings().quality!=="low"});ren.setSize(window.innerWidth,window.innerHeight);
@@ -893,12 +961,13 @@ const API={
     finalizeCols();buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
-    hud.innerHTML=`<div style="position:absolute;top:14px;left:16px;background:rgba(15,23,42,.78);padding:10px 14px;border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:13px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":"FOREST • "+D.label+" (×"+C.rewardMult+")"}</div><div>WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
-      <div id="gt-money" style="position:absolute;top:14px;right:16px;background:rgba(15,23,42,.78);padding:10px 14px;border-radius:10px;border:1px solid rgba(34,197,94,.5);font-size:14px;text-align:right;"></div>
+    hud.innerHTML=`<div style="position:absolute;top:${C.touch?8:14}px;left:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:${C.touch?11:13}px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":"FOREST • "+D.label+" (×"+C.rewardMult+")"}</div><div>${C.touch?"Джойстик — бег | Тап — тег | ПРЫЖОК | ⏸ — меню":"WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню"}</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
+      <div id="gt-money" style="position:absolute;top:${C.touch?8:14}px;right:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(34,197,94,.5);font-size:14px;text-align:right;"></div>
       <div id="gt-fps" style="position:absolute;bottom:12px;right:16px;background:rgba(15,23,42,.7);padding:4px 8px;border-radius:8px;font-size:12px;display:none;">0 FPS</div>
       <div style="position:absolute;top:50%;left:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,255,255,.85);"></div>
       <div id="gt-msg" style="position:absolute;top:96px;left:50%;transform:translateX(-50%);background:rgba(22,163,74,.92);padding:10px 20px;border-radius:10px;font-weight:bold;font-size:16px;opacity:0;transition:opacity .25s;white-space:nowrap;"></div>`;
     box.appendChild(hud);C.hud=hud;C.fpsEl=hud.querySelector("#gt-fps");
+    if(C.touch)C.touchEl=buildTouchControls(box);
     C.pauseEl=buildPauseMenu(box);
     updateHudMoney();
     window.addEventListener("keydown",kd);window.addEventListener("keyup",ku);window.addEventListener("mousemove",mm);window.addEventListener("mousedown",md);window.addEventListener("resize",rs);
@@ -923,6 +992,7 @@ const API={
     document.removeEventListener("pointerlockchange",plc);document.removeEventListener("pointerlockerror",ple);
     window.removeEventListener("gamesettingschange",onSettingsChanged);
     if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
+    if(C.touch)setOrientation("portrait");C.touchEl=null;C.tmove={x:0,y:0};
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
     C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
     if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
