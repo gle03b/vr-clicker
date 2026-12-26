@@ -136,7 +136,7 @@ function matOf(kind,rx,ry,extra){
    ================================================================ */
 const C={run:false,paused:false,mode:"forest",diff:"easy",rewardMult:1,withBots:true,
   sc:null,cam:null,ren:null,clk:null,raf:null,boxEl:null,hud:null,pauseEl:null,fpsEl:null,
-  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,roam:0,touch:false,tmove:{x:0,y:0},touchEl:null,
+  col:[],dyn:[],bots:[],keys:{},R:null,bound:null,half:35,ceil:60,roam:0,touch:false,tmove:{x:0,y:0},touchEl:null,mp:null,mpClient:false,mpOpt:null,remotes:{},
   fps:{t:0,n:0,v:0},
   pl:{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,gnd:false,r:.52,h:1.75,cd:0,sw:0,la:null,ra:null,lastWall:null}};
 
@@ -713,17 +713,22 @@ function onLMB(){
   if(!C.run||C.paused)return;C.pl.sw=.26;if(C.pl.cd>0)return;
   const fwd=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(C.pl.pitch,C.pl.yaw,0,"YXZ"));
   const eye=C.pl.pos.clone().add(new THREE.Vector3(0,1.55,0));
-  let hit=null,best=1e9;
+  let hit=null,best=1e9,hitP=null;
+  const canHit=(pos,reach)=>{const to=pos.clone().add(new THREE.Vector3(0,1.1,0)).sub(eye),d=to.length();if(d>reach)return -1;const dot=fwd.dot(to.clone().normalize());if(dot<.42&&d>1.6)return -1;return d;};
   for(const b of C.bots){
     if(b.cd>0)continue;
-    const reach=b.boss?4.6:4.2;
-    const to=b.pos.clone().add(new THREE.Vector3(0,1.1,0)).sub(eye),d=to.length();
-    if(d>reach)continue;
-    const dot=fwd.dot(to.clone().normalize());
-    if(dot<.42&&d>1.6)continue; // вплотную — засчитываем даже сбоку
+    const d=canHit(b.pos,b.boss?4.6:4.2);if(d<0)continue;
     if(d<best){best=d;hit=b;}
   }
+  // другие игроки (мультиплеер)
+  for(const uid in C.remotes){const r=C.remotes[uid];if(r.cd>0)continue;const d=canHit(r.root.position,4.2);if(d<0)continue;if(d<best){best=d;hit=null;hitP=r;}}
   C.pl.cd=.3;
+  if(hitP){
+    hitP.cd=3;const e=tagReward();giveMoney(e);
+    toast(`ТЕГ: ${hitP.name}! +$${fmt(e)}`);
+    if(C.mp&&C.mp.onTagPlayer)try{C.mp.onTagPlayer(hitP.uid,hitP.name);}catch(err){}
+    return;
+  }
   if(hit){
     hit.cd=hit.stun;hit.tm=0;
     const push=hit.pos.clone().sub(C.pl.pos).setY(0).normalize();
@@ -731,6 +736,7 @@ function onLMB(){
     const e=reward(hit);
     if(hit.boss)toast(`🔥 БОСС ${hit.name} ПОЙМАН! +$${fmt(e)} (баланс ×2!)`,true);
     else toast(`ТЕГ: ${hit.name}! +$${fmt(e)}`);
+    if(C.mp&&C.mp.onTagBot)try{C.mp.onTagBot(C.bots.indexOf(hit),hit.name);}catch(err){}
   }
 }
 
@@ -903,6 +909,11 @@ function loop(){
       const b=C.bots[i];
       if(b.cd>0){b.cd-=dt;if(b.fur){b.fur.emissive.setHex(0xff2200);b.fur.emissiveIntensity=.35+Math.sin(el*14)*.3;}}
       else if(b.fur&&!b.boss&&b.fur.emissiveIntensity!==0){b.fur.emissive.setHex(0);b.fur.emissiveIntensity=0;}
+      if(C.mpClient){ // позиции ботов приходят от хоста комнаты
+        if(b.net){const k=Math.min(1,dt*10);b.pos.x+=(b.net.x-b.pos.x)*k;b.pos.y+=(b.net.y-b.pos.y)*k;b.pos.z+=(b.net.z-b.pos.z)*k;b.ch.root.rotation.y=b.net.a;
+          const mv=Math.hypot(b.net.x-b.pos.x,b.net.z-b.pos.z)>.05?1:0;const sw=Math.sin(el*11+i)*.65*mv;b.ch.la.rotation.x=sw;b.ch.ra.rotation.x=-sw;}
+        continue;
+      }
       b.tm-=dt;
       const toP=C.pl.pos.clone().sub(b.pos),ds=Math.hypot(toP.x,toP.z);
       let spd=b.spd;
@@ -929,6 +940,16 @@ function loop(){
       if(b.boss&&b.ch.root.children){const lt=b.ch.root.children.find(c=>c.isPointLight);if(lt)lt.intensity=b.tired>0?.6:2.2+Math.sin(el*8)*.6;}
     }
   }
+  if(!C.paused||true){
+    for(const uid in C.remotes){const r=C.remotes[uid];if(r.cd>0)r.cd-=dt;
+      if(r.fur){if(r.cd>0){r.fur.emissive.setHex(0xff2200);r.fur.emissiveIntensity=.35+Math.sin(el*14)*.3;}else if(r.fur.emissiveIntensity!==0){r.fur.emissive.setHex(0);r.fur.emissiveIntensity=0;}}
+      const k=Math.min(1,dt*12),p=r.root.position;p.x+=(r.t.x-p.x)*k;p.y+=(r.t.y-p.y)*k;p.z+=(r.t.z-p.z)*k;
+      let dy=r.t.yaw-r.root.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;r.root.rotation.y+=dy*k;
+      const mv=Math.hypot(r.t.x-p.x,r.t.z-p.z)>.08?1:0;const sw=Math.sin(el*11)*.65*mv;r.ch.la.rotation.x=sw;r.ch.ra.rotation.x=-sw;
+      if(r.tagEl)r.tagEl.lookAt(C.cam.position);
+    }
+    if(C.mp&&C.mp.tick)try{C.mp.tick(dt);}catch(e){}
+  }
   C.cam.position.set(C.pl.pos.x,C.pl.pos.y+1.55,C.pl.pos.z);
   C.cam.rotation.order="YXZ";C.cam.rotation.y=C.pl.yaw;C.cam.rotation.x=C.pl.pitch;
   C.ren.render(C.sc,C.cam);
@@ -948,6 +969,7 @@ const API={
     if(!DIFF[C.diff])C.diff="easy";
     C.rewardMult=Number(opt.rewardMult||opt.mult)||(C.mode==="forest2"?2.5:1);
     C.withBots=opt.withBots!==false;
+    C.mpClient=!!(opt.mp&&opt.mp.client);C.mpOpt=opt.mp||null;C.remotes={};
     C.col=[];C.dyn=[];C.bots=[];C.keys={};C.paused=false;wasLocked=false;C.touch=isTouchDevice();C.tmove={x:0,y:0};
     if(C.touch)setOrientation("landscape");
     const box=document.createElement("div");box.id="gtag-overhaul-container";
@@ -958,6 +980,7 @@ const API={
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
     const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;
+    if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
     finalizeCols();buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
@@ -982,6 +1005,27 @@ const API={
   },
   pause(){setPaused(true);},
   resume(){setPaused(false);},
+  /* ---- Мультиплеер (используется multiplayer.js) ---- */
+  mpBind(h){C.mp=h||null;},
+  mpAddPlayer(uid,name,fur,hat){
+    if(!C.run||!C.sc||C.remotes[uid])return C.remotes[uid];
+    const ch=P.char({fur:fur||0x3b82f6,hat:hat||0,hatCol:0xfacc15,lava:false});
+    const tg=P.tag(String(name||"Игрок").slice(0,16),false);tg.position.y=2.35;ch.root.add(tg);
+    ch.root.position.copy(C.pl.pos);C.sc.add(ch.root);
+    const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null};
+    C.remotes[uid]=r;return r;
+  },
+  mpUpdatePlayer(uid,d){const r=C.remotes[uid];if(!r||!d)return;r.t.x=+d.x||0;r.t.y=+d.y||0;r.t.z=+d.z||0;r.t.yaw=+d.yaw||0;
+    if(Math.hypot(r.t.x-r.root.position.x,r.t.z-r.root.position.z)>25)r.root.position.set(r.t.x,r.t.y,r.t.z);},
+  mpRemovePlayer(uid){const r=C.remotes[uid];if(!r)return;if(C.sc)C.sc.remove(r.root);delete C.remotes[uid];},
+  mpPlayers(){return Object.keys(C.remotes);},
+  mpSelf(){return {x:+C.pl.pos.x.toFixed(2),y:+C.pl.pos.y.toFixed(2),z:+C.pl.pos.z.toFixed(2),yaw:+C.pl.yaw.toFixed(3)};},
+  mpGetBots(){return C.bots.map(b=>[+b.pos.x.toFixed(1),+b.pos.y.toFixed(1),+b.pos.z.toFixed(1),+b.ang.toFixed(2),b.cd>0?1:0]);},
+  mpSetBots(arr){if(!C.mpClient||!Array.isArray(arr))return;for(let i=0;i<arr.length&&i<C.bots.length;i++){const a=arr[i],b=C.bots[i];if(!a)continue;b.net={x:+a[0],y:+a[1],z:+a[2],a:+a[3]};const st=+a[4]>0;if(st&&b.cd<=0)b.cd=b.stun;if(!st&&b.cd>0)b.cd=0;if(!b.netInit){b.netInit=true;b.pos.set(b.net.x,b.net.y,b.net.z);}}},
+  mpStunBot(i){const b=C.bots[i];if(!b)return;b.cd=b.stun;b.tm=0;},
+  mpTagged(byName){C.pl.cd=.8;toast(`😵 Тебя затегал ${byName}!`,true);if(C.hud){const f=document.createElement("div");f.style.cssText="position:absolute;inset:0;background:rgba(239,68,68,.35);pointer-events:none;transition:opacity .6s;";C.hud.appendChild(f);setTimeout(()=>{f.style.opacity="0";setTimeout(()=>f.remove(),650);},80);}},
+  mpToast(m,big){toast(m,big);},
+  get mode(){return C.mode;},
   get _debug(){return C;},
   get _BOUND(){return BOUND;},
   _step(e,dt,isPl){return stepPhys(e,dt,isPl);},
@@ -993,6 +1037,7 @@ const API={
     window.removeEventListener("gamesettingschange",onSettingsChanged);
     if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
     if(C.touch)setOrientation("portrait");C.touchEl=null;C.tmove={x:0,y:0};
+    if(C.mp&&C.mp.onStop)try{C.mp.onStop();}catch(e){}C.mp=null;C.remotes={};C.mpClient=false;C.mpOpt=null;
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
     C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
     if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
