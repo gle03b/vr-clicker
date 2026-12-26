@@ -165,9 +165,9 @@
   ];
 
   const MAPS = [
-    { id: "forest_easy", mapId: "forest_1", diff: "easy", name: "🌲 Forest — Лёгкая", desc: "Бесплатно • Награды ×1", price: 0, mult: 1 },
+    { id: "forest_easy", mapId: "forest_1", diff: "easy", name: "🌲 Forest — Лёгкая", desc: "Бесплатно • Медленные боты • Награды ×1", price: 0, mult: 1 },
     { id: "forest_med", mapId: "forest_1", diff: "medium", name: "🌲 Forest — Средняя", desc: "Быстрые боты • Награды ×3", price: 100e6, mult: 3 },
-    { id: "forest_2", mapId: "forest_2", diff: "forest2", name: "🔥 Forest 2.0 (1000×1000)", desc: "Награды ×2.5 + Боссы tapo4ek и sane4ek (баланс ×1.5!)", price: 1e9, mult: 2.5 },
+    { id: "forest_2", mapId: "forest_2", diff: "forest2", name: "🔥 Forest 2.0 (1000×1000)", desc: "Награды ×2.5 + Боссы tapo4ek и sane4ek (тег босса = +весь баланс ×2!)", price: 1e9, mult: 2.5 },
     { id: "forest_hard", mapId: "forest_1", diff: "hard", name: "💀 Forest — Сложная", desc: "Хардкор паркур-боты • Награды ×15", price: 10e9, mult: 15 }
   ];
 
@@ -212,6 +212,12 @@
     const lvl = Math.min(100, Math.max(1, s.gtagTagLevel || 1));
     const cos = COSMETICS[s.equippedCosmetic] || COSMETICS[0];
     return 250 * Math.pow(1.425, lvl - 1) * cos.mult;
+  };
+
+  // Полный доход за один тег в ГТаг 3D: бонус за тег (уровень + скин) + 5× доход за клик (шлем и все улучшения)
+  window.getGTagTagReward = function () {
+    const { cpc } = getStats();
+    return window.getGTagBaseReward() + cpc * 5;
   };
 
   function getTagUpgradePrice(lvl) {
@@ -280,13 +286,13 @@
       const lvl = s.gtagTagLevel || 1;
       const isMax = lvl >= 100;
       const price = getTagUpgradePrice(lvl);
-      const curReward = window.getGTagBaseReward();
+      const curReward = window.getGTagTagReward();
 
       box.innerHTML = `
         <div class="item-card">
           <div class="item-info">
             <h4>🦍 Бонус за тег (Ур. ${lvl}/100)</h4>
-            <p>Текущий доход за тег по ЛКМ: <b>$${formatNumber(curReward)}</b> (до Qa!)</p>
+            <p>Доход за тег по ЛКМ: <b>$${formatNumber(curReward)}</b> (бонус за тег + 5× доход за клик; на аренах умножается ×1 / ×3 / ×15)</p>
           </div>
           ${isMax
             ? `<button class="buy-btn owned">МАКС</button>`
@@ -296,7 +302,7 @@
         <div class="item-card">
           <div class="item-info">
             <h4>🌲 Арены ГТаг 3D</h4>
-            <p>Выбирай Forest или Forest 2.0 (1000×1000) с боссами tapo4ek и sane4ek</p>
+            <p>Forest (лёгкая бесплатно, средняя и сложная — за деньги) или Forest 2.0 с боссами tapo4ek и sane4ek (тег босса = +весь баланс ×2)</p>
           </div>
           <button class="buy-btn can" data-act="open-maps">Выбрать</button>
         </div>
