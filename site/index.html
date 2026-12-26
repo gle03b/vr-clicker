@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VR Clicker & ГТаг — скачать на ПК и Android</title>
+<meta name="description" content="VR Clicker & ГТаг — кликер про VR-шлемы с 3D-ареной в стиле гтаг. Скачать бесплатно для Windows и Android или играть в браузере.">
+<link rel="icon" href="img/icon.png">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#070b16;--card:#0f172a;--line:#1e293b;--txt:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8;--acc2:#2563eb;--grn:#22c55e}
+  html{scroll-behavior:smooth}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.5;overflow-x:hidden}
+  a{color:var(--acc);text-decoration:none}
+  .wrap{width:min(1100px,92vw);margin:0 auto}
+  header{position:sticky;top:0;z-index:50;background:rgba(7,11,22,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:64px;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:900;font-size:18px;color:#fff}
+  .brand img{width:38px;height:38px;border-radius:10px}
+  .nav a.lnk{color:var(--mut);font-weight:700;font-size:14px;margin-left:18px}
+  .nav a.lnk:hover{color:#fff}
+  .hero{position:relative;padding:70px 0 50px;text-align:center;overflow:hidden}
+  .hero::before{content:"";position:absolute;inset:-200px 0 auto 0;height:600px;background:radial-gradient(ellipse at center,rgba(56,189,248,.28),transparent 60%);pointer-events:none}
+  .hero img.icon{width:140px;height:140px;border-radius:32px;box-shadow:0 0 0 6px rgba(56,189,248,.25),0 30px 80px rgba(56,189,248,.35)}
+  h1{font-size:clamp(34px,6vw,60px);font-weight:900;letter-spacing:-1px;margin-top:22px;color:#fff}
+  h1 span{background:linear-gradient(90deg,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{font-size:clamp(15px,2.2vw,19px);color:var(--mut);max-width:680px;margin:12px auto 0}
+  .ver{display:inline-block;margin-top:14px;padding:6px 14px;border-radius:99px;background:rgba(34,197,94,.15);color:#4ade80;font-weight:800;font-size:13px;border:1px solid rgba(34,197,94,.35)}
+  .btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+  .btn{display:inline-flex;align-items:center;gap:12px;padding:16px 26px;border-radius:16px;font-weight:900;font-size:17px;color:#fff;border:1px solid transparent;transition:transform .08s,box-shadow .2s;position:relative;z-index:1}
+  .btn:active{transform:scale(.97)}
+  .btn .ic{font-size:26px;line-height:1}
+  .btn small{display:block;font-size:12px;font-weight:600;opacity:.85}
+  .btn.pc{background:linear-gradient(135deg,#0ea5e9,#2563eb);box-shadow:0 14px 40px rgba(37,99,235,.4)}
+  .btn.and{background:linear-gradient(135deg,#22c55e,#15803d);box-shadow:0 14px 40px rgba(34,197,94,.35)}
+  .btn.web{background:rgba(255,255,255,.06);border-color:var(--line)}
+  .btn:hover{box-shadow:0 18px 50px rgba(56,189,248,.45)}
+  .note{margin-top:14px;font-size:12px;color:var(--mut)}
+  section{padding:56px 0}
+  h2{font-size:clamp(24px,4vw,34px);font-weight:900;color:#fff;margin-bottom:8px}
+  .sub{color:var(--mut);margin-bottom:26px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+  .card .em{font-size:32px}
+  .card h3{font-size:17px;color:#fff;margin:10px 0 6px}
+  .card p{font-size:14px;color:var(--mut)}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .shots figure{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .shots img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover}
+  .shots figcaption{padding:10px 14px;font-size:13px;color:var(--mut);font-weight:600}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .steps ol{padding-left:20px;font-size:14px;color:var(--txt)}
+  .steps li{margin:6px 0}
+  .steps li b{color:#fff}
+  .chg{border-left:3px solid var(--acc);padding-left:16px;margin-bottom:18px}
+  .chg .v{font-weight:900;color:#fff;font-size:17px}
+  .chg .d{color:var(--mut);font-size:12px;margin-left:8px}
+  .chg ul{padding-left:18px;margin-top:6px;font-size:14px;color:var(--txt)}
+  footer{border-top:1px solid var(--line);padding:28px 0;color:var(--mut);font-size:13px;text-align:center}
+  footer a{margin:0 8px}
+  @media (max-width:640px){.nav a.lnk{display:none}.btn{width:100%;justify-content:center}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand"><img src="img/icon.png" alt="">VR Clicker & ГТаг</div>
+  <nav><a class="lnk" href="#download">Скачать</a><a class="lnk" href="#features">Об игре</a><a class="lnk" href="#install">Установка</a><a class="lnk" href="#changelog">Что нового</a></nav>
+</div></header>
+
+<section class="hero" id="download"><div class="wrap">
+  <img class="icon" src="img/icon.png" alt="VR Clicker">
+  <h1>VR Clicker <span>& ГТаг</span></h1>
+  <p class="tag">Собирай коллекцию VR-шлемов в кликере и врывайся в 3D-арену в стиле гтаг: паркур по деревьям, боты, боссы и матчи с друзьями. Один аккаунт — общий прогресс на ПК и телефоне.</p>
+  <div class="ver" id="ver">Актуальная версия: загрузка…</div>
+  <div class="btns">
+    <a class="btn pc" id="dl-pc" href="https://github.com/gle03b/vr-clicker/releases/latest/download/VRClicker-PC.zip"><span class="ic">🖥</span><span>Скачать для Windows<small>ZIP • распаковать и запустить VRClicker.exe</small></span></a>
+    <a class="btn and" id="dl-and" href="https://github.com/gle03b/vr-clicker/releases/latest/download/VRClicker.apk"><span class="ic">🤖</span><span>Скачать для Android<small>APK • Android 7.0 и новее</small></span></a>
+    <a class="btn web" href="https://gle03b.github.io/vr-clicker/"><span class="ic">🌐</span><span>Играть в браузере<small>без установки</small></span></a>
+  </div>
+  <p class="note">Бесплатно. Игра загружает контент из интернета — обновления карт и магазина приходят сами, скачивать заново нужно только новую версию клиента.</p>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <h2>Что внутри</h2><p class="sub">Кликер + 3D-арена в одной игре</p>
+  <div class="grid">
+    <div class="card"><div class="em">🥽</div><h3>Кликер VR-шлемов</h3><p>От Google Cardboard до Meta Quest 3 и Valve Index. Апгрейды, автокликер, скины.</p></div>
+    <div class="card"><div class="em">🌲</div><h3>ГТаг 3D — Forest</h3><p>Плотный лес с мостами, пнём, лестницами и паркуром. Три сложности, тег ботов за деньги.</p></div>
+    <div class="card"><div class="em">🔥</div><h3>Forest 2.0</h3><p>Огромная сумеречная арена 1000×1000, 1500 деревьев, башня, лава, 20 ботов и боссы — тег босса удваивает баланс.</p></div>
+    <div class="card"><div class="em">👥</div><h3>Мультиплеер с друзьями</h3><p>Создай комнату, скажи код — до 8 игроков в одном лесу. Тегайте ботов и друг друга.</p></div>
+    <div class="card"><div class="em">☁</div><h3>Аккаунт и облако</h3><p>Зарегистрируйся по нику и паролю — прогресс общий на ПК, телефоне и в браузере.</p></div>
+    <div class="card"><div class="em">📱</div><h3>На телефоне</h3><p>Сенсорное управление: джойстик, поворот камеры пальцем, кнопки прыжка и тега.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Скриншоты</h2><p class="sub">Игра выглядит так</p>
+  <div class="shots">
+    <figure><img src="img/shot_forest.jpg" alt="Forest — мосты между деревьями"><figcaption>Forest — мосты и платформы на деревьях</figcaption></figure>
+    <figure><img src="img/shot_overview.jpg" alt="Forest сверху"><figcaption>Forest — каньон целиком</figcaption></figure>
+    <figure><img src="img/shot_forest2.jpg" alt="Forest 2.0"><figcaption>Forest 2.0 — башня, лава, боссы</figcaption></figure>
+    <figure><img src="img/shot_online.jpg" alt="Матч с друзьями"><figcaption>Матч с друзьями и ботами</figcaption></figure>
+    <figure><img src="img/shot_mobile.jpg" alt="Android версия"><figcaption>Android — сенсорное управление</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Установка</h2><p class="sub">Две минуты</p>
+  <div class="steps">
+    <div class="card"><h3>🖥 Windows</h3><ol>
+      <li>Скачай <b>VRClicker-PC.zip</b> и распакуй в любую папку.</li>
+      <li>Запусти <b>VRClicker.exe</b>.</li>
+      <li>Если Windows пишет «Защитник SmartScreen» — нажми <b>«Подробнее» → «Выполнить в любом случае»</b> (игра не подписана сертификатом, это нормально).</li>
+      <li>Нужен интернет: игра загружает контент онлайн.</li></ol></div>
+    <div class="card"><h3>🤖 Android</h3><ol>
+      <li>Скачай <b>VRClicker.apk</b> на телефон.</li>
+      <li>Нажми на файл → <b>«Установить»</b>.</li>
+      <li>Если просит разрешить установку из неизвестных источников — разреши для браузера и вернись.</li>
+      <li>Новая версия ставится поверх старой, прогресс сохраняется.</li></ol></div>
+    <div class="card"><h3>🔄 Обновления</h3><ol>
+      <li>Карты, магазин, баланс — обновляются <b>автоматически</b>.</li>
+      <li>Когда выходит новый клиент, игра покажет баннер <b>«Доступно обновление»</b> на главном экране.</li>
+      <li>Скачай новую версию с этой страницы и установи поверх.</li></ol></div>
+  </div>
+</div></section>
+
+<section id="changelog"><div class="wrap">
+  <h2>Что нового</h2><p class="sub">История версий</p>
+  <div id="chg"><div class="chg"><span class="v">Загрузка…</span></div></div>
+</div></section>
+
+<footer><div class="wrap">
+  © VR Clicker & ГТаг • автор gle03b •
+  <a href="https://github.com/gle03b/vr-clicker">GitHub</a>
+  <a href="https://gle03b.github.io/vr-clicker/">Играть в браузере</a>
+</div></footer>
+
+<script>
+(function(){
+  var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});};
+  fetch("../version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json();}).then(function(v){
+    var ver=document.getElementById("ver");
+    ver.textContent="Актуальная версия: "+(v.pc||"?")+" (Windows) • "+(v.android||v.pc||"?")+" (Android)";
+    var h=(v.history||[]).map(function(e){return '<div class="chg"><span class="v">Версия '+esc(e.version)+'</span><span class="d">'+esc(e.date||"")+'</span><ul>'+(e.items||[]).map(function(i){return "<li>"+esc(i)+"</li>";}).join("")+"</ul></div>";}).join("");
+    document.getElementById("chg").innerHTML=h||'<div class="chg"><span class="v">'+esc(v.notes||"")+'</span></div>';
+  }).catch(function(){document.getElementById("ver").textContent="Актуальная версия: 1.1";document.getElementById("chg").innerHTML='<div class="chg"><span class="v">Версия 1.1</span><ul><li>Аккаунты, облако, мультиплеер, новые карты, Android</li></ul></div>';});
+})();
+</script>
+</body>
+</html>
