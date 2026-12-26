@@ -608,7 +608,7 @@ function finalizeCols(){
   }
   C.grid=grid;
 }
-const EMPTY=[];
+const EMPTY=[];const STAM_MAX=1.3; // секунд карабкания/бега по стене
 function colsNear(p){if(!C.grid)return C.col;return C.grid.get(Math.floor(p.x/GS)*100000+Math.floor(p.z/GS))||EMPTY;}
 function inGap(c,a){if(c.g0===undefined)return false;let x=a;while(x<0)x+=Math.PI*2;while(x>=Math.PI*2)x-=Math.PI*2;return x>c.g0&&x<c.g1;}
 function stepPhys(e,dt,isPl){
@@ -620,14 +620,14 @@ function stepPhys(e,dt,isPl){
   for(let L=colsNear(p),i=0;i<L.length;i++){
     const c=L[i];if(!yOv(c))continue;
     if(c.t==="box"){
-      if(p.z+r>c.z0&&p.z-r<c.z1&&p.x+r>c.x0&&p.x-r<c.x1){p.x=v.x>0?c.x0-r:c.x1+r;v.x=0;if(c.cl)wall=c;}
+      if(p.z+r>c.z0&&p.z-r<c.z1&&p.x+r>c.x0&&p.x-r<c.x1){const sgn=v.x>0?-1:1;p.x=v.x>0?c.x0-r:c.x1+r;v.x=0;if(c.cl){wall=c;e.wn={x:sgn,z:0};}}
     }else if(c.t==="cyl"){
       const dx=p.x-c.x,dz=p.z-c.z,ds=Math.hypot(dx,dz),md=c.r+r;
-      if(ds<md&&ds>.0001){p.x=c.x+(dx/ds)*md;p.z=c.z+(dz/ds)*md;if(c.cl)wall=c;}
+      if(ds<md&&ds>.0001){p.x=c.x+(dx/ds)*md;p.z=c.z+(dz/ds)*md;if(c.cl){wall=c;e.wn={x:dx/ds,z:dz/ds};}}
     }else if(c.t==="ring"){
       const dx=p.x-c.x,dz=p.z-c.z,ds=Math.hypot(dx,dz);
       if(ds>c.r0-r&&ds<c.r1+r&&ds>.0001&&!inGap(c,Math.atan2(dz,dx))){
-        const mid=(c.r0+c.r1)*.5,nd=ds<mid?c.r0-r:c.r1+r;p.x=c.x+(dx/ds)*nd;p.z=c.z+(dz/ds)*nd;if(c.cl)wall=c;
+        const mid=(c.r0+c.r1)*.5,nd=ds<mid?c.r0-r:c.r1+r,sg=ds<mid?-1:1;p.x=c.x+(dx/ds)*nd;p.z=c.z+(dz/ds)*nd;if(c.cl){wall=c;e.wn={x:dx/ds*sg,z:dz/ds*sg};}
       }
     }
   }
@@ -635,7 +635,7 @@ function stepPhys(e,dt,isPl){
   p.z+=v.z*dt;
   for(let L=colsNear(p),i=0;i<L.length;i++){
     const c=L[i];if(c.t!=="box"||!yOv(c))continue;
-    if(p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1){p.z=v.z>0?c.z0-r:c.z1+r;v.z=0;if(c.cl)wall=c;}
+    if(p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1){const sgn=v.z>0?-1:1;p.z=v.z>0?c.z0-r:c.z1+r;v.z=0;if(c.cl){wall=c;e.wn={x:0,z:sgn};}}
   }
   // --- Граница арены (каньон — по тем же плоским сегментам, что нарисованы) ---
   if(C.bound){
@@ -724,8 +724,8 @@ function onLMB(){
   for(const uid in C.remotes){const r=C.remotes[uid];if(r.cd>0)continue;const d=canHit(r.root.position,4.2);if(d<0)continue;if(d<best){best=d;hit=null;hitP=r;}}
   C.pl.cd=.3;
   if(hitP){
-    hitP.cd=3;const e=tagReward();giveMoney(e);
-    toast(`ТЕГ: ${hitP.name}! +$${fmt(e)}`);
+    hitP.cd=3;const stP=state();if(stP){stP.totalGTagTags=(stP.totalGTagTags||0)+1;if(typeof g.saveGame==="function")try{g.saveGame();}catch(err){}}
+    toast(`ТЕГ: ${hitP.name}! (за игроков деньги не даются)`);
     if(C.mp&&C.mp.onTagPlayer)try{C.mp.onTagPlayer(hitP.uid,hitP.name);}catch(err){}
     return;
   }
@@ -862,7 +862,7 @@ function buildPauseMenu(box){
         <button id="gt-settings" style="padding:${T?10:14}px;border:1px solid #cbd5e1;border-radius:14px;background:#f8fafc;color:#0f172a;font-weight:800;font-size:${T?14:16}px;cursor:pointer;">⚙ Настройки</button>
         <button id="gt-exit" style="padding:${T?10:14}px;border:none;border-radius:14px;background:#dc2626;color:#fff;font-weight:800;font-size:${T?14:16}px;cursor:pointer;">⏏ Выйти в главное меню</button>
       </div>
-      <div style="margin-top:${T?8:14}px;font-size:12px;color:#94a3b8;">${T?"Джойстик — бег • правая часть экрана — поворот камеры • тап по экрану или ТЕГ — тег • ПРЫЖОК (у стены — отскок)":"WASD — бег • Пробел — прыжок (у стены — отскок) • ЛКМ — тег • ESC — меню"}</div>
+      <div style="margin-top:${T?8:14}px;font-size:12px;color:#94a3b8;">${T?"Джойстик — бег • правая часть экрана — поворот камеры • тап по экрану или ТЕГ — тег • ПРЫЖОК (у стены — отскок) • беги В стену — карабкаешься, ВДОЛЬ стены — wall run":"WASD — бег • Пробел — прыжок (у стены — отскок) • беги В стену — карабкаешься (wall climb), ВДОЛЬ — wall run • ЛКМ — тег • ESC — меню"}</div>
     </div>`;
   box.appendChild(el);
   el.querySelector("#gt-resume").onclick=()=>setPaused(false);
@@ -890,10 +890,32 @@ function loop(){
     let mf=(C.keys["KeyW"]?1:0)-(C.keys["KeyS"]?1:0),mr=(C.keys["KeyD"]?1:0)-(C.keys["KeyA"]?1:0);
     if(C.tmove.x||C.tmove.y){mf-=C.tmove.y;mr+=C.tmove.x;}
     const dir=new THREE.Vector3(-Math.sin(C.pl.yaw)*mf+Math.cos(C.pl.yaw)*mr,0,-Math.cos(C.pl.yaw)*mf-Math.sin(C.pl.yaw)*mr);
-    if(dir.lengthSq()>0){const amp=Math.min(1,dir.length());dir.normalize();C.pl.vel.x=dir.x*20*amp;C.pl.vel.z=dir.z*20*amp;}else{C.pl.vel.x=0;C.pl.vel.z=0;}
-    if(C.keys["Space"]&&C.pl.gnd){C.pl.vel.y=14.5;C.pl.gnd=false;C.keys["Space"]=false;}
-    const wall=stepPhys(C.pl,dt,true);
-    if(wall&&wall!==BOUND&&wall!==C.pl.lastWall&&C.keys["Space"]&&!C.pl.gnd){C.pl.vel.y=11.5;C.pl.lastWall=wall;C.keys["Space"]=false;}
+    const PL=C.pl;if(!PL.imp)PL.imp={x:0,z:0};if(PL.stam===undefined)PL.stam=STAM_MAX;
+    const hasDir=dir.lengthSq()>0;
+    if(hasDir){const amp=Math.min(1,dir.length());dir.normalize();PL.vel.x=dir.x*20*amp;PL.vel.z=dir.z*20*amp;}else{PL.vel.x=0;PL.vel.z=0;}
+    // импульс (отскок от стены) затухает сам
+    const dk=Math.exp(-3.5*dt);PL.imp.x*=dk;PL.imp.z*=dk;if(Math.abs(PL.imp.x)<.05)PL.imp.x=0;if(Math.abs(PL.imp.z)<.05)PL.imp.z=0;
+    PL.vel.x+=PL.imp.x;PL.vel.z+=PL.imp.z;
+    if(C.keys["Space"]&&PL.gnd){PL.vel.y=14.5;PL.gnd=false;C.keys["Space"]=false;}
+    const wasClimb=PL.climb;PL.climb=0;
+    const wall=stepPhys(PL,dt,true);
+    if(PL.gnd){PL.stam=STAM_MAX;}
+    if(wall&&wall!==BOUND&&!PL.gnd){
+      const n=PL.wn||{x:0,z:0};
+      // отскок от стены (Пробел / ПРЫЖОК у стены): вверх + от стены
+      if(C.keys["Space"]&&wall!==PL.lastWall){PL.vel.y=11.5;PL.lastWall=wall;C.keys["Space"]=false;PL.imp.x=n.x*9;PL.imp.z=n.z*9;PL.stam=Math.max(PL.stam,STAM_MAX*.5);}
+      else if(hasDir&&PL.stam>0){
+        const into=-(dir.x*n.x+dir.z*n.z);                 // >0 — бежим В стену
+        const hs=Math.hypot(PL.vel.x,PL.vel.z);            // скорость ВДОЛЬ стены (после столкновения)
+        if(into>.55){ // WALL CLIMB — карабкаемся вверх, пока есть «силы»
+          PL.vel.y=Math.max(PL.vel.y,6.8);PL.stam-=dt;PL.climb=1;
+        }else if(hs>8&&PL.stam>0){ // WALL RUN — бежим вдоль стены, почти не падаем
+          if(PL.vel.y<0)PL.vel.y=Math.max(PL.vel.y*.4,-1.0);
+          PL.stam-=dt*.7;PL.climb=2;
+        }
+      }
+    }
+    if(C.stamEl){const f=Math.max(0,PL.stam/STAM_MAX);C.stamEl.style.width=(f*100).toFixed(0)+"%";C.stamEl.parentNode.style.opacity=(f<.999||PL.climb)?"1":"0";}
 
     if(C.pl.cd>0)C.pl.cd-=dt;if(C.pl.sw>0)C.pl.sw-=dt;
     if(C.pl.la&&C.pl.ra){
@@ -979,7 +1001,7 @@ const API={
     const ren=new THREE.WebGLRenderer({antialias:settings().quality!=="low"});ren.setSize(window.innerWidth,window.innerHeight);
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
     const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
-    C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;
+    C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
     finalizeCols();buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
     const D=diffOf(C.diff);
@@ -1015,7 +1037,7 @@ const API={
     const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null};
     C.remotes[uid]=r;return r;
   },
-  mpUpdatePlayer(uid,d){const r=C.remotes[uid];if(!r||!d)return;r.t.x=+d.x||0;r.t.y=+d.y||0;r.t.z=+d.z||0;r.t.yaw=+d.yaw||0;
+  mpUpdatePlayer(uid,d){const r=C.remotes[uid];if(!r||!d)return;r.t.x=+d.x||0;r.t.y=+d.y||0;r.t.z=+d.z||0;r.t.yaw=(+d.yaw||0)+Math.PI;
     if(Math.hypot(r.t.x-r.root.position.x,r.t.z-r.root.position.z)>25)r.root.position.set(r.t.x,r.t.y,r.t.z);},
   mpRemovePlayer(uid){const r=C.remotes[uid];if(!r)return;if(C.sc)C.sc.remove(r.root);delete C.remotes[uid];},
   mpPlayers(){return Object.keys(C.remotes);},
