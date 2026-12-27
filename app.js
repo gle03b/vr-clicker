@@ -152,7 +152,8 @@
     { name: "Frost Quest Snow Edition", desc: "Лимитка ивента: ×1.5 к лучшему шлему", price: 0, griss: 150, gmult: 1.5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#7dd3fc", "#0c4a6e") },
     { name: "Aurora Vision Polar", desc: "Лимитка ивента: ×2.5 к лучшему шлему", price: 0, griss: 600, gmult: 2.5, cpc: 0, cps: 0, svg: makeVRModelSVG("cameras", "#a7f3d0", "#064e3b") },
     { name: "Ded Moroz Ultra VR", desc: "Лимитка ивента: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
-    { name: "Midnight Chimes XR", desc: "Лимитка ивента: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") }
+    { name: "Midnight Chimes XR", desc: "Лимитка ивента: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") },
+    { name: "Champion Snow VR", desc: "🏆 Приз топ-10 ивента: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") }
   ];
 
   const UPGRADES = [
@@ -229,7 +230,8 @@
       cpc += u.cpcAdd * lvl;
       cps += u.cpsAdd * lvl;
     });
-    return { cpc, cps, headset: h };
+    const pm = 1 + 0.25 * (s.prestige || 0); // престиж: +25% за уровень
+    return { cpc: cpc * pm, cps: cps * pm, headset: h };
   }
 
   window.getGTagBaseReward = function () {
@@ -286,6 +288,7 @@
     if (activeTab === "headsets") {
       box.innerHTML = HEADSETS.map((h, i) => {
         const owned = s.ownedHeadsets.includes(i);
+        if (h.prize && !owned) return ""; // приз виден только тем, кто его получил
         const eq = s.equippedHeadset === i;
         let btnHtml = "";
         if (eq) btnHtml = `<button class="buy-btn owned">Надето</button>`;

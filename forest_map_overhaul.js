@@ -543,6 +543,44 @@ function buildForest2(sc,col,dyn){
 /* ================================================================
    Руки от первого лица
    ================================================================ */
+function buildNY(sc,col,dyn){
+  const md=buildForest1(sc,col,dyn);
+  // зимняя атмосфера: светлое небо, снег на земле, снегопад
+  sc.background=new THREE.Color(0xdbeafe);sc.fog=new THREE.FogExp2(0xe0ecf8,.0035);
+  sc.add(new THREE.HemisphereLight(0xf0f9ff,0x9bb7c9,.55));
+  const snowM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+  for(let i=0;i<40;i++){const a=rnd()*6.28,d=10+rnd()*90;const s=new THREE.Mesh(new THREE.CircleGeometry(3+rnd()*6,12),snowM);s.rotation.x=-Math.PI*.5;s.position.set(Math.cos(a)*d,.04,Math.sin(a)*d);sc.add(s);}
+  const N=260,pp=new Float32Array(N*3);for(let i=0;i<N;i++){pp[i*3]=(rnd()-.5)*120;pp[i*3+1]=rnd()*40;pp[i*3+2]=(rnd()-.5)*120;}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+  sc.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.35,transparent:true,opacity:.9})));
+  dyn.push({up(dt){const a=sg.attributes.position;for(let i=0;i<N;i++){let y=a.getY(i)-dt*2.2;if(y<0)y=40;a.setY(i,y);}a.needsUpdate=true;}});
+  // ёлка в центре
+  const tree=new THREE.Group();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.6,.8,3,8),new THREE.MeshStandardMaterial({color:0x6b4423}));trunk.position.y=1.5;tree.add(trunk);
+  const greenM=new THREE.MeshStandardMaterial({color:0x166534,roughness:.8,flatShading:true});
+  [[7,3.5,2.8],[5.5,3.4,5.2],[4,3.2,7.4],[2.4,2.8,9.4]].forEach(([r,h,y])=>{const c=new THREE.Mesh(new THREE.ConeGeometry(r,h,10),greenM);c.position.y=y;tree.add(c);});
+  const star=new THREE.Mesh(new THREE.OctahedronGeometry(.7),new THREE.MeshStandardMaterial({color:0xfde047,emissive:0xfacc15,emissiveIntensity:.9}));star.position.y=11.4;tree.add(star);
+  const ballCols=[0xef4444,0xfbbf24,0x3b82f6,0xf8fafc];
+  for(let i=0;i<26;i++){const a=i*2.4,y=2+(i/26)*7.6,r=(1-i/26)*4.2+.6;const c=ballCols[i%4];const b=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.35}));b.position.set(Math.cos(a)*r,y,Math.sin(a)*r);tree.add(b);}
+  tree.position.set(0,0,-26);sc.add(tree);
+  // гирлянды: мигающие огоньки по кривым
+  const lightCols=[0xff4d4d,0xffd166,0x4dd2ff,0x7dff8a,0xff7ad9];
+  const bulbs=[];
+  for(let k=0;k<7;k++){
+    const pts=[];const a0=rnd()*6.28,d0=8+rnd()*30;
+    for(let j=0;j<=4;j++){const a=a0+j*.5,d=d0+(j%2?4:0);pts.push(new THREE.Vector3(Math.cos(a)*d,5+Math.sin(j*1.3)*1.2,Math.sin(a)*d));}
+    const curve=new THREE.CatmullRomCurve3(pts);
+    for(let i=0;i<=24;i++){const p=curve.getPoint(i/24);const c=lightCols[(i+k)%lightCols.length];
+      const m=new THREE.MeshBasicMaterial({color:c});const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,6,5),m);bulb.position.copy(p);sc.add(bulb);
+      bulbs.push({m,c,ph:i*.7+k});}
+  }
+  dyn.push({up(dt,el){for(const b of bulbs){b.m.color.setHex(Math.sin(el*3+b.ph)>-.2?b.c:0x334155);}}});
+  // подарки
+  const giftCols=[0xdc2626,0x2563eb,0x16a34a,0xfbbf24];
+  for(let i=0;i<10;i++){const a=rnd()*6.28,d=6+rnd()*6;const gm=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),new THREE.MeshStandardMaterial({color:giftCols[i%4]}));gm.position.set(Math.cos(a)*d,.6,Math.sin(a)*d-4);gm.rotation.y=rnd()*3;sc.add(gm);}
+  return md;
+}
+
 function buildFPHands(cam){
   const rig=new THREE.Group(),mat=new THREE.MeshStandardMaterial({map:P.tex("fur",0x26282c),roughness:.75,flatShading:true});
   const mk=s=>{
@@ -1116,7 +1154,7 @@ const API={
     if(C.run)this.stop();
     const opt=typeof o==="string"?{mode:o}:(o||{});
     const key=String(opt.mode||opt.map||opt.mapId||"forest").toLowerCase();
-    C.mode=key.includes("2")?"forest2":"forest";
+    C.mode=key.includes("ny")?"ny":(key.includes("2")?"forest2":"forest");
     C.diff=C.mode==="forest2"?"forest2":String(opt.difficulty||opt.diff||"easy").toLowerCase();
     if(!DIFF[C.diff])C.diff="easy";
     C.rewardMult=Number(opt.rewardMult||opt.mult)||(C.mode==="forest2"?2.5:1);
@@ -1130,10 +1168,10 @@ const API={
     const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1500);sc.add(cam);
     const ren=new THREE.WebGLRenderer({antialias:settings().quality==="high",powerPreference:"high-performance",precision:settings().quality==="low"?"mediump":"highp"});ren.setSize(window.innerWidth,window.innerHeight);
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
-    const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
+    const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):C.mode==="ny"?buildNY(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
-    if(g.VRSound)g.VRSound.music(C.mode==="forest2"?"forest2":"forest");
+    if(g.VRSound)g.VRSound.music(C.mode==="ny"?"ny":(C.mode==="forest2"?"forest2":"forest"));
     finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(lmLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";

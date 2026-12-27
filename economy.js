@@ -162,8 +162,9 @@
     }).join("");
     const body = modal.querySelector("#econ-body");
     body.innerHTML = bonusHtml + `<div style="font-weight:900;margin:6px 0;">📋 Задания на сегодня</div>${qHtml}
-      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">Задания обновляются каждые сутки в полночь по твоему времени.</div>`;
+      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">Задания обновляются каждые сутки в полночь по твоему времени.</div>${prestigeHtml()}`;
     const bb = body.querySelector("[data-bonus]"); if (bb) bb.onclick = claimBonus;
+    const pb = body.querySelector("[data-prestige]"); if (pb) pb.onclick = doPrestige;
     body.querySelectorAll("[data-q]").forEach(x => x.onclick = () => claimQuest(+x.getAttribute("data-q")));
   }
   function ensureButton() {
@@ -186,11 +187,60 @@
     return btn;
   }
 
+  /* ---------- престиж ---------- */
+  const PRESTIGE_BASE = 1e9; // первый престиж: максимум $1 млрд, дальше ×1000 за уровень
+  function prestigeNeed() { return PRESTIGE_BASE * Math.pow(1000, S().prestige || 0); }
+  function prestigeCanDo() { return ((S().stats && S().stats.maxMoney) || 0) >= prestigeNeed(); }
+  function doPrestige() {
+    if (!prestigeCanDo()) return;
+    if (!confirm("Престиж: сбросить деньги, обычные шлемы, улучшения и уровень тега ради +25% дохода навсегда? Ачивки, грисси и лимитки сохранятся.")) return;
+    const s = S();
+    s.prestige = (s.prestige || 0) + 1;
+    s.money = 0;
+    s.ownedHeadsets = (s.ownedHeadsets || []).filter(i => i >= 26); // лимитки и призы остаются
+    if (!s.ownedHeadsets.includes(0)) s.ownedHeadsets.unshift(0);
+    s.equippedHeadset = 0; s.upgradeLevels = {}; s.gtagTagLevel = 1;
+    sound("ach"); toast("⭐ Престиж " + s.prestige + "! Доход +" + (25 * s.prestige) + "%", "#7c3aed");
+    save(); refresh(); render();
+  }
+  function prestigeHtml() {
+    const s = S(), p = s.prestige || 0, need = prestigeNeed(), cur = (s.stats && s.stats.maxMoney) || 0, ok = cur >= need;
+    return `<div style="border:2px solid #7c3aed;border-radius:14px;padding:12px;margin-top:12px;">
+      <div style="font-weight:900;">⭐ Престиж${p ? " · уровень " + p : ""}</div>
+      <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Сброс денег, обычных шлемов, улучшений и уровня тега → доход +${25 * (p + 1)}% (сейчас +${25 * p}%). Ачивки, грисси и лимитки сохраняются.</div>
+      <div style="font-size:12px;margin-bottom:8px;">Нужно накопить за одну жизнь: <b>$${fmt(need)}</b>. Твой максимум: $${fmt(cur)}</div>
+      ${ok ? `<button data-prestige style="width:100%;border:none;border-radius:12px;padding:10px;font-weight:900;background:#7c3aed;color:#fff;cursor:pointer;">Сделать престиж</button>`
+           : `<div style="font-size:12px;color:#94a3b8;">Пока недоступно</div>`}</div>`;
+  }
+
+  /* ---------- призы ивента: список победителей в базе (prizes/<uid>), выдаёт владелец базы вручную ---------- */
+  let prizeDone = false;
+  function checkPrize() {
+    if (prizeDone) return;
+    const u = g.VROnline && g.VROnline.user, db = g.VROnline && g.VROnline.db;
+    if (!u || !db || !g.VRShop) return;
+    prizeDone = true;
+    db.ref("prizes/" + u.uid).once("value").then(snap => {
+      const p = snap.val(); const s = S();
+      if (!p || s.prizeGot) return;
+      const idx = g.VRShop.HEADSETS.findIndex(h => h.prize);
+      if (idx < 0) return;
+      if (!s.ownedHeadsets.includes(idx)) s.ownedHeadsets.push(idx);
+      s.prizeGot = true; save(); refresh();
+      sound("ach");
+      showModal("🏆 Призовой шлем ивента!", `<div style="font-size:15px;">Ты в топ-${p.place || 10} по грисси за новогодний ивент!</div>
+        <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">Champion Snow VR</div>
+        <div style="font-size:12px;color:#64748b;">Шлем уже в твоём магазине (вкладка «Шлемы»). ×3 к доходу лучшего обычного шлема.</div>`);
+    }).catch(() => { prizeDone = false; });
+  }
+
   /* ---------- таймеры ---------- */
   function boot() {
     ensureButton(); ensureQuests();
     setTimeout(offlineOnLoad, 1200);
     setInterval(tagWatch, 2000);
+    setTimeout(checkPrize, 2500);
+    setInterval(checkPrize, 5000);
     setInterval(() => { // голосовой чат: минуты в войсе
       if (g.VRVoice && g.VRVoice.peers && g.VRVoice.peers.length) { daily().voiceMin = (daily().voiceMin || 0) + 1; }
     }, 60000);
@@ -201,5 +251,5 @@
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", () => setTimeout(boot, 1500));
   else setTimeout(boot, 1500);
 
-  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
+  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, doPrestige, prestigeNeed, checkPrize, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
 })(window);

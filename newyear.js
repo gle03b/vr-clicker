@@ -288,10 +288,15 @@
   /* ---------- Меню выбора сложности ---------- */
   function renderMenu() {
     const box = root.querySelector("#ny-quiz"); if (!box) return;
+    if (g.VREcon && !g.VREcon.eventActive()) { box.innerHTML = `<h3>🎄 Ивент завершён</h3><div class="ny-muted">Ивент закончился 8 января 2027. Спасибо за участие! Призы топ-10 выдаются отдельно.</div>`; say("Ивент закончился, до встречи в следующем году! 🎄"); return; }
     box.innerHTML = `<h3>🧩 Выбери сложность</h3>
       <div class="ny-muted" style="margin-bottom:10px;">Верный ответ — grissi. Неверный ответ или не успел — <b>минус ${Math.round(PENALTY * 100)}% от баланса grissi</b> (если баланс ≥ 50; в минус не уходит). 3 верных подряд — награда ×2, 6 подряд — ×3.</div>
       <div class="ny-diffs">${Object.keys(DIFF).map((k) => `<button class="ny-diff" data-d="${k}" style="background:${DIFF[k].color}">${DIFF[k].label}<small>${DIFF[k].time} сек • +${DIFF[k].reward} ${plural(DIFF[k].reward)}</small></button>`).join("")}</div>`;
     box.querySelectorAll(".ny-diff").forEach((b) => (b.onclick = () => startQuiz(b.getAttribute("data-d"))));
+    const fw = document.createElement("div"); fw.style.cssText = "margin-top:12px;";
+    fw.innerHTML = `<button class="ny-btn" id="ny-forest" style="background:linear-gradient(135deg,#dc2626,#16a34a);color:#fff;width:100%;">🌲 Новогодний лес (3D): ёлка, гирлянды, подарки</button>`;
+    box.appendChild(fw);
+    fw.querySelector("#ny-forest").onclick = () => { close(); if (g.ForestOverhaul) g.ForestOverhaul.start({ mode: "forest_ny", difficulty: "easy", rewardMult: 1 }); };
     say("Выбирай сложность — чем сложнее, тем больше grissi! 🎄");
   }
 
@@ -372,6 +377,7 @@
     }).join("");
     box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => {
       const i = Number(b.getAttribute("data-buy")), h = H[i]; if (!h || griss() < h.griss) return;
+      if (g.VREcon && !g.VREcon.eventActive()) { say("Ивент закончился — лимитки больше не продаются."); return; }
       if (!confirm(`Купить «${h.name}» за ${h.griss} grissi?`)) return;
       s.ownedHeadsets.push(i); s.equippedHeadset = i; setGriss(griss() - h.griss); if (g.VRSound) g.VRSound.play("buy"); say("Поздравляю с покупкой! 🎁 Теперь ты в лимитке!"); if (three) three.react(true);
       try { g.VRShop.renderTab(); } catch (e) {}

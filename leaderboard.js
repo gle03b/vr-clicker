@@ -5,7 +5,8 @@
     { id: "money", icon: "💰", t: "Деньги", val: r => "$" + (r.moneyStr || fmt(r.money || 0)) },
     { id: "tags", icon: "🦍", t: "Теги", val: r => (r.tags || 0) + " тегов" },
     { id: "best", icon: "🎄", t: "Серия ивента", val: r => (r.best || 0) + " подряд" },
-    { id: "ach", icon: "🏆", t: "Ачивки", val: r => (r.ach || 0) + " шт." }
+    { id: "ach", icon: "🏆", t: "Ачивки", val: r => (r.ach || 0) + " шт." },
+    { id: "griss", icon: "🎩", t: "Грисси", val: r => (r.griss || 0) + " грисси" }
   ];
   let cat = "money", lastSent = "", timer = null, cache = {}, cacheT = {};
   const fmt = n => (typeof g.formatNumber === "function" ? g.formatNumber(n) : String(Math.round(n)));
@@ -55,7 +56,7 @@
         <div style="font-size:22px;font-weight:900;">📊 Таблица лидеров</div>
         <div style="font-size:12px;color:#64748b;">Топ-50 игроков • обновляется каждые ~30 сек</div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;">${CATS.map(c => `<button data-lb="${c.id}" style="border:1px solid ${c.id === cat ? "#0284c7" : "#e2e8f0"};background:${c.id === cat ? "#0284c7" : "#fff"};color:${c.id === cat ? "#fff" : "#475569"};border-radius:10px;padding:7px 2px;font-weight:800;font-size:11px;cursor:pointer;">${c.icon} ${c.t}</button>`).join("")}</div>`;
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px;">${CATS.map(c => `<button data-lb="${c.id}" style="border:1px solid ${c.id === cat ? "#0284c7" : "#e2e8f0"};background:${c.id === cat ? "#0284c7" : "#fff"};color:${c.id === cat ? "#fff" : "#475569"};border-radius:10px;padding:7px 2px;font-weight:800;font-size:11px;cursor:pointer;">${c.icon} ${c.t}</button>`).join("")}</div>`;
     if (!O() || !O().configured) { box.innerHTML = head + `<div style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Онлайн не настроен.</div>`; return; }
     if (!ready()) { box.innerHTML = head + `<div style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Войди в аккаунт (кнопка 👤 вверху), чтобы попасть в таблицу лидеров и увидеть других игроков.<br><br><button data-lb-auth style="border:none;background:#0284c7;color:#fff;border-radius:12px;padding:10px 18px;font-weight:900;cursor:pointer;">👤 Войти</button></div>`; bind(box); return; }
     box.innerHTML = head + `<div id="lb-list" style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Загрузка…</div>`;
