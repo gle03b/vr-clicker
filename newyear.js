@@ -80,7 +80,7 @@
   const save = () => { try { g.saveGame && g.saveGame(); } catch (e) {} try { g.updateUI && g.updateUI(); } catch (e) {} };
   const griss = () => Math.max(0, Math.floor(Number(S().griss) || 0));
   const setGriss = (v) => { S().griss = Math.max(0, Math.floor(v)); save(); refreshBalance(); };
-  const plural = (n) => (n % 10 === 1 && n % 100 !== 11 ? "griss" : "grissi");
+  const plural = (n) => "грисси";
   const isTouch = () => { try { return (navigator.maxTouchPoints > 0 || "ontouchstart" in window) && matchMedia("(pointer:coarse)").matches; } catch (e) { return false; } };
 
   let root = null, three = null, quiz = null, usedIdx = {};
@@ -240,11 +240,11 @@
     root.innerHTML = `
       <div class="ny-top">
         <button class="ny-back" id="ny-back">← В главное меню</button>
-        <div class="ny-title">🎄 Новогодний ивент<span class="long">: загадки от Гориллы</span></div>
-        <div class="ny-bal" id="ny-bal">🎅 0 grissi</div>
+        <div class="ny-title">🎄 Новогодний ивент</div>
+        <div class="ny-bal" id="ny-bal">🎅 0 грисси</div>
       </div>
       <div class="ny-main">
-          <div class="ny-canvas" id="ny-canvas"><div class="ny-bubble" id="ny-bubble">Привет! Я загадаю загадку — отвечай быстро, пока не кончилось время! 🎁</div></div>
+          <div class="ny-canvas" id="ny-canvas"><div class="ny-bubble" id="ny-bubble">Отвечай быстро, пока не кончилось время! 🎁</div></div>
           <div class="ny-card ny-statcard">
             <div class="ny-stats">
               <div class="ny-stat">Отвечено<b id="ny-st-asked">0</b></div>
@@ -255,8 +255,8 @@
           </div>
           <div class="ny-card ny-quizcard" id="ny-quiz"></div>
           <div class="ny-card ny-shopcard">
-            <h3>🎁 Лимитированные VR-очки <span class="ny-muted">— только за grissi, только пока идёт ивент</span></h3>
-            <div class="ny-muted" style="margin-bottom:10px;">Лимитка умножает доход твоего лучшего обычного шлема. Надеть можно здесь или во вкладке «Шлемы».</div>
+            <h3>🎁 Лимитки <span class="ny-muted">— только за грисси</span></h3>
+            <div class="ny-muted" style="margin-bottom:10px;">Умножает доход лучшего шлема. Надеть: здесь или в «Шлемах».</div>
             <div class="ny-shop" id="ny-shop"></div>
           </div>
       </div>`;
@@ -288,16 +288,16 @@
   /* ---------- Меню выбора сложности ---------- */
   function renderMenu() {
     const box = root.querySelector("#ny-quiz"); if (!box) return;
-    if (g.VREcon && !g.VREcon.eventActive()) { box.innerHTML = `<h3>🎄 Ивент завершён</h3><div class="ny-muted">Ивент закончился 8 января 2027. Спасибо за участие! Призы топ-10 выдаются отдельно.</div>`; say("Ивент закончился, до встречи в следующем году! 🎄"); return; }
+    if (g.VREcon && !g.VREcon.eventActive()) { box.innerHTML = `<h3>🎄 Ивент завершён</h3><div class="ny-muted">Закончился 8 января 2027. Спасибо!</div>`; say("Ивент закончился. До встречи! 🎄"); return; }
     box.innerHTML = `<h3>🧩 Выбери сложность</h3>
-      <div class="ny-muted" style="margin-bottom:10px;">Верный ответ — grissi. Неверный ответ или не успел — <b>минус ${Math.round(PENALTY * 100)}% от баланса grissi</b> (если баланс ≥ 50; в минус не уходит). 3 верных подряд — награда ×2, 6 подряд — ×3.</div>
+      <div class="ny-muted" style="margin-bottom:10px;">Верно: +грисси. Ошибка или время вышло: <b>−${Math.round(PENALTY * 100)}%</b> от баланса (если ≥ 50). 3 верных подряд ×2, 6 ×3.</div>
       <div class="ny-diffs">${Object.keys(DIFF).map((k) => `<button class="ny-diff" data-d="${k}" style="background:${DIFF[k].color}">${DIFF[k].label}<small>${DIFF[k].time} сек • +${DIFF[k].reward} ${plural(DIFF[k].reward)}</small></button>`).join("")}</div>`;
     box.querySelectorAll(".ny-diff").forEach((b) => (b.onclick = () => startQuiz(b.getAttribute("data-d"))));
     const fw = document.createElement("div"); fw.style.cssText = "margin-top:12px;";
-    fw.innerHTML = `<button class="ny-btn" id="ny-forest" style="background:linear-gradient(135deg,#dc2626,#16a34a);color:#fff;width:100%;">🌲 Новогодний лес (3D): ёлка, гирлянды, подарки</button>`;
+    fw.innerHTML = `<button class="ny-btn" id="ny-forest" style="background:linear-gradient(135deg,#dc2626,#16a34a);color:#fff;width:100%;">🌲 Новогодний лес 3D</button>`;
     box.appendChild(fw);
     fw.querySelector("#ny-forest").onclick = () => { close(); if (g.ForestOverhaul) g.ForestOverhaul.start({ mode: "forest_ny", difficulty: "easy", rewardMult: 1 }); };
-    say("Выбирай сложность — чем сложнее, тем больше grissi! 🎄");
+    say("Выбери сложность. 🎄");
   }
 
   /* ---------- Викторина ---------- */
@@ -346,7 +346,7 @@
       setGriss(griss() + gain);
       if (g.VRSound) g.VRSound.play("correct");
       res.innerHTML = `<span style="color:#86efac">✅ Верно! +${gain} ${plural(gain)}${mult > 1 ? " (серия ×" + mult + "!)" : ""}</span>`;
-      say(["Молодец! 🎉", "Точно! 🎁", "Ты гений! ⭐", "Правильно! Держи grissi! 🎅"][Math.floor(Math.random() * 4)]);
+      say(["Молодец! 🎉", "Точно! 🎁", "Ты гений! ⭐", "Правильно! Держи грисси! 🎅"][Math.floor(Math.random() * 4)]);
       if (three) three.react(true);
     } else {
       quiz.streak = 0; if (g.VRSound) g.VRSound.play("wrong");
@@ -372,14 +372,14 @@
       let btn;
       if (eq) btn = `<button class="buy owned" disabled>Надето</button>`;
       else if (owned) btn = `<button class="buy" data-eq="${i}">Надеть</button>`;
-      else btn = `<button class="buy ${bal >= h.griss ? "" : "cant"}" data-buy="${i}" ${bal >= h.griss ? "" : "disabled"}>🎅 ${h.griss} grissi</button>`;
+      else btn = `<button class="buy ${bal >= h.griss ? "" : "cant"}" data-buy="${i}" ${bal >= h.griss ? "" : "disabled"}>🎅 ${h.griss} грисси</button>`;
       return `<div class="ny-item"><div class="sv">${h.svg}</div><b>🎁 ${h.name}</b><div class="ny-muted">×${h.gmult} к доходу лучшего шлема • ЛИМИТ</div>${btn}</div>`;
     }).join("");
     box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => {
       const i = Number(b.getAttribute("data-buy")), h = H[i]; if (!h || griss() < h.griss) return;
-      if (g.VREcon && !g.VREcon.eventActive()) { say("Ивент закончился — лимитки больше не продаются."); return; }
-      if (!confirm(`Купить «${h.name}» за ${h.griss} grissi?`)) return;
-      s.ownedHeadsets.push(i); s.equippedHeadset = i; setGriss(griss() - h.griss); if (g.VRSound) g.VRSound.play("buy"); say("Поздравляю с покупкой! 🎁 Теперь ты в лимитке!"); if (three) three.react(true);
+      if (g.VREcon && !g.VREcon.eventActive()) { say("Ивент закончился. Лимитки не продаются."); return; }
+      if (!confirm(`Купить «${h.name}» за ${h.griss} грисси?`)) return;
+      s.ownedHeadsets.push(i); s.equippedHeadset = i; setGriss(griss() - h.griss); if (g.VRSound) g.VRSound.play("buy"); say("Куплено! 🎁"); if (three) three.react(true);
       try { g.VRShop.renderTab(); } catch (e) {}
     }));
     box.querySelectorAll("[data-eq]").forEach((b) => (b.onclick = () => { s.equippedHeadset = Number(b.getAttribute("data-eq")); save(); renderShop(); try { g.VRShop.renderTab(); } catch (e) {} }));

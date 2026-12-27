@@ -16,7 +16,7 @@
     { id: "hs10", icon: "🎒", t: "Витрина Meta", d: "Купи 10 шлемов", need: 10, get: s => s.ownedHeadsets.length, rw: { money: 5e5 } },
     { id: "hs20", icon: "🏬", t: "Магазин у себя дома", d: "Купи 20 шлемов", need: 20, get: s => s.ownedHeadsets.length, rw: { griss: 15 } },
     { id: "hsall", icon: "💎", t: "Полная коллекция", d: "Купи все обычные шлемы", need: 1, get: s => (s.ownedHeadsets.filter(i => i < 26).length >= 26 ? 1 : 0), rw: { griss: 100 } },
-    { id: "limited", icon: "🎅", t: "Лимитка!", d: "Купи лимитированный шлем за гриссы", need: 1, get: s => s.ownedHeadsets.filter(i => i >= 26 && i < 30).length, rw: { money: 1e6 } },
+    { id: "limited", icon: "🎅", t: "Лимитка!", d: "Купи лимитку за грисси", need: 1, get: s => s.ownedHeadsets.filter(i => i >= 26 && i < 30).length, rw: { money: 1e6 } },
     { id: "up10", icon: "🔧", t: "Прокачка", d: "10 уровней улучшений суммарно", need: 10, get: s => Object.values(s.upgradeLevels || {}).reduce((a, b) => a + b, 0), rw: { money: 3000 } },
     { id: "up100", icon: "🛠", t: "Инженер", d: "100 уровней улучшений", need: 100, get: s => Object.values(s.upgradeLevels || {}).reduce((a, b) => a + b, 0), rw: { griss: 20 } },
     { id: "tag1", icon: "🦍", t: "Первый тег", d: "Затегай кого-нибудь в ГТаг", need: 1, get: s => s.totalGTagTags || 0, rw: { money: 1000 } },

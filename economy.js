@@ -40,7 +40,7 @@
     const b = bonusState(); if (b.claimed) return;
     const d = daily(); d.last = today(); d.streak = b.nextStreak;
     S().money = (S().money || 0) + b.amount;
-    sound("coin"); toast("🎁 Ежедневный бонус: +$" + fmt(b.amount) + " (день " + b.nextStreak + ")", "#16a34a");
+    sound("coin"); toast("🎁 Бонус: +$" + fmt(b.amount) + " (день " + b.nextStreak + ")", "#16a34a");
     save(); refresh(); render();
   }
 
@@ -88,7 +88,7 @@
     q.claimed = true;
     S().money = (S().money || 0) + rw.money;
     if (rw.griss) S().griss = (S().griss || 0) + rw.griss;
-    sound("ach"); toast("✅ Задание выполнено: +$" + fmt(rw.money) + (rw.griss ? " +" + rw.griss + " грисси" : ""), "#16a34a");
+    sound("ach"); toast("✅ Задание: +$" + fmt(rw.money) + (rw.griss ? " +" + rw.griss + " грисси" : ""), "#16a34a");
     save(); refresh(); render();
   }
   function claimable() {
@@ -108,9 +108,9 @@
     s.money = (s.money || 0) + gain;
     save(); refresh();
     const h = Math.floor(away / 3600), m = Math.floor((away % 3600) / 60);
-    showModal("💤 Пока тебя не было", `<div style="font-size:15px;">Ты отсутствовал ${h ? h + " ч " : ""}${m} мин.</div>
+    showModal("💤 Пока тебя не было", `<div style="font-size:15px;">Тебя не было: ${h ? h + " ч " : ""}${m} мин.</div>
       <div style="font-size:28px;font-weight:900;color:#16a34a;margin:10px 0;">+$${fmt(gain)}</div>
-      <div style="font-size:12px;color:#64748b;">Доход копится, пока игра закрыта: до 4 часов и с 50% эффективности.</div>`);
+      <div style="font-size:12px;color:#64748b;">Офлайн-доход: 50%, максимум 4 ч.</div>`);
   }
 
   /* ---------- грисси за теги во время ивента: 1 за каждые 10 тегов ---------- */
@@ -125,7 +125,7 @@
     const gain = after - before;
     if (gain > 0) {
       s.griss = (s.griss || 0) + gain; save(); refresh();
-      toast("🎅 +" + gain + " грисси за теги в лесу", "#7c3aed");
+      toast("🎅 +" + gain + " грисси за теги", "#7c3aed");
     }
   }
 
@@ -147,9 +147,9 @@
     if (!panelOpen || !modal || !modal.querySelector("#econ-body")) return;
     const b = bonusState(); ensureQuests(); const d = daily();
     const bonusHtml = `<div style="border:2px solid ${b.claimed ? "#e2e8f0" : "#f59e0b"};border-radius:14px;padding:12px;margin-bottom:12px;">
-      <div style="font-weight:900;">🎁 Ежедневный бонус</div>
-      <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Серия: ${d.last === today() || d.last === yesterday() ? d.streak : 0} дн. • следующая награда ×${bonusMult(b.nextStreak).toFixed(1)}</div>
-      ${b.claimed ? `<div style="color:#16a34a;font-weight:800;">✅ Уже получен сегодня. Заходи завтра!</div>`
+      <div style="font-weight:900;">🎁 Бонус за день</div>
+      <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Серия: ${d.last === today() || d.last === yesterday() ? d.streak : 0} дн. · дальше ×${bonusMult(b.nextStreak).toFixed(1)}</div>
+      ${b.claimed ? `<div style="color:#16a34a;font-weight:800;">✅ Получено. Завтра снова</div>`
         : `<button data-bonus style="width:100%;border:none;border-radius:12px;padding:10px;font-weight:900;background:#f59e0b;color:#fff;cursor:pointer;">Получить +$${fmt(b.amount)}</button>`}</div>`;
     const qHtml = d.quests.map((q, i) => {
       const p = progress(q), done = p >= q.need, rw = questReward();
@@ -162,9 +162,9 @@
     }).join("");
     const body = modal.querySelector("#econ-body");
     body.innerHTML = bonusHtml + `<div style="font-weight:900;margin:6px 0;">📋 Задания на сегодня</div>${qHtml}
-      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">Задания обновляются каждые сутки в полночь по твоему времени.</div>${prestigeHtml()}`;
+      <div style="font-size:11px;color:#94a3b8;margin-top:10px;">Обновление каждый день в 00:00.</div>${rebirthHtml()}`;
     const bb = body.querySelector("[data-bonus]"); if (bb) bb.onclick = claimBonus;
-    const pb = body.querySelector("[data-prestige]"); if (pb) pb.onclick = doPrestige;
+    const pb = body.querySelector("[data-rebirth]"); if (pb) pb.onclick = doRebirth;
     body.querySelectorAll("[data-q]").forEach(x => x.onclick = () => claimQuest(+x.getAttribute("data-q")));
   }
   function ensureButton() {
@@ -187,30 +187,30 @@
     return btn;
   }
 
-  /* ---------- престиж ---------- */
-  const PRESTIGE_BASE = 1e9; // первый престиж: максимум $1 млрд, дальше ×1000 за уровень
-  function prestigeNeed() { return PRESTIGE_BASE * Math.pow(1000, S().prestige || 0); }
-  function prestigeCanDo() { return ((S().stats && S().stats.maxMoney) || 0) >= prestigeNeed(); }
-  function doPrestige() {
-    if (!prestigeCanDo()) return;
-    if (!confirm("Престиж: сбросить деньги, обычные шлемы, улучшения и уровень тега ради +25% дохода навсегда? Ачивки, грисси и лимитки сохранятся.")) return;
+  /* ---------- перерождение ---------- */
+  const REBIRTH_BASE = 1e9; // первое перерождение: максимум $1 млрд, дальше ×1000 за уровень
+  function rebirthNeed() { return REBIRTH_BASE * Math.pow(1000, S().rebirth || 0); }
+  function rebirthCanDo() { return ((S().stats && S().stats.maxMoney) || 0) >= rebirthNeed(); }
+  function doRebirth() {
+    if (!rebirthCanDo()) return;
+    if (!confirm("Перерождение: сброс денег, шлемов и улучшений ради +25% дохода? Ачивки, грисси и лимитки остаются.")) return;
     const s = S();
-    s.prestige = (s.prestige || 0) + 1;
+    s.rebirth = (s.rebirth || 0) + 1;
     s.money = 0;
     s.ownedHeadsets = (s.ownedHeadsets || []).filter(i => i >= 26); // лимитки и призы остаются
     if (!s.ownedHeadsets.includes(0)) s.ownedHeadsets.unshift(0);
     s.equippedHeadset = 0; s.upgradeLevels = {}; s.gtagTagLevel = 1;
-    sound("ach"); toast("⭐ Престиж " + s.prestige + "! Доход +" + (25 * s.prestige) + "%", "#7c3aed");
+    sound("ach"); toast("🔄 Перерождение " + s.rebirth + ": доход +" + (25 * s.rebirth) + "%", "#7c3aed");
     save(); refresh(); render();
   }
-  function prestigeHtml() {
-    const s = S(), p = s.prestige || 0, need = prestigeNeed(), cur = (s.stats && s.stats.maxMoney) || 0, ok = cur >= need;
+  function rebirthHtml() {
+    const s = S(), p = s.rebirth || 0, need = rebirthNeed(), cur = (s.stats && s.stats.maxMoney) || 0, ok = cur >= need;
     return `<div style="border:2px solid #7c3aed;border-radius:14px;padding:12px;margin-top:12px;">
-      <div style="font-weight:900;">⭐ Престиж${p ? " · уровень " + p : ""}</div>
-      <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Сброс денег, обычных шлемов, улучшений и уровня тега → доход +${25 * (p + 1)}% (сейчас +${25 * p}%). Ачивки, грисси и лимитки сохраняются.</div>
-      <div style="font-size:12px;margin-bottom:8px;">Нужно накопить за одну жизнь: <b>$${fmt(need)}</b>. Твой максимум: $${fmt(cur)}</div>
-      ${ok ? `<button data-prestige style="width:100%;border:none;border-radius:12px;padding:10px;font-weight:900;background:#7c3aed;color:#fff;cursor:pointer;">Сделать престиж</button>`
-           : `<div style="font-size:12px;color:#94a3b8;">Пока недоступно</div>`}</div>`;
+      <div style="font-weight:900;">🔄 Перерождение${p ? " · ур. " + p : ""}</div>
+      <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Сброс: деньги, шлемы, улучшения. Доход +${25 * (p + 1)}%. Остаются: ачивки, грисси, лимитки.</div>
+      <div style="font-size:12px;margin-bottom:8px;">Нужно: <b>$${fmt(need)}</b> · твой макс: $${fmt(cur)}</div>
+      ${ok ? `<button data-rebirth style="width:100%;border:none;border-radius:12px;padding:10px;font-weight:900;background:#7c3aed;color:#fff;cursor:pointer;">Перерождение</button>`
+           : `<div style="font-size:12px;color:#94a3b8;">Недоступно</div>`}</div>`;
   }
 
   /* ---------- призы ивента: список победителей в базе (prizes/<uid>), выдаёт владелец базы вручную ---------- */
@@ -228,9 +228,9 @@
       if (!s.ownedHeadsets.includes(idx)) s.ownedHeadsets.push(idx);
       s.prizeGot = true; save(); refresh();
       sound("ach");
-      showModal("🏆 Призовой шлем ивента!", `<div style="font-size:15px;">Ты в топ-${p.place || 10} по грисси за новогодний ивент!</div>
+      showModal("🏆 Приз ивента", `<div style="font-size:15px;">Топ-${p.place || 10} по грисси</div>
         <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">Champion Snow VR</div>
-        <div style="font-size:12px;color:#64748b;">Шлем уже в твоём магазине (вкладка «Шлемы»). ×3 к доходу лучшего обычного шлема.</div>`);
+        <div style="font-size:12px;color:#64748b;">Шлем в магазине.</div>`);
     }).catch(() => { prizeDone = false; });
   }
 
@@ -251,5 +251,5 @@
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", () => setTimeout(boot, 1500));
   else setTimeout(boot, 1500);
 
-  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, doPrestige, prestigeNeed, checkPrize, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
+  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, doRebirth, rebirthNeed, checkPrize, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
 })(window);

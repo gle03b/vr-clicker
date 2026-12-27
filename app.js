@@ -149,11 +149,11 @@
     { name: "Void Walker Infinity", desc: "Шлем из тёмной материи", price: 2.0e24, cpc: 9.5e21, cps: 4.4e21, svg: makeVRModelSVG("visor", "#f43f5e", "#000000") },
     { name: "Omniverse Crown", desc: "Все реальности сразу", price: 19e24, cpc: 90e21, cps: 42e21, svg: makeVRModelSVG("cameras", "#fde047", "#111827") },
     // ---- Лимитированные новогодние (только за grissi в ивенте). gmult = множитель к твоему лучшему обычному шлему ----
-    { name: "Frost Quest Snow Edition", desc: "Лимитка ивента: ×1.5 к лучшему шлему", price: 0, griss: 150, gmult: 1.5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#7dd3fc", "#0c4a6e") },
-    { name: "Aurora Vision Polar", desc: "Лимитка ивента: ×2.5 к лучшему шлему", price: 0, griss: 600, gmult: 2.5, cpc: 0, cps: 0, svg: makeVRModelSVG("cameras", "#a7f3d0", "#064e3b") },
-    { name: "Ded Moroz Ultra VR", desc: "Лимитка ивента: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
-    { name: "Midnight Chimes XR", desc: "Лимитка ивента: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") },
-    { name: "Champion Snow VR", desc: "🏆 Приз топ-10 ивента: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") }
+    { name: "Frost Quest Snow Edition", desc: "Лимитка: ×1.5 к лучшему шлему", price: 0, griss: 150, gmult: 1.5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#7dd3fc", "#0c4a6e") },
+    { name: "Aurora Vision Polar", desc: "Лимитка: ×2.5 к лучшему шлему", price: 0, griss: 600, gmult: 2.5, cpc: 0, cps: 0, svg: makeVRModelSVG("cameras", "#a7f3d0", "#064e3b") },
+    { name: "Ded Moroz Ultra VR", desc: "Лимитка: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
+    { name: "Midnight Chimes XR", desc: "Лимитка: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") },
+    { name: "Champion Snow VR", desc: "🏆 Приз топ-10: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") }
   ];
 
   const UPGRADES = [
@@ -230,7 +230,7 @@
       cpc += u.cpcAdd * lvl;
       cps += u.cpsAdd * lvl;
     });
-    const pm = 1 + 0.25 * (s.prestige || 0); // престиж: +25% за уровень
+    const pm = 1 + 0.25 * (s.rebirth || 0); // перерождение: +25% за уровень
     return { cpc: cpc * pm, cps: cps * pm, headset: h };
   }
 
@@ -293,7 +293,7 @@
         let btnHtml = "";
         if (eq) btnHtml = `<button class="buy-btn owned">Надето</button>`;
         else if (owned) btnHtml = `<button class="buy-btn can" data-act="eq-hs" data-idx="${i}">Надеть</button>`;
-        else if (h.griss) btnHtml = `<button class="buy-btn can" style="background:#7c3aed;color:#fff;" data-act="open-ny">🎄 ${h.griss} grissi</button>`;
+        else if (h.griss) btnHtml = `<button class="buy-btn can" style="background:#7c3aed;color:#fff;" data-act="open-ny">🎄 ${h.griss} грисси</button>`;
         else btnHtml = `<button class="buy-btn ${s.money >= h.price ? "can" : "cant"}" data-act="buy-hs" data-idx="${i}" data-price="${h.price}">$${formatNumber(h.price)}</button>`;
 
         return `<div class="item-card" ${h.griss ? 'style="border-color:#c4b5fd;background:linear-gradient(90deg,#f5f3ff,#fff)"' : ""}>
