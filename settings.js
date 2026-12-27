@@ -12,11 +12,9 @@
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) cur = Object.assign({}, DEF, JSON.parse(raw));
-    else {
-      // Первый запуск на телефоне/планшете — сразу «Низкое», чтобы было 60 FPS
-      const touch = (navigator.maxTouchPoints > 0 || "ontouchstart" in window) && window.matchMedia("(pointer:coarse)").matches;
-      if (touch) cur.quality = "low";
-    }
+    // Телефон/планшет: один раз принудительно ставим «Низкое» (дальше игрок может выбрать сам)
+    const touch = (navigator.maxTouchPoints > 0 || "ontouchstart" in window) && window.matchMedia("(pointer:coarse)").matches;
+    if (touch && !cur.touchLowApplied) { cur.quality = "low"; cur.touchLowApplied = true; try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch (e) {} }
   } catch (e) {}
 
   function persist() {

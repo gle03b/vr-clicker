@@ -23,7 +23,7 @@ const P={
   },
   char(o){
     const root=new THREE.Group(),lava=!!o.lava;
-    const fur=new THREE.MeshStandardMaterial({map:P.tex("fur",lava?0xff3300:(o.fur||0x26282c)),roughness:lava?.3:.85,emissive:lava?new THREE.Color(0xff2200):new THREE.Color(0),emissiveIntensity:lava?.85:0,flatShading:true});
+    const fur=new THREE.MeshStandardMaterial({map:P.tex("fur",lava?0xff3300:(o.fur||0x26282c)),roughness:lava?.3:.85,emissive:lava?new THREE.Color(0xff2200):new THREE.Color(0),emissiveIntensity:lava?.85:0,flatShading:true});fur.userData.fur=1;
     const torso=new THREE.Mesh(new THREE.CylinderGeometry(.42,.34,.88,6),fur);torso.position.y=1.05;root.add(torso);
     const chest=new THREE.Mesh(new THREE.PlaneGeometry(.52,.58),new THREE.MeshStandardMaterial({map:P.tex("chest"),roughness:.8,emissive:lava?new THREE.Color(0xff5500):new THREE.Color(0),emissiveIntensity:lava?.4:0}));
     chest.position.set(0,1.06,.37);chest.rotation.x=-.08;root.add(chest);
@@ -428,7 +428,7 @@ function buildForest1(sc,col,dyn){
   return{spawn:new THREE.Vector3(0,.5,2)};
 }
 /* ================================================================
-   FOREST 2.0 — сумеречная арена 1000×1000 с лавой и боссами
+   FOREST 2.0 — сумеречная арена 500×500 с лавой и боссами
    ================================================================ */
 // Простые сосны для массовой посадки — рисуются через InstancedMesh (2 вызова отрисовки на весь лес, не грузит ПК)
 function makeSimpleForest(sc,col,list,mats){
@@ -452,21 +452,21 @@ function pillar(sc,col,x,z,h,r,mats){
 }
 function buildForest2(sc,col,dyn){
   seed=777;
-  sc.background=new THREE.Color(0x1f1116);sc.fog=new THREE.FogExp2(0x2a141c,.0026);
+  sc.background=new THREE.Color(0x1f1116);sc.fog=new THREE.FogExp2(0x2a141c,.0042);
   sc.add(new THREE.HemisphereLight(0xffedd5,0x451a03,1.0));
   const sun=new THREE.DirectionalLight(0xff7b39,1.25);sun.position.set(120,180,90);sc.add(sun);
   const mats={rock:matOf("rock",40,4,{color:0x8a6a66}),rockS:matOf("rock",3,3,{color:0x7d6360}),plank:matOf("planks",2,2),darkbark:matOf("darkbark",3,3),bark:matOf("darkbark",2,4),rings:matOf("rings",1,1),
     rope:new THREE.MeshStandardMaterial({color:0x6b4b2e,roughness:1}),
     leaf:new THREE.MeshStandardMaterial({map:texOf("leaves",1,1),color:0xc08090,roughness:.9,flatShading:true})};
-  C.R=null;C.bound=null;C.half=498;C.ceil=60;C.roam=190;
-  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),matOf("grass",120,120,{color:0x6a5a70}));gnd.rotation.x=-Math.PI*.5;sc.add(gnd);
-  addBox(sc,col,0,22,-505,1020,44,10,mats.rock,true);addBox(sc,col,0,22,505,1020,44,10,mats.rock,true);
-  addBox(sc,col,-505,22,0,10,44,1000,mats.rock,true);addBox(sc,col,505,22,0,10,44,1000,mats.rock,true);
+  C.R=null;C.bound=null;C.half=248;C.ceil=60;C.roam=190;
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(500,500),matOf("grass",60,60,{color:0x6a5a70}));gnd.rotation.x=-Math.PI*.5;sc.add(gnd);
+  addBox(sc,col,0,22,-255,520,44,10,mats.rock,true);addBox(sc,col,0,22,255,520,44,10,mats.rock,true);
+  addBox(sc,col,-255,22,0,10,44,500,mats.rock,true);addBox(sc,col,255,22,0,10,44,500,mats.rock,true);
   const lavaM=new THREE.MeshBasicMaterial({color:0xff3b00});
   const lavas=[];
   function lava(lx,lz,r){const pool=new THREE.Mesh(new THREE.CylinderGeometry(r,r+1,.12,10),lavaM);pool.position.set(lx,.06,lz);sc.add(pool);
     const pl=new THREE.PointLight(0xff4400,1.2,Math.max(30,r*4));pl.position.set(lx,3,lz);sc.add(pl);lavas.push([lx,lz,r]);}
-  for(let i=0;i<34;i++){const lx=((i*173)%820)-410,lz=((i*293)%820)-410;if(Math.hypot(lx,lz)<60)continue;lava(lx,lz,8+(i%7)*2);}
+  for(let i=0;i<22;i++){const lx=((i*173)%440)-220,lz=((i*293)%440)-220;if(Math.hypot(lx,lz)<60)continue;lava(lx,lz,8+(i%7)*2);}
   // лавовое кольцо вокруг центра (через него — по мостам из камня)
   for(let k=0;k<8;k++){const a=k*Math.PI/4+.3;lava(Math.cos(a)*48,Math.sin(a)*48,7);}
   const blocked=(x,z,pad)=>lavas.some(l=>Math.hypot(x-l[0],z-l[1])<l[2]+pad);
@@ -524,20 +524,18 @@ function buildForest2(sc,col,dyn){
   const cell=new Map(),ck=(x,z)=>((x/12)|0)+","+((z/12)|0);
   const nearTree=(x,z,min)=>{for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=cell.get(((x/12|0)+i)+","+((z/12|0)+j));if(l&&l.some(t=>Math.hypot(x-t[0],z-t[1])<min))return true;}return false;};
   trees.forEach(t=>{const k=ck(t[0],t[1]);(cell.get(k)||cell.set(k,[]).get(k)).push(t);});
-  while(simple.length<1500&&tries<40000){tries++;const x=(rnd()*2-1)*485,z=(rnd()*2-1)*485;const d=Math.hypot(x,z);
-    if(d<185||nearTree(x,z,7)||blocked(x,z,4))continue;
+  while(simple.length<260&&tries<40000){tries++;const x=(rnd()*2-1)*238,z=(rnd()*2-1)*238;const d=Math.hypot(x,z);
+    if(d<183||nearTree(x,z,7)||blocked(x,z,4))continue;
     const t=[x,z];trees.push(t);const k=ck(x,z);(cell.get(k)||cell.set(k,[]).get(k)).push(t);simple.push([x,z,20+rnd()*14,1+rnd()*.5]);}
   makeSimpleForest(sc,col,simple,mats);
   // валуны (тоже через InstancedMesh)
-  const nb=260,rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,1),mats.rockS,nb),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
-  for(let i=0;i<nb;i++){const x=(rnd()*2-1)*480,z=(rnd()*2-1)*480,sz=1.2+rnd()*2.4;if(Math.hypot(x,z)<16||blocked(x,z,3)){i--;continue;}
+  const nb=90,rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,1),mats.rockS,nb),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  for(let i=0;i<nb;i++){const x=(rnd()*2-1)*236,z=(rnd()*2-1)*236,sz=1.2+rnd()*2.4;if(Math.hypot(x,z)<16||blocked(x,z,3)){i--;continue;}
     e.set(rnd(),rnd()*6,rnd());q.setFromEuler(e);M.compose(new THREE.Vector3(x,sz*.45,z),q,new THREE.Vector3(sz*1.25,sz*.8,sz));rocks.setMatrixAt(i,M);addCylCol(col,x,z,0,sz*.9,sz*1.05,true);}
   rocks.instanceMatrix.needsUpdate=true;sc.add(rocks);
 
   // ---- Светлячки (живость) ----
-  const fg=new THREE.Group();fg.userData.dyn=1;const fls=[];
-  for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.18,5,5),new THREE.MeshBasicMaterial({color:0xffd166}));const a=rnd()*6.28,d=rnd()*170;m.position.set(Math.cos(a)*d,3+rnd()*10,Math.sin(a)*d);fg.add(m);fls.push({m,ph:rnd()*6,b:m.position.clone()});}
-  sc.add(fg);if(dyn)dyn.push({up(dt,el){fls.forEach(f=>{f.m.position.set(f.b.x+Math.sin(el*.7+f.ph)*3,f.b.y+Math.sin(el*1.3+f.ph)*1.2,f.b.z+Math.cos(el*.5+f.ph)*3);f.m.visible=Math.sin(el*3+f.ph)>-.4;});}});
+  makeFireflies(sc,dyn,40,170,rnd);
 
   return{spawn:new THREE.Vector3(0,.5,22)};
 }
@@ -565,9 +563,11 @@ function qLevel(){const q=settings().quality;return q==="low"?0:q==="medium"?1:2
 function basePixelRatio(){
   const L=qLevel(),dpr=window.devicePixelRatio||1;
   if(L===0)return C.touch?.5:.6;
-  if(L===1)return C.touch?.75:1;
-  return Math.min(dpr,C.touch?1.5:2);
+  if(L===1)return C.touch?.7:1;
+  return Math.min(dpr,C.touch?1:2);
 }
+/* уровень для освещения/материалов: на телефоне «Высокое» = освещение среднего (PBR + много ламп телефон не тянет) */
+function lmLevel(){const L=qLevel();return C.touch?Math.min(L,1):L;}
 function isDynObj(o){for(let p=o;p;p=p.parent){if(p.userData&&p.userData.dyn)return true;}return false;}
 /* MeshStandardMaterial (PBR, дорогой на телефоне) -> MeshLambertMaterial (дешёвый) */
 const _cheapCache=new Map();
@@ -576,7 +576,7 @@ function cheapMat(m){
   if(_cheapCache.has(m))return _cheapCache.get(m);
   const o={color:m.color.clone(),map:m.map||null,transparent:m.transparent,opacity:m.opacity,side:m.side,alphaTest:m.alphaTest,fog:m.fog!==false};
   if(m.emissive&&m.emissive.getHex()!==0){o.emissive=m.emissive.clone();o.emissiveIntensity=m.emissiveIntensity;}
-  const n=new THREE.MeshLambertMaterial(o);_cheapCache.set(m,n);return n;
+  const n=new THREE.MeshLambertMaterial(o);n.userData=m.userData;_cheapCache.set(m,n);return n;
 }
 function cheapenMaterials(root){
   root.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material))o.material=cheapMat(o.material);});
@@ -631,13 +631,14 @@ function optimizeScene(sc,cam){
   const L=qLevel();
   // 1. Точечные источники света: на телефоне/низком — убираем, на среднем — оставляем 4 самых ярких
   const pls=[];sc.traverse(o=>{if(o.isPointLight)pls.push(o);});
-  if(L<2&&pls.length){
+  const LM=lmLevel();
+  if(pls.length){
     pls.sort((a,b)=>b.intensity*b.distance-a.intensity*a.distance);
-    const keep=L===0?0:4;
+    const keep=LM===0?0:LM===1?4:10;
     pls.slice(keep).forEach(l=>{if(l.parent)l.parent.remove(l);});
   }
   // 2. Дешёвые материалы (Lambert вместо PBR)
-  if(L<2)cheapenMaterials(sc);
+  if(LM<2)cheapenMaterials(sc);
   // 3. Дальность камеры по туману (дальше всё равно ничего не видно)
   if(sc.fog&&sc.fog.isFogExp2&&cam){const d=sc.fog.density||.003;cam.far=L===0?Math.round(2/d):L===1?Math.round(2.6/d):1500;cam.updateProjectionMatrix();}
   // 4. Склейка статичной геометрии (всегда — чистый выигрыш по draw calls)
@@ -655,10 +656,41 @@ function adaptiveRes(){
   if(Math.abs(pr-C.prCur)>.001){C.prCur=pr;C.ren.setPixelRatio(pr);C.ren.setSize(window.innerWidth,window.innerHeight);}
 }
 
+/* Уплотнение персонажа (бот / другой игрок): в каждой группе склеиваем дочерние меши с одним материалом.
+   Иерархия (плечо/локоть/голова) сохраняется — анимация рук работает. ~22 draw calls -> ~9 на бота */
+function compactChar(ch){
+  if(!ch||!ch.root)return;
+  if(lmLevel()<2)cheapenMaterials(ch.root);
+  const groups=[];ch.root.traverse(o=>{if(o.isGroup||o===ch.root)groups.push(o);});
+  for(const gp of groups){
+    const byMat=new Map();
+    for(const c of gp.children){if(!c.isMesh||c.isInstancedMesh||!c.geometry||Array.isArray(c.material))continue;const k=c.material.uuid;(byMat.get(k)||byMat.set(k,[]).get(k)).push(c);}
+    byMat.forEach(list=>{
+      if(list.length<2)return;
+      const pos=[],nor=[],uv=[];let total=0,hasUv=list.every(c=>!!c.geometry.attributes.uv);
+      for(const c of list){c.updateMatrix();let g=c.geometry.index?c.geometry.toNonIndexed():c.geometry.clone();g.applyMatrix4(c.matrix);pos.push(g.attributes.position.array);nor.push(g.attributes.normal.array);if(hasUv)uv.push(g.attributes.uv.array);total+=g.attributes.position.count;}
+      const cat=(arrs,n)=>{const out=new Float32Array(total*n);let off=0;for(const a of arrs){out.set(a,off);off+=a.length;}return out;};
+      const ng=new THREE.BufferGeometry();ng.setAttribute("position",new THREE.BufferAttribute(cat(pos,3),3));ng.setAttribute("normal",new THREE.BufferAttribute(cat(nor,3),3));if(hasUv)ng.setAttribute("uv",new THREE.BufferAttribute(cat(uv,2),2));
+      const m=new THREE.Mesh(ng,list[0].material);gp.add(m);for(const c of list)gp.remove(c);
+    });
+  }
+}
+function findFurMat(root){let f=null;root.traverse(o=>{if(!f&&o.isMesh&&o.material&&o.material.userData&&o.material.userData.fur)f=o.material;});return f;}
+/* Светлячки одним объектом (1 draw call вместо 40) */
+function makeFireflies(sc,dyn,n,radius,rnd){
+  const pts=new Float32Array(n*3),base=[];
+  for(let i=0;i<n;i++){const a=rnd()*6.28,d=rnd()*radius,x=Math.cos(a)*d,y=3+rnd()*10,z=Math.sin(a)*d;base.push([x,y,z,rnd()*6]);pts[i*3]=x;pts[i*3+1]=y;pts[i*3+2]=z;}
+  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pts,3));
+  const mat=new THREE.PointsMaterial({color:0xffd166,size:.45,transparent:true,opacity:.95,sizeAttenuation:true,depthWrite:false});
+  const p=new THREE.Points(geo,mat);p.frustumCulled=false;p.userData.dyn=1;sc.add(p);
+  if(dyn)dyn.push({up(dt,el){const a=geo.attributes.position;for(let i=0;i<n;i++){const b=base[i],on=Math.sin(el*3+b[3])>-.4;a.setXYZ(i,b[0]+Math.sin(el*.7+b[3])*3,on?b[1]+Math.sin(el*1.3+b[3])*1.2:-50,b[2]+Math.cos(el*.5+b[3])*3);}a.needsUpdate=true;}});
+  return p;
+}
+
 /* ================================================================
    Боты и боссы
    ================================================================ */
-function furMat(ch){try{if(qLevel()<2)cheapenMaterials(ch.root);return ch.root.children[0].material;}catch(e){return null;}}
+function furMat(ch){try{compactChar(ch);return findFurMat(ch.root)||ch.root.children[0].material;}catch(e){return null;}}
 function spawnBots(sc,mode,diff){
   C.bots=[];
   if(!C.withBots)return;
@@ -680,7 +712,7 @@ function spawnBots(sc,mode,diff){
     [{name:"tapo4ek",x:44,z:28,a:.8},{name:"sane4ek",x:-46,z:-34,a:3.9}].forEach((b,i)=>{
       const ch=P.char({fur:0xff3300,hat:2,hatCol:0xffaa00,lava:true});
       ch.root.scale.set(1.25,1.25,1.25);ch.root.position.set(b.x,.2,b.z);
-      if(qLevel()>0){const lt=new THREE.PointLight(0xff3b00,2.2,18);lt.position.y=1.6;ch.root.add(lt);}
+      if(lmLevel()>0){const lt=new THREE.PointLight(0xff3b00,2.2,18);lt.position.y=1.6;ch.root.add(lt);}
       const tg=P.tag(b.name,true);tg.position.y=2.55;ch.root.add(tg);sc.add(ch.root);
       C.bots.push({name:b.name,boss:true,ch,fur:furMat(ch),pos:ch.root.position,vel:new THREE.Vector3(),gnd:false,
         spd:BOSS.spd,jmp:BOSS.jmp,flee:BOSS.flee,react:BOSS.react,jit:BOSS.jit,idle:0,jumpCh:BOSS.jumpCh,wallJump:true,stun:BOSS.stun,
@@ -982,7 +1014,7 @@ function loop(){
   if(!C.run)return;C.raf=requestAnimationFrame(loop);
   const rawDt=C.clk.getDelta(),dt=C.paused?0:Math.min(rawDt,.05),el=C.clk.elapsedTime;
   // FPS
-  C.fps.n++;C.fps.t+=rawDt;if(C.fps.t>=.5){C.fps.v=Math.round(C.fps.n/C.fps.t);C.fps.n=0;C.fps.t=0;if(C.fpsEl)C.fpsEl.textContent=C.fps.v+" FPS";}
+  C.fps.n++;C.fps.t+=rawDt;if(C.fps.t>=.5){C.fps.v=Math.round(C.fps.n/C.fps.t);C.fps.n=0;C.fps.t=0;if(C.fpsEl)C.fpsEl.textContent=C.fps.v+" FPS • "+(C.ren?C.ren.info.render.calls:0)+" dc • "+settings().quality+" • x"+(C.prCur||basePixelRatio()).toFixed(2);}
   if(!C.paused){
     let mf=(C.keys["KeyW"]?1:0)-(C.keys["KeyS"]?1:0),mr=(C.keys["KeyD"]?1:0)-(C.keys["KeyA"]?1:0);
     if(C.tmove.x||C.tmove.y){mf-=C.tmove.y;mr+=C.tmove.x;}
@@ -1101,7 +1133,7 @@ const API={
     const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
-    finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(qLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
+    finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(lmLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
     hud.innerHTML=`<div style="position:absolute;top:${C.touch?8:14}px;left:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:${C.touch?11:13}px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":"FOREST • "+D.label+" (×"+C.rewardMult+")"}</div><div>${C.touch?"Джойстик — бег | Тап — тег | ПРЫЖОК | ⏸ — меню":"WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню"}</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
@@ -1131,7 +1163,7 @@ const API={
     if(!C.run||!C.sc||C.remotes[uid])return C.remotes[uid];
     const ch=P.char({fur:fur||0x3b82f6,hat:hat||0,hatCol:0xfacc15,lava:false});
     const tg=P.tag(String(name||"Игрок").slice(0,16),false);tg.position.y=2.35;ch.root.add(tg);
-    ch.root.position.copy(C.pl.pos);if(qLevel()<2)cheapenMaterials(ch.root);C.sc.add(ch.root);
+    ch.root.position.copy(C.pl.pos);C.sc.add(ch.root);
     const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null};
     C.remotes[uid]=r;return r;
   },
