@@ -74,7 +74,7 @@
     medium: { label: "Средняя", time: 12, reward: 3, color: "#f59e0b" },
     hard: { label: "Сложная", time: 7, reward: 8, color: "#ef4444" }
   };
-  const PENALTY = 0.3; // -30% от баланса grissi за ошибку/просрочку
+  const PENALTY = 0.1; // -10% от баланса grissi за ошибку/просрочку (если баланс >= 50)
 
   const S = () => g.gameState || {};
   const save = () => { try { g.saveGame && g.saveGame(); } catch (e) {} try { g.updateUI && g.updateUI(); } catch (e) {} };
@@ -289,7 +289,7 @@
   function renderMenu() {
     const box = root.querySelector("#ny-quiz"); if (!box) return;
     box.innerHTML = `<h3>🧩 Выбери сложность</h3>
-      <div class="ny-muted" style="margin-bottom:10px;">Верный ответ — grissi. Неверный ответ или не успел — <b>минус ${Math.round(PENALTY * 100)}% от баланса grissi</b> (в минус не уходит). 3 верных подряд — награда ×2.</div>
+      <div class="ny-muted" style="margin-bottom:10px;">Верный ответ — grissi. Неверный ответ или не успел — <b>минус ${Math.round(PENALTY * 100)}% от баланса grissi</b> (если баланс ≥ 50; в минус не уходит). 3 верных подряд — награда ×2, 6 подряд — ×3.</div>
       <div class="ny-diffs">${Object.keys(DIFF).map((k) => `<button class="ny-diff" data-d="${k}" style="background:${DIFF[k].color}">${DIFF[k].label}<small>${DIFF[k].time} сек • +${DIFF[k].reward} ${plural(DIFF[k].reward)}</small></button>`).join("")}</div>`;
     box.querySelectorAll(".ny-diff").forEach((b) => (b.onclick = () => startQuiz(b.getAttribute("data-d"))));
     say("Выбирай сложность — чем сложнее, тем больше grissi! 🎄");
@@ -337,17 +337,17 @@
     const res = root.querySelector("#ny-res");
     if (ok) {
       quiz.streak++; s.ny.correct = (s.ny.correct || 0) + 1; if (quiz.streak > (s.ny.best || 0)) s.ny.best = quiz.streak;
-      const mult = quiz.streak >= 3 ? 2 : 1, gain = DIFF[quiz.d].reward * mult;
+      const mult = quiz.streak >= 6 ? 3 : quiz.streak >= 3 ? 2 : 1, gain = DIFF[quiz.d].reward * mult;
       setGriss(griss() + gain);
       if (g.VRSound) g.VRSound.play("correct");
-      res.innerHTML = `<span style="color:#86efac">✅ Верно! +${gain} ${plural(gain)}${mult > 1 ? " (серия ×2!)" : ""}</span>`;
+      res.innerHTML = `<span style="color:#86efac">✅ Верно! +${gain} ${plural(gain)}${mult > 1 ? " (серия ×" + mult + "!)" : ""}</span>`;
       say(["Молодец! 🎉", "Точно! 🎁", "Ты гений! ⭐", "Правильно! Держи grissi! 🎅"][Math.floor(Math.random() * 4)]);
       if (three) three.react(true);
     } else {
       quiz.streak = 0; if (g.VRSound) g.VRSound.play("wrong");
-      const before = griss(), loss = Math.ceil(before * PENALTY);
+      const before = griss(), loss = before < 50 ? 0 : Math.ceil(before * PENALTY);
       setGriss(before - loss);
-      res.innerHTML = `<span style="color:#fca5a5">${msg} Правильный ответ: <b>${quiz.cur.a}</b>. −${loss} ${plural(loss)} (${before} → ${griss()})</span>`;
+      res.innerHTML = `<span style="color:#fca5a5">${msg} Правильный ответ: <b>${quiz.cur.a}</b>. ${loss ? "−" + loss + " " + plural(loss) + " (" + before + " → " + griss() + ")" : "штрафа нет (меньше 50 грисси)"}</span>`;
       say(msg.indexOf("Время") >= 0 ? "Время вышло! ⏰ Надо быстрее!" : ["Эх, мимо… 🙈", "Не угадал! ❄️", "В следующий раз получится!"][Math.floor(Math.random() * 3)]);
       if (three) three.react(false);
     }

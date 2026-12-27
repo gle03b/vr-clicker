@@ -60,9 +60,11 @@
     next();
   }
   if (!document.getElementById("ach-style")) { const s = document.createElement("style"); s.id = "ach-style"; s.textContent = "@keyframes achIn{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}"; document.head.appendChild(s); }
-  function rwText(rw) { return rw.money ? "+$" + fmt(rw.money) : "+" + rw.griss + " 🎩 гриссов"; }
+  // денежная награда: не меньше базы, но и не меньше 50% дохода за час (чтобы не обесценивалась)
+  function moneyFor(rw) { let m = rw.money || 0; try { const v = g.VRShop && g.VRShop.getStats ? g.VRShop.getStats() : null; if (v && rw.money) m = Math.max(rw.money, Math.round((v.cps || 0) * 3600 * 0.5)); } catch (e) {} return m; }
+  function rwText(rw) { return rw.money ? "+$" + fmt(moneyFor(rw)) : "+" + rw.griss + " 🎩 гриссов"; }
 
-  function give(rw) { const s = S(); if (!s) return; if (rw.money) s.money = (s.money || 0) + rw.money; if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
+  function give(rw) { const s = S(); if (!s) return; if (rw.money) s.money = (s.money || 0) + moneyFor(rw); if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
 
   function progress(a) { const s = S(); if (!s) return 0; let v = 0; try { v = Number(a.get(s, st())) || 0; } catch (e) {} return Math.max(0, Math.min(1, v / a.need)); }
 
