@@ -439,6 +439,7 @@
 
   /* ---------------- Чат комнаты ---------------- */
   function renderChat() {
+    g.dispatchEvent(new Event("vrchatupdate"));
     const box = $("#mp-chat"); if (!box || !room) return;
     const msgs = Object.entries(room.chat || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-40);
     box.innerHTML = msgs.map(([k, m]) => `<div><b style="color:#0284c7;">${esc(m.n)}:</b> ${esc(m.t)}</div>`).join("") || '<div style="color:#94a3b8;">Пока тихо. Напиши первым!</div>';
@@ -554,5 +555,5 @@
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0)); else setTimeout(boot, 0);
 
   g.VRToast = toast;
-  g.VROnline = { get user() { return user; }, get room() { return room; }, get db() { return db; }, myName, roomRef, showAuth, createRoom, joinRoom, leaveRoom, sync() { clearTimeout(pushT); pushSave(); return pullSave("focus"); }, get configured() { return configured; } };
+  g.VROnline = { get user() { return user; }, get room() { return room; }, get db() { return db; }, myName, roomRef, showAuth, createRoom, joinRoom, leaveRoom, sendChat, sync() { clearTimeout(pushT); pushSave(); return pullSave("focus"); }, get configured() { return configured; } };
 })(window);

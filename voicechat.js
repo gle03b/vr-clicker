@@ -31,7 +31,8 @@
   const isTyping = e => e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   function refreshUI() {
     ensureUI();
-    ui.style.display = code ? "flex" : "none";
+    // плавающую кнопку убрали: микрофон теперь в меню «Чат и голос» (chatpanel.js)
+    ui.style.display = "none";
     const btn = ui.querySelector("#vc-btn");
     const inArena = !!(g.ForestOverhaul && g.ForestOverhaul.active);
     // в 3D-арене кнопка справа сверху (под паузой), чтобы не мешать кнопкам прыжка/тега; в меню — справа снизу
@@ -45,6 +46,7 @@
       (ids.length ? ids.map(id => `<div style="display:flex;gap:6px;align-items:center;"><span id="vc-sp-${id}" style="width:8px;height:8px;border-radius:50%;background:${peers[id].state === "connected" ? "#22c55e" : "#f59e0b"};display:inline-block;"></span>${esc((pl[id] && pl[id].name) || "игрок")}${peers[id].talking ? " 🔊" : ""}</div>`).join("") : `<div style="color:#94a3b8;">Пока никого в комнате</div>`) +
       `<div style="color:#94a3b8;margin-top:6px;font-size:11px;">ПК: удерживай <b>V</b> (push-to-talk)<br>ПКМ по кнопке — список</div>`;
     panel.style.display = ids.length || panel.style.display === "block" ? "block" : "none";
+    g.dispatchEvent(new Event("vrvoicechange"));
   }
 
   /* ---------- микрофон ---------- */
@@ -78,7 +80,8 @@
     if (peers[id]) return peers[id];
     if (!create) return null;
     const pc = new RTCPeerConnection(ICE);
-    const P = peers[id] = { pc, state: "new", audio: null, talking: false, queue: [], makingOffer: false, polite: uid() > id };
+    const P = peers[id] = { pc, state: "new", audio: null, talking: false, queue: [], makingOffer: false, polite: uid() > id, sigAt: Date.now(), created: Date.now(), connAt: Date.now() };
+    pc.onsignalingstatechange = () => { P.sigAt = Date.now(); };
     pc.onicecandidate = e => { if (e.candidate) send(id, { type: "ice", cand: JSON.stringify(e.candidate) }); };
     pc.ontrack = e => {
       let a = P.audio; if (!a) { a = P.audio = document.createElement("audio"); a.autoplay = true; a.playsInline = true; a.style.display = "none"; document.body.appendChild(a); }
@@ -86,7 +89,7 @@
       watchLevel(P, a.srcObject);
     };
     pc.onconnectionstatechange = () => {
-      P.state = pc.connectionState;
+      P.state = pc.connectionState; P.connAt = Date.now();
       // временный обрыв: даём 4 сек на самовосстановление, потом перезапускаем ICE
       if (pc.connectionState === "disconnected") {
         clearTimeout(P.dt); P.dt = setTimeout(() => { if (peers[id] === P && pc.connectionState === "disconnected") { try { pc.restartIce(); } catch (e) {} } }, 4000);
@@ -157,7 +160,7 @@
     code = c; if (!uid()) return;
     const R = O().roomRef(code);
     const inbox = R.child("rtc/" + uid());
-    inbox.remove().catch(() => {});
+    // НЕ чистим inbox при входе: иначе стираем предложения, которые пришли раньше нас (гонка → зависание)
     const fn = s => { const from = s.key; const msgs = s.val() || {}; Object.keys(msgs).sort((a, b) => (msgs[a].t || 0) - (msgs[b].t || 0)).forEach(k => { onSignal(from, msgs[k]); s.ref.child(k).remove().catch(() => {}); }); };
     inbox.on("child_added", fn); inbox.on("child_changed", fn); refs.push([inbox, "child_added", fn], [inbox, "child_changed", fn]);
     // после любого переподключения заново регистрируем свой голосовой узел
@@ -187,7 +190,14 @@
   // страховка: раз в 10 сек пересоздаём зависшие соединения
   setInterval(() => {
     if (!code) return;
-    for (const id of Object.keys(peers)) { const st = peers[id] && peers[id].pc.connectionState; if (st === "failed" || st === "closed") rebuildPeer(id); }
+    for (const id of Object.keys(peers)) {
+      const P = peers[id]; if (!P) continue;
+      const st = P.pc.connectionState;
+      // переговоры зависли (ждём ответа дольше 8 сек) или соединение умерло — пересоздаём
+      const stuck = (P.pc.signalingState !== "stable" && Date.now() - (P.sigAt || 0) > 8000) ||
+                    ((st === "new" || st === "connecting") && Date.now() - (P.connAt || P.created || 0) > 15000);
+      if (st === "failed" || st === "closed" || stuck) rebuildPeer(id);
+    }
   }, 10000);
 
   let lastArena = null;

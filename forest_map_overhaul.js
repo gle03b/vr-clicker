@@ -957,13 +957,22 @@ function plc(){
 function ple(){}
 function kd(e){
   if(!C.run)return;
+  if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.code==="Escape"||e.key==="Escape"){e.preventDefault();setPaused(!C.paused);return;}
   if(C.paused)return;
   C.keys[e.code]=true;
 }
 function ku(e){C.keys[e.code]=false;}
 function mm(e){if(!C.run||C.paused)return;const s=(Number(settings().sens)||1)*.0022;C.pl.yaw-=e.movementX*s;C.pl.pitch=Math.max(-1.48,Math.min(1.48,C.pl.pitch-e.movementY*s));}
+// чат/голос открыт: отпускаем мышь, но меню паузы не открываем
+function releaseMouseForMenu(){
+  if(!C.run)return;
+  wasLocked=false;C.keys={};
+  if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
+  if(C.boxEl)C.boxEl.style.cursor="";
+}
 function md(e){
+  if(e.target&&e.target.closest&&e.target.closest("#vc-menu,#vc-menu-btn"))return;
   if(!C.run||C.paused)return;
   if(e.target&&C.hud&&C.hud.contains(e.target))return;
   if(e.button===0){lockMouse();onLMB();}
@@ -1236,6 +1245,7 @@ const API={
   mpStunBot(i){const b=C.bots[i];if(!b)return;b.cd=b.stun;b.tm=0;},
   mpTagged(byName){if(g.VRSound)g.VRSound.play("tagged");C.pl.cd=.8;toast(`😵 Тебя затегал ${byName}!`,true);if(C.hud){const f=document.createElement("div");f.style.cssText="position:absolute;inset:0;background:rgba(239,68,68,.35);pointer-events:none;transition:opacity .6s;";C.hud.appendChild(f);setTimeout(()=>{f.style.opacity="0";setTimeout(()=>f.remove(),650);},80);}},
   mpToast(m,big){toast(m,big);},
+  releaseMouse(){releaseMouseForMenu();},
   get mode(){return C.mode;},
   get _debug(){return C;},
   get _BOUND(){return BOUND;},
