@@ -85,7 +85,16 @@
       a.srcObject = e.streams[0] || new MediaStream([e.track]); a.volume = vol(); a.play().catch(() => {});
       watchLevel(P, a.srcObject);
     };
-    pc.onconnectionstatechange = () => { P.state = pc.connectionState; if (pc.connectionState === "failed") { try { pc.restartIce(); } catch (e) {} } refreshUI(); };
+    pc.onconnectionstatechange = () => {
+      P.state = pc.connectionState;
+      // временный обрыв: даём 4 сек на самовосстановление, потом перезапускаем ICE
+      if (pc.connectionState === "disconnected") {
+        clearTimeout(P.dt); P.dt = setTimeout(() => { if (peers[id] === P && pc.connectionState === "disconnected") { try { pc.restartIce(); } catch (e) {} } }, 4000);
+      }
+      // соединение умерло: пересоздаём его (если игрок всё ещё в комнате)
+      if (pc.connectionState === "failed") { try { pc.restartIce(); } catch (e) {} setTimeout(() => { if (peers[id] === P && (pc.connectionState === "failed" || pc.connectionState === "closed")) rebuildPeer(id); }, 2000); }
+      refreshUI();
+    };
     pc.onnegotiationneeded = async () => {
       try { P.makingOffer = true; await pc.setLocalDescription(); send(id, { type: "offer", sdp: JSON.stringify(pc.localDescription) }); }
       catch (e) { console.warn("vc offer", e); } finally { P.makingOffer = false; }
@@ -120,6 +129,11 @@
     if (uid() < id) { peerFor(id, true); } else { peerFor(id, true); /* ждём оффер, транссивер уже готов */ }
     refreshUI();
   }
+  function rebuildPeer(id) {
+    dropPeer(id);
+    const r = O().room;
+    if (code && r && r.players && r.players[id]) connectTo(id);
+  }
   function dropPeer(id) { const P = peers[id]; if (!P) return; try { P.pc.close(); } catch (e) {} if (P.audio) { try { P.audio.srcObject = null; P.audio.remove(); } catch (e) {} } delete peers[id]; refreshUI(); }
 
   function watchLevel(P, ms) {
@@ -146,7 +160,10 @@
     inbox.remove().catch(() => {});
     const fn = s => { const from = s.key; const msgs = s.val() || {}; Object.keys(msgs).sort((a, b) => (msgs[a].t || 0) - (msgs[b].t || 0)).forEach(k => { onSignal(from, msgs[k]); s.ref.child(k).remove().catch(() => {}); }); };
     inbox.on("child_added", fn); inbox.on("child_changed", fn); refs.push([inbox, "child_added", fn], [inbox, "child_changed", fn]);
-    try { inbox.onDisconnect().remove(); R.child("voice/" + uid()).onDisconnect().remove(); } catch (e) {}
+    // после любого переподключения заново регистрируем свой голосовой узел
+    const vpresence = () => { try { inbox.onDisconnect().remove(); R.child("voice/" + uid()).onDisconnect().remove(); R.child("voice/" + uid()).set(micOn).catch(() => {}); } catch (e) {} };
+    const connRef = O().db.ref(".info/connected"); const connFn = s => { if (s.val() === true && code) vpresence(); };
+    connRef.on("value", connFn); refs.push([connRef, "value", connFn]);
     syncPlayers(O().room ? O().room.players : {});
     refreshUI();
     setTimeout(() => toast("🎙 Голосовой чат доступен: кнопка микрофона справа внизу" + (matchMedia("(pointer:coarse)").matches ? "" : " или держи V"), "#0284c7"), 800);
@@ -166,6 +183,12 @@
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
     refreshUI();
   }
+
+  // страховка: раз в 10 сек пересоздаём зависшие соединения
+  setInterval(() => {
+    if (!code) return;
+    for (const id of Object.keys(peers)) { const st = peers[id] && peers[id].pc.connectionState; if (st === "failed" || st === "closed") rebuildPeer(id); }
+  }, 10000);
 
   let lastArena = null;
   setInterval(() => { if (!code) return; const a = !!(g.ForestOverhaul && g.ForestOverhaul.active); if (a !== lastArena) { lastArena = a; refreshUI(); } }, 700);

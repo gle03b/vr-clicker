@@ -237,8 +237,19 @@
     room = { code, isHost, info: null, players: {}, refs: [], idx, joinedAt: Date.now(), inGame: false };
     const me = R.child("players/" + user.uid);
     await me.set({ name: myName(), idx, t: g.firebase.database.ServerValue.TIMESTAMP });
-    if (isHost) R.onDisconnect().remove(); else { me.onDisconnect().remove(); R.child("pos/" + user.uid).onDisconnect().remove(); }
     const on = (ref, ev, fn) => { ref.on(ev, fn); room.refs.push([ref, ev, fn]); };
+    // Присутствие: при обрыве связи Firebase удаляет нашу запись (players/pos).
+    // Поэтому при каждом (пере)подключении записываем её заново.
+    // Комнату хост больше не удаляет целиком при обрыве — только свою запись.
+    const presence = () => {
+      if (!room || room.code !== code) return;
+      try {
+        me.set({ name: myName(), idx, t: g.firebase.database.ServerValue.TIMESTAMP }).catch(() => {});
+        me.onDisconnect().remove();
+        R.child("pos/" + user.uid).onDisconnect().remove();
+      } catch (e) {}
+    };
+    on(db.ref(".info/connected"), "value", s => { if (s.val() === true) presence(); });
     on(R.child("info"), "value", s => {
       const info = s.val();
       if (!info) { toast("Комната закрыта хостом", "#dc2626"); leaveRoom(true, true); return; }
