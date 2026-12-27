@@ -117,6 +117,8 @@
   function tagWatch() {
     const s = S(); if (!s.ny || typeof s.ny !== "object") s.ny = { asked: 0, correct: 0, best: 0 };
     const cur = s.totalGTagTags || 0;
+    // в новогодней карте грисси за каждый тег начисляет сама карта (forest_map_overhaul.js)
+    if (g.ForestOverhaul && g.ForestOverhaul.active && g.ForestOverhaul.mode === "ny") { s.ny.tagMark = cur; return; }
     if (s.ny.tagMark == null || cur < s.ny.tagMark) { s.ny.tagMark = cur; return; }
     if (cur === s.ny.tagMark) return;
     const before = Math.floor(s.ny.tagMark / 10), after = Math.floor(cur / 10);

@@ -162,6 +162,10 @@ const DIFF={
   hard:   {label:"СЛОЖНАЯ",  count:14,spd:19,  jmp:15,  flee:34,react:.6, jit:.45,idle:0,  jumpCh:.04, wallJump:true, stun:3},
   forest2:{label:"FOREST 2.0",count:20,spd:17, jmp:14.5,flee:30,react:.7, jit:.5, idle:0,  jumpCh:.03, wallJump:true, stun:3.5}
 };
+// внешние стены карты (forest_1): по ним можно wall run, выше их верха не подняться
+const PERIM={t:"perim",cl:true};
+const EDGE_WALL_TOP=44;
+const CANYON_WALL_TOP=60;
 const BOSS={spd:26.5,jmp:17,flee:48,react:.45,jit:.25,jumpCh:.05,stun:20,tiredEvery:[6.5,9],tiredFor:1.7,tiredSpd:.22};
 function diffOf(d){return DIFF[d]||DIFF.easy;}
 
@@ -806,16 +810,26 @@ function stepPhys(e,dt,isPl){
   }
   // --- Граница арены (каньон — по тем же плоским сегментам, что нарисованы) ---
   if(C.bound){
-    if(C.bound(p,v,r))wall=BOUND;
+    if(C.bound(p,v,r)){
+      // внешняя стена каньона (лес): по ней можно wall run; потолок леса ниже верха стены
+      const d=Math.hypot(p.x,p.z)||1;e.wn={x:-p.x/d,z:-p.z/d};
+      wall=(p.y+h<=CANYON_WALL_TOP)?PERIM:BOUND;
+    }
   }else{
     const lim=C.half-r-.2;
-    if(p.x<-lim){p.x=-lim;v.x=0;wall=BOUND;}if(p.x>lim){p.x=lim;v.x=0;wall=BOUND;}
-    if(p.z<-lim){p.z=-lim;v.z=0;wall=BOUND;}if(p.z>lim){p.z=lim;v.z=0;wall=BOUND;}
+    const low=p.y+h<=EDGE_WALL_TOP+.05; // ниже верха стены — это стена (можно wall run), выше — просто граница
+    if(p.x<-lim){p.x=-lim;v.x=0;wall=low?PERIM:BOUND;e.wn={x:1,z:0};}
+    if(p.x>lim){p.x=lim;v.x=0;wall=low?PERIM:BOUND;e.wn={x:-1,z:0};}
+    if(p.z<-lim){p.z=-lim;v.z=0;wall=low?PERIM:BOUND;e.wn={x:0,z:1};}
+    if(p.z>lim){p.z=lim;v.z=0;wall=low?PERIM:BOUND;e.wn={x:0,z:-1};}
   }
   // --- Y ---
   e.gnd=false;p.y+=v.y*dt;
   if(p.y<=0){p.y=0;v.y=0;e.gnd=true;}
-  if(p.y+h>C.ceil){p.y=C.ceil-h;if(v.y>0)v.y=0;}
+  // у внешних стен потолок = верх стены, чтобы не улететь за карту
+  const edgeZone=!C.bound&&(Math.abs(p.x)>C.half-r-.2-3||Math.abs(p.z)>C.half-r-.2-3);
+  const ceilNow=edgeZone?EDGE_WALL_TOP:C.ceil;
+  if(p.y+h>ceilNow){p.y=ceilNow-h;if(v.y>0)v.y=0;}
   for(let L=colsNear(p),i=0;i<L.length;i++){
     const c=L[i];let over=false;
     if(c.t==="box")over=p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1;
@@ -833,6 +847,12 @@ function stepPhys(e,dt,isPl){
 /* ================================================================
    Награды
    ================================================================ */
+function nyTagGriss(){
+  // новогодняя карта, ивент идёт: +1 грисси за КАЖДЫЙ тег
+  const st=state();if(!st||C.mode!=="ny")return;
+  if(!(g.VREcon&&g.VREcon.eventActive&&g.VREcon.eventActive()))return;
+  st.griss=(st.griss||0)+1;
+}
 function tagReward(){
   let base=250;
   try{
@@ -845,7 +865,7 @@ function state(){return g.gameState&&typeof g.gameState==="object"?g.gameState:n
 function giveMoney(amount){
   const st=state();if(!st)return;
   if(typeof st.money!=="number"||!isFinite(st.money))st.money=0;
-  st.money+=amount;st.totalGTagTags=(st.totalGTagTags||0)+1;
+  st.money+=amount;st.totalGTagTags=(st.totalGTagTags||0)+1;nyTagGriss();
   if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
   if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}
   updateHudMoney();
@@ -891,7 +911,7 @@ function onLMB(){
   for(const uid in C.remotes){const r=C.remotes[uid];if(r.cd>0)continue;const d=canHit(r.root.position,4.2);if(d<0)continue;if(d<best){best=d;hit=null;hitP=r;}}
   C.pl.cd=.3;
   if(hitP){
-    if(g.VRSound)g.VRSound.play("tag");if(g.VRAch)g.VRAch.inc("ptags");hitP.cd=3;const stP=state();if(stP){stP.totalGTagTags=(stP.totalGTagTags||0)+1;if(typeof g.saveGame==="function")try{g.saveGame();}catch(err){}}
+    if(g.VRSound)g.VRSound.play("tag");if(g.VRAch)g.VRAch.inc("ptags");hitP.cd=3;const stP=state();if(stP){stP.totalGTagTags=(stP.totalGTagTags||0)+1;nyTagGriss();if(typeof g.saveGame==="function")try{g.saveGame();}catch(err){}}
     toast(`ТЕГ: ${hitP.name}! (за игроков деньги не даются)`);
     if(C.mp&&C.mp.onTagPlayer)try{C.mp.onTagPlayer(hitP.uid,hitP.name);}catch(err){}
     return;
