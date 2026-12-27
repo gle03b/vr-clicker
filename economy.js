@@ -176,7 +176,7 @@
     btn.onclick = () => { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); };
     document.body.appendChild(btn);
     let lastSig = "";
-    const sigNow = () => { const d = daily(); return JSON.stringify([bonusState().claimed, d.quests.map(q => [progress(q), q.claimed])]); };
+    const sigNow = () => { const d = daily(); return JSON.stringify([bonusState().claimed, d.quests.map(q => [progress(q), q.claimed]), rebirthCanDo()]); };
     setInterval(() => {
       const inArena = !!(g.ForestOverhaul && g.ForestOverhaul.active);
       btn.style.display = inArena || !g.gameState ? "none" : "block";
@@ -190,13 +190,15 @@
   /* ---------- перерождение ---------- */
   const REBIRTH_BASE = 1e9; // первое перерождение: максимум $1 млрд, дальше ×1000 за уровень
   function rebirthNeed() { return REBIRTH_BASE * Math.pow(1000, S().rebirth || 0); }
-  function rebirthCanDo() { return ((S().stats && S().stats.maxMoney) || 0) >= rebirthNeed(); }
+  // максимум денег за ТЕКУЩУЮ жизнь (сбрасывается при перерождении)
+  function lifeMax() { const s = S(); if (typeof s.lifeMax !== "number") s.lifeMax = s.money || 0; if ((s.money || 0) > s.lifeMax) s.lifeMax = s.money; return s.lifeMax; }
+  function rebirthCanDo() { return lifeMax() >= rebirthNeed(); }
   function doRebirth() {
     if (!rebirthCanDo()) return;
     if (!confirm("Перерождение: сброс денег, шлемов и улучшений ради +25% дохода? Ачивки, грисси и лимитки остаются.")) return;
     const s = S();
     s.rebirth = (s.rebirth || 0) + 1;
-    s.money = 0;
+    s.money = 0; s.lifeMax = 0;
     s.ownedHeadsets = (s.ownedHeadsets || []).filter(i => i >= 26); // лимитки и призы остаются
     if (!s.ownedHeadsets.includes(0)) s.ownedHeadsets.unshift(0);
     s.equippedHeadset = 0; s.upgradeLevels = {}; s.gtagTagLevel = 1;
@@ -204,11 +206,11 @@
     save(); refresh(); render();
   }
   function rebirthHtml() {
-    const s = S(), p = s.rebirth || 0, need = rebirthNeed(), cur = (s.stats && s.stats.maxMoney) || 0, ok = cur >= need;
+    const s = S(), p = s.rebirth || 0, need = rebirthNeed(), cur = lifeMax(), ok = cur >= need;
     return `<div style="border:2px solid #7c3aed;border-radius:14px;padding:12px;margin-top:12px;">
       <div style="font-weight:900;">🔄 Перерождение${p ? " · ур. " + p : ""}</div>
       <div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Сброс: деньги, шлемы, улучшения. Доход +${25 * (p + 1)}%. Остаются: ачивки, грисси, лимитки.</div>
-      <div style="font-size:12px;margin-bottom:8px;">Нужно: <b>$${fmt(need)}</b> · твой макс: $${fmt(cur)}</div>
+      <div style="font-size:12px;margin-bottom:8px;">Нужно: <b>$${fmt(need)}</b> · за жизнь: $${fmt(cur)}</div>
       ${ok ? `<button data-rebirth style="width:100%;border:none;border-radius:12px;padding:10px;font-weight:900;background:#7c3aed;color:#fff;cursor:pointer;">Перерождение</button>`
            : `<div style="font-size:12px;color:#94a3b8;">Недоступно</div>`}</div>`;
   }
@@ -239,6 +241,7 @@
     ensureButton(); ensureQuests();
     setTimeout(offlineOnLoad, 1200);
     setInterval(tagWatch, 2000);
+    setInterval(() => { if (g.gameState) lifeMax(); }, 300); // следим за максимумом текущей жизни
     setTimeout(checkPrize, 2500);
     setInterval(checkPrize, 5000);
     setInterval(() => { // голосовой чат: минуты в войсе
@@ -251,5 +254,5 @@
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", () => setTimeout(boot, 1500));
   else setTimeout(boot, 1500);
 
-  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, doRebirth, rebirthNeed, checkPrize, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
+  g.VREcon = { bonusState, claimBonus, claimQuest, progress, questReward, eventActive, EVENT_END, perSec, hourIncome, POOL, doRebirth, rebirthNeed, lifeMax, checkPrize, openPanel() { ensureQuests(); showModal("🎁 Бонус и задания", "", true); render(); } };
 })(window);
