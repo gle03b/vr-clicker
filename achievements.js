@@ -52,7 +52,7 @@
       if (!toastBox) { toastBox = document.createElement("div"); toastBox.style.cssText = "position:fixed;left:50%;top:calc(14px + var(--sat,0px));transform:translateX(-50%);z-index:12000;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:center;"; document.body.appendChild(toastBox); }
       const el = document.createElement("div");
       el.style.cssText = "background:linear-gradient(135deg,#1e293b,#0f172a);color:#fff;border:2px solid #fbbf24;border-radius:16px;padding:10px 16px;font:800 14px system-ui;box-shadow:0 10px 30px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center;max-width:92vw;animation:achIn .35s ease;";
-      el.innerHTML = `<span style="font-size:28px;">${x.icon}</span><div><div style="color:#fbbf24;font-size:11px;letter-spacing:1px;">ДОСТИЖЕНИЕ ОТКРЫТО</div><div>${x.t}</div><div style="font-size:12px;color:#86efac;">Награда: ${rwText(x.rw)}</div></div>`;
+      el.innerHTML = `<span style="font-size:28px;">${x.icon}</span><div><div style="color:#fbbf24;font-size:11px;letter-spacing:1px;">ДОСТИЖЕНИЕ ОТКРЫТО</div><div>${x.t}</div><div style="font-size:12px;color:#86efac;">Награда: ${rwText(x.rw, x.id)}</div></div>`;
       toastBox.appendChild(el);
       try { if (g.VRSound) g.VRSound.play("ach"); } catch (e) {}
       setTimeout(() => { el.style.transition = "opacity .4s"; el.style.opacity = "0"; setTimeout(() => { el.remove(); next(); }, 420); }, 3200);
@@ -62,9 +62,11 @@
   if (!document.getElementById("ach-style")) { const s = document.createElement("style"); s.id = "ach-style"; s.textContent = "@keyframes achIn{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}"; document.head.appendChild(s); }
   // денежная награда: не меньше базы, но и не меньше 50% дохода за час (чтобы не обесценивалась)
   function moneyFor(rw) { let m = rw.money || 0; try { const v = g.VRShop && g.VRShop.getStats ? g.VRShop.getStats() : null; if (v && rw.money) m = Math.max(rw.money, Math.round((v.cps || 0) * 3600 * 0.5)); } catch (e) {} return m; }
-  function rwText(rw) { return rw.money ? "+$" + fmt(moneyFor(rw)) : "+" + rw.griss + " 🎩 гриссов"; }
+  // новогодний лес во время ивента: награды за теги — только грисси, без денег
+  function nyTagNoMoney(id) { try { return /^p?tag/.test(id || "") && g.VREcon && g.VREcon.eventActive() && g.ForestOverhaul && g.ForestOverhaul.active && g.ForestOverhaul.mode === "ny"; } catch (e) { return false; } }
+  function rwText(rw, id) { if (rw.money && nyTagNoMoney(id)) return "без денег (ивент)"; return rw.money ? "+$" + fmt(moneyFor(rw)) : "+" + rw.griss + " 🎩 гриссов"; }
 
-  function give(rw) { const s = S(); if (!s) return; if (rw.money) s.money = (s.money || 0) + moneyFor(rw); if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
+  function give(rw, id) { const s = S(); if (!s) return; if (rw.money && !nyTagNoMoney(id)) s.money = (s.money || 0) + moneyFor(rw); if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
 
   function progress(a) { const s = S(); if (!s) return 0; let v = 0; try { v = Number(a.get(s, st())) || 0; } catch (e) {} return Math.max(0, Math.min(1, v / a.need)); }
 
@@ -75,7 +77,7 @@
     let any = false;
     for (const a of LIST) {
       if (s.ach[a.id]) continue;
-      if (progress(a) >= 1) { s.ach[a.id] = Date.now(); give(a.rw); toast(a); any = true; }
+      if (progress(a) >= 1) { s.ach[a.id] = Date.now(); give(a.rw, a.id); toast(a); any = true; }
     }
     if (any) { try { g.updateUI && g.updateUI(); } catch (e) {} try { g.saveGame && g.saveGame(); } catch (e) {} if (document.querySelector(".tab-btn.active[data-tab=achievements]")) render(); }
   }
@@ -97,7 +99,7 @@
           <div style="flex:1;min-width:0;">
             <div style="font-weight:900;font-size:14px;">${a.t} ${ok ? "✅" : ""}</div>
             <div style="font-size:12px;color:#64748b;">${a.d}</div>
-            ${ok ? `<div style="font-size:11px;color:#b45309;font-weight:800;">Получено: ${rwText(a.rw)}</div>` : `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><div style="flex:1;height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden;"><div style="height:100%;width:${(p * 100).toFixed(0)}%;background:#0284c7;"></div></div><span style="font-size:11px;color:#475569;font-weight:800;">${Math.floor(p * 100)}%</span></div><div style="font-size:11px;color:#16a34a;font-weight:800;">Награда: ${rwText(a.rw)}</div>`}
+            ${ok ? `<div style="font-size:11px;color:#b45309;font-weight:800;">Получено: ${rwText(a.rw, a.id)}</div>` : `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;"><div style="flex:1;height:6px;border-radius:4px;background:#e2e8f0;overflow:hidden;"><div style="height:100%;width:${(p * 100).toFixed(0)}%;background:#0284c7;"></div></div><span style="font-size:11px;color:#475569;font-weight:800;">${Math.floor(p * 100)}%</span></div><div style="font-size:11px;color:#16a34a;font-weight:800;">Награда: ${rwText(a.rw, a.id)}</div>`}
           </div></div>`;
       }).join("");
   }

@@ -862,10 +862,16 @@ function tagReward(){
   return Math.round(base*(C.rewardMult||1));
 }
 function state(){return g.gameState&&typeof g.gameState==="object"?g.gameState:null;}
+// новогодний лес во время ивента: тег даёт ТОЛЬКО грисси, деньги не даются
+function nyOnly(){return C.mode==="ny"&&!!(g.VREcon&&g.VREcon.eventActive&&g.VREcon.eventActive());}
 function giveMoney(amount){
   const st=state();if(!st)return;
-  if(typeof st.money!=="number"||!isFinite(st.money))st.money=0;
-  st.money+=amount;st.totalGTagTags=(st.totalGTagTags||0)+1;nyTagGriss();
+  st.totalGTagTags=(st.totalGTagTags||0)+1;
+  if(nyOnly()){nyTagGriss();}
+  else{
+    if(typeof st.money!=="number"||!isFinite(st.money))st.money=0;
+    st.money+=amount;nyTagGriss();
+  }
   if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
   if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}
   updateHudMoney();
@@ -883,7 +889,7 @@ function reward(bot){
 function fmt(n){try{if(typeof g.formatNumber==="function")return g.formatNumber(n);}catch(e){}return Math.floor(n).toString();}
 function updateHudMoney(){
   if(!C.hud)return;const el=C.hud.querySelector("#gt-money");if(!el)return;
-  const st=state();el.innerHTML=`💰 Баланс: <b>$${fmt(st?st.money:0)}</b><br><span style="opacity:.85;font-size:12px;">За тег: +$${fmt(tagReward())}${C.mode==="forest2"?' • Босс: +баланс×2':''}</span>`;
+  const st=state();el.innerHTML=`💰 Баланс: <b>$${fmt(st?st.money:0)}</b><br><span style="opacity:.85;font-size:12px;">${nyOnly()?'За тег: +1 грисси':'За тег: +$'+fmt(tagReward())}${C.mode==="forest2"?' • Босс: +баланс×2':''}</span>`;
 }
 
 let toastT=null;

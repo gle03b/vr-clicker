@@ -425,8 +425,12 @@
   async function addFriend(name) {
     if (!user || !db) return toast("Сначала войди в аккаунт", "#dc2626");
     const key = nickKey(name); if (!key) return toast("Введи ник друга", "#dc2626");
-    const uid = (await db.ref("nicks/" + key).once("value")).val();
-    if (!uid) return toast("Игрок «" + name + "» не найден", "#dc2626");
+    let uid = (await db.ref("nicks/" + key).once("value")).val();
+    if (!uid) { // запасной поиск: друг играл старой версией, ник в nicks ещё не записан — ищем по таблице лидеров
+      const all = (await db.ref("leaderboard").once("value")).val() || {};
+      uid = Object.keys(all).find(u => all[u] && nickKey(all[u].name) === key) || null;
+    }
+    if (!uid) return toast("Игрок «" + name + "» не найден. Пусть зайдёт в игру новой версией", "#dc2626");
     if (uid === user.uid) return toast("Это ты", "#dc2626");
     await db.ref("users/" + user.uid + "/friends/" + uid).set({ name: String(name).trim().slice(0, 30) });
     toast("Друг добавлен: " + name, "#16a34a");
