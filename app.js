@@ -347,6 +347,10 @@
           ${btnHtml}
         </div>`;
       }).join("");
+    } else if (activeTab === "achievements") {
+      if (window.VRAch) window.VRAch.render(box); else box.innerHTML = "";
+    } else if (activeTab === "leaderboard") {
+      if (window.VRBoard) window.VRBoard.render(box); else box.innerHTML = "";
     } else if (activeTab === "network") {
       // Только реальные лобби, созданные игроками (никаких выдуманных серверов)
       const lobbies = getRealLobbies();
@@ -428,6 +432,7 @@
       } else if (act === "buy-hs") {
         const idx = Number(actEl.getAttribute("data-idx"));
         if (!HEADSETS[idx].griss && s.money >= HEADSETS[idx].price) {
+          if (window.VRSound) window.VRSound.play("buy");
           s.money -= HEADSETS[idx].price;
           s.ownedHeadsets.push(idx);
           s.equippedHeadset = idx;
@@ -442,6 +447,7 @@
         const lvl = s.upgradeLevels[id] || 0;
         const pr = u.basePrice * Math.pow(u.mult, lvl);
         if (s.money >= pr) {
+          if (window.VRSound) window.VRSound.play("buy");
           s.money -= pr;
           s.upgradeLevels[id] = lvl + 1;
           renderTab(); updateUI(); saveGame();
@@ -450,6 +456,7 @@
         const lvl = s.gtagTagLevel || 1;
         const pr = getTagUpgradePrice(lvl);
         if (lvl < 100 && s.money >= pr) {
+          if (window.VRSound) window.VRSound.play("buy");
           s.money -= pr;
           s.gtagTagLevel = lvl + 1;
           renderTab(); updateUI(); saveGame();
@@ -457,6 +464,7 @@
       } else if (act === "buy-cos") {
         const idx = Number(actEl.getAttribute("data-idx"));
         if (s.money >= COSMETICS[idx].price) {
+          if (window.VRSound) window.VRSound.play("buy");
           s.money -= COSMETICS[idx].price;
           s.ownedCosmetics.push(idx);
           s.equippedCosmetic = idx;
@@ -541,6 +549,7 @@
     }, 90);
 
     document.getElementById("click-stand").addEventListener("click", () => {
+      if (window.VRSound) window.VRSound.play("click");
       const { cpc } = getStats();
       window.gameState.money += cpc;
       updateUI();
@@ -572,5 +581,6 @@
 
     renderTab();
     updateUI();
+    if (window.VRSound) window.VRSound.music("menu");
   });
 })();

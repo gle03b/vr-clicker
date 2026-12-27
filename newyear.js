@@ -194,7 +194,7 @@
      Интерфейс ивента
      ================================================================ */
   const CSS = `
-  #ny-root{position:fixed;inset:0;z-index:9500;background:radial-gradient(1200px 600px at 20% -10%,#4c1d95 0%,#1e1b4b 45%,#0f172a 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden;}
+  #ny-root{position:fixed;inset:0;padding-top:var(--sat,0px);z-index:9500;background:radial-gradient(1200px 600px at 20% -10%,#4c1d95 0%,#1e1b4b 45%,#0f172a 100%);color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden;}
   #ny-root *{box-sizing:border-box;}
   .ny-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(15,23,42,.55);border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0;}
   .ny-back{border:none;border-radius:12px;padding:10px 14px;font-weight:900;font-size:14px;background:#f8fafc;color:#1e1b4b;cursor:pointer;white-space:nowrap;}
@@ -228,7 +228,7 @@
   .ny-stats{display:flex;gap:10px;flex-wrap:wrap;} .ny-stat{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 12px;font-size:12px;} .ny-stat b{display:block;font-size:16px;}
   .ny-flake{position:absolute;top:-20px;color:#fff;opacity:.7;pointer-events:none;animation:nyfall linear infinite;font-size:14px;}
   @keyframes nyfall{to{transform:translateY(110vh) rotate(360deg);}}
-  @media (max-width:820px){.ny-main{display:flex;flex-direction:column;padding:10px;gap:10px;}.ny-quizcard{order:1;}.ny-canvas{order:2;min-height:240px;height:240px;flex:none;}.ny-statcard{order:3;}.ny-shopcard{order:4;}.ny-bubble{top:auto;bottom:10px;font-size:12px;padding:8px 10px;}.ny-bubble:after{display:none;}.ny-title .long{display:none;}.ny-title{font-size:14px;}.ny-q{font-size:16px;}.ny-back{padding:9px 10px;font-size:13px;}.ny-bal{font-size:13px;padding:7px 10px;}}
+  @media (max-width:820px){.ny-main{display:flex;flex-direction:column;padding:10px;gap:10px;}.ny-quizcard{order:1;}.ny-canvas{order:2;min-height:240px;height:240px;flex:none;}.ny-statcard{order:3;}.ny-shopcard{order:4;}.ny-bubble{top:auto;bottom:10px;font-size:12px;padding:8px 10px;}.ny-bubble:after{display:none;}.ny-title .long{display:none;}.ny-title{font-size:14px;}.ny-q{font-size:16px;}.ny-back{padding:9px 10px;font-size:13px;}.ny-bal{font-size:12px;padding:6px 8px;}.ny-top{padding:8px 8px;gap:6px;}.ny-title{font-size:12px;line-height:1.15;}}
   `;
 
   function refreshBalance() { const el = root && root.querySelector("#ny-bal"); if (el) el.textContent = "🎅 " + griss() + " " + plural(griss()); renderShop(); }
@@ -266,6 +266,7 @@
     try { three = buildGorilla(root.querySelector("#ny-canvas")); } catch (e) { console.warn("NY 3D", e); three = null; }
     window.addEventListener("resize", onResize);
     renderMenu(); refreshBalance(); refreshStats();
+    if (g.VRSound) { g.VRSound.play("open"); g.VRSound.music("ny"); }
   }
   function close() {
     if (!root) return;
@@ -273,6 +274,7 @@
     if (three) { three.destroy(); three = null; }
     window.removeEventListener("resize", onResize);
     root.remove(); root = null; save();
+    if (g.VRSound) g.VRSound.music("menu");
     try { g.VRShop && g.VRShop.renderTab(); } catch (e) {}
   }
   function onResize() { if (three) three.resize(); }
@@ -322,6 +324,7 @@
       const el = (performance.now() - t0) / 1000, left = Math.max(0, d.time - el);
       const bar = root.querySelector("#ny-bar"), lt = root.querySelector("#ny-left");
       if (bar) bar.style.width = (left / d.time * 100) + "%"; if (lt) lt.textContent = Math.ceil(left);
+      const sec = Math.ceil(left); if (sec <= 3 && sec > 0 && quiz.lastTick !== sec) { quiz.lastTick = sec; if (g.VRSound) g.VRSound.play("tick"); }
       if (left <= 0) timeout();
     }, 100);
   }
@@ -336,11 +339,12 @@
       quiz.streak++; s.ny.correct = (s.ny.correct || 0) + 1; if (quiz.streak > (s.ny.best || 0)) s.ny.best = quiz.streak;
       const mult = quiz.streak >= 3 ? 2 : 1, gain = DIFF[quiz.d].reward * mult;
       setGriss(griss() + gain);
+      if (g.VRSound) g.VRSound.play("correct");
       res.innerHTML = `<span style="color:#86efac">✅ Верно! +${gain} ${plural(gain)}${mult > 1 ? " (серия ×2!)" : ""}</span>`;
       say(["Молодец! 🎉", "Точно! 🎁", "Ты гений! ⭐", "Правильно! Держи grissi! 🎅"][Math.floor(Math.random() * 4)]);
       if (three) three.react(true);
     } else {
-      quiz.streak = 0;
+      quiz.streak = 0; if (g.VRSound) g.VRSound.play("wrong");
       const before = griss(), loss = Math.ceil(before * PENALTY);
       setGriss(before - loss);
       res.innerHTML = `<span style="color:#fca5a5">${msg} Правильный ответ: <b>${quiz.cur.a}</b>. −${loss} ${plural(loss)} (${before} → ${griss()})</span>`;
@@ -369,7 +373,7 @@
     box.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = () => {
       const i = Number(b.getAttribute("data-buy")), h = H[i]; if (!h || griss() < h.griss) return;
       if (!confirm(`Купить «${h.name}» за ${h.griss} grissi?`)) return;
-      s.ownedHeadsets.push(i); s.equippedHeadset = i; setGriss(griss() - h.griss); say("Поздравляю с покупкой! 🎁 Теперь ты в лимитке!"); if (three) three.react(true);
+      s.ownedHeadsets.push(i); s.equippedHeadset = i; setGriss(griss() - h.griss); if (g.VRSound) g.VRSound.play("buy"); say("Поздравляю с покупкой! 🎁 Теперь ты в лимитке!"); if (three) three.react(true);
       try { g.VRShop.renderTab(); } catch (e) {}
     }));
     box.querySelectorAll("[data-eq]").forEach((b) => (b.onclick = () => { s.equippedHeadset = Number(b.getAttribute("data-eq")); save(); renderShop(); try { g.VRShop.renderTab(); } catch (e) {} }));

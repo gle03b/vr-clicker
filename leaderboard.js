@@ -1,0 +1,85 @@
+/* ==== ТАБЛИЦА ЛИДЕРОВ (Firebase RTDB: leaderboard/<uid>) ==== */
+(function (g) {
+  "use strict";
+  const CATS = [
+    { id: "money", icon: "💰", t: "Деньги", val: r => "$" + (r.moneyStr || fmt(r.money || 0)) },
+    { id: "tags", icon: "🦍", t: "Теги", val: r => (r.tags || 0) + " тегов" },
+    { id: "best", icon: "🎄", t: "Серия ивента", val: r => (r.best || 0) + " подряд" },
+    { id: "ach", icon: "🏆", t: "Ачивки", val: r => (r.ach || 0) + " шт." }
+  ];
+  let cat = "money", lastSent = "", timer = null, cache = {}, cacheT = {};
+  const fmt = n => (typeof g.formatNumber === "function" ? g.formatNumber(n) : String(Math.round(n)));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const O = () => g.VROnline;
+  const ready = () => O() && O().db && O().user;
+
+  function snapshot() {
+    const s = g.gameState || {};
+    const money = Math.max(0, Number(s.money) || 0);
+    return {
+      name: O().myName(),
+      money, moneyStr: fmt(money),
+      tags: s.totalGTagTags || 0,
+      best: (s.ny && s.ny.best) || 0,
+      ach: s.ach ? Object.keys(s.ach).length : 0,
+      griss: s.griss || 0,
+      hs: (s.ownedHeadsets || []).length
+    };
+  }
+  function push(force) {
+    if (!ready()) return;
+    const d = snapshot(); const key = JSON.stringify(d);
+    if (!force && key === lastSent) return;
+    lastSent = key; d.t = g.firebase.database.ServerValue.TIMESTAMP;
+    O().db.ref("leaderboard/" + O().user.uid).set(d).catch(() => {});
+  }
+  function schedule() { if (timer) return; timer = setTimeout(() => { timer = null; push(); }, 20000); }
+  setInterval(() => push(), 30000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) push(); });
+  g.addEventListener("beforeunload", () => { try { push(); } catch (e) {} });
+  setTimeout(() => push(), 6000);
+
+  async function load(c, force) {
+    if (!ready()) return null;
+    if (!force && cache[c] && Date.now() - cacheT[c] < 15000) return cache[c];
+    const snap = await O().db.ref("leaderboard").orderByChild(c).limitToLast(50).once("value");
+    const rows = []; snap.forEach(ch => { const v = ch.val() || {}; v.uid = ch.key; rows.push(v); });
+    rows.sort((a, b) => (Number(b[c]) || 0) - (Number(a[c]) || 0));
+    cache[c] = rows; cacheT[c] = Date.now(); return rows;
+  }
+
+  function render(box) {
+    box = box || document.getElementById("tab-content"); if (!box) return;
+    const me = ready() ? O().user.uid : null;
+    const head = `<div style="text-align:center;padding:8px 6px 10px;">
+        <div style="font-size:22px;font-weight:900;">📊 Таблица лидеров</div>
+        <div style="font-size:12px;color:#64748b;">Топ-50 игроков • обновляется каждые ~30 сек</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;">${CATS.map(c => `<button data-lb="${c.id}" style="border:1px solid ${c.id === cat ? "#0284c7" : "#e2e8f0"};background:${c.id === cat ? "#0284c7" : "#fff"};color:${c.id === cat ? "#fff" : "#475569"};border-radius:10px;padding:7px 2px;font-weight:800;font-size:11px;cursor:pointer;">${c.icon} ${c.t}</button>`).join("")}</div>`;
+    if (!O() || !O().configured) { box.innerHTML = head + `<div style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Онлайн не настроен.</div>`; return; }
+    if (!ready()) { box.innerHTML = head + `<div style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Войди в аккаунт (кнопка 👤 вверху), чтобы попасть в таблицу лидеров и увидеть других игроков.<br><br><button data-lb-auth style="border:none;background:#0284c7;color:#fff;border-radius:12px;padding:10px 18px;font-weight:900;cursor:pointer;">👤 Войти</button></div>`; bind(box); return; }
+    box.innerHTML = head + `<div id="lb-list" style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Загрузка…</div>`;
+    bind(box);
+    const c = CATS.find(x => x.id === cat);
+    load(cat).then(rows => {
+      const list = box.querySelector("#lb-list"); if (!list) return;
+      if (!rows || !rows.length) { list.innerHTML = "Пока пусто — стань первым!"; return; }
+      const myIdx = rows.findIndex(r => r.uid === me);
+      list.style.cssText = ""; list.innerHTML = rows.map((r, i) => {
+        const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `<span style="color:#94a3b8;">#${i + 1}</span>`;
+        const mine = r.uid === me;
+        return `<div class="item-card" style="min-height:0;padding:8px 10px;${mine ? "background:#eff6ff;border-color:#0284c7;" : ""}">
+          <div style="width:34px;text-align:center;font-weight:900;font-size:${i < 3 ? 22 : 13}px;">${medal}</div>
+          <div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name) || "Игрок"} ${mine ? "<span style='color:#0284c7;font-size:11px;'>(ты)</span>" : ""}</div>
+          <div style="font-size:11px;color:#64748b;">🥽 ${r.hs || 1} • 🦍 ${r.tags || 0} • 🏆 ${r.ach || 0} • 🎩 ${r.griss || 0}</div></div>
+          <div style="font-weight:900;font-size:13px;color:#0f172a;white-space:nowrap;">${c.val(r)}</div></div>`;
+      }).join("") + (myIdx < 0 ? `<div style="text-align:center;padding:10px;color:#64748b;font-size:12px;">Ты пока не в топ-50 по этой категории. Твой результат: <b>${c.val(snapshot())}</b></div>` : "");
+    }).catch(e => { const list = box.querySelector("#lb-list"); if (list) list.innerHTML = "Ошибка загрузки: " + esc(e.message || e) + "<br><small>Проверь правила базы (database.rules.json)</small>"; });
+  }
+  function bind(box) {
+    box.querySelectorAll("[data-lb]").forEach(b => b.onclick = () => { cat = b.getAttribute("data-lb"); render(box); });
+    const a = box.querySelector("[data-lb-auth]"); if (a) a.onclick = () => O().showAuth && O().showAuth();
+  }
+  g.addEventListener("vrauthchange", () => { lastSent = ""; push(true); if (document.querySelector(".tab-btn.active[data-tab=leaderboard]")) render(); });
+  g.VRBoard = { render, push, load };
+})(window);

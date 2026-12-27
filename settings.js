@@ -7,7 +7,7 @@
 
   const KEY = "vr_clicker_settings_v1";
   const SAVE_KEY = "vr_clicker_gtag_save_v27";
-  const DEF = { sens: 1, fov: 75, quality: "high", showFps: false };
+  const DEF = { sens: 1, fov: 75, quality: "high", showFps: false, music: 0.35, sfx: 0.8, voiceVol: 1 };
   let cur = Object.assign({}, DEF);
   try {
     const raw = localStorage.getItem(KEY);
@@ -29,9 +29,9 @@
     if (overlay) return overlay;
     overlay = document.createElement("div");
     overlay.id = "settings-overlay";
-    overlay.style.cssText = "position:fixed;inset:0;z-index:10500;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;";
+    overlay.style.cssText = "position:fixed;inset:0;padding-top:var(--sat,0px);z-index:10500;background:rgba(15,23,42,.55);display:none;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;";
     overlay.innerHTML = `
-      <div style="width:95vw;height:94vh;background:#ffffff;border-radius:26px;border:1px solid #e2e8f0;box-shadow:0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;">
+      <div style="width:95vw;height:calc(94vh - var(--sat,0px));background:#ffffff;border-radius:26px;border:1px solid #e2e8f0;box-shadow:0 30px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:clamp(10px,3vw,22px) clamp(12px,3vw,32px);border-bottom:1px solid #e2e8f0;background:#f8fafc;">
           <div style="font-size:28px;font-weight:900;color:#0284c7;">⚙ Настройки</div>
           <button id="st-close" style="border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:10px 18px;font-weight:800;font-size:15px;cursor:pointer;">✕ Закрыть</button>
@@ -59,6 +59,24 @@
             </select>
           </div>
           <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
+            <div style="font-size:17px;font-weight:900;">🎵 Музыка</div>
+            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Фоновая музыка в меню, на аренах и в ивенте</div>
+            <input id="st-music" type="range" min="0" max="1" step="0.05" style="width:100%;">
+            <div style="font-weight:800;margin-top:6px;">Громкость: <span id="st-music-v"></span>%</div>
+          </div>
+          <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
+            <div style="font-size:17px;font-weight:900;">🔊 Звуки</div>
+            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Клики, покупки, теги, прыжки, загадки</div>
+            <input id="st-sfx" type="range" min="0" max="1" step="0.05" style="width:100%;">
+            <div style="font-weight:800;margin-top:6px;">Громкость: <span id="st-sfx-v"></span>%</div>
+          </div>
+          <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
+            <div style="font-size:17px;font-weight:900;">🎙 Голосовой чат</div>
+            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Громкость голосов других игроков в комнате</div>
+            <input id="st-voice" type="range" min="0" max="1" step="0.05" style="width:100%;">
+            <div style="font-weight:800;margin-top:6px;">Громкость: <span id="st-voice-v"></span>%</div>
+          </div>
+          <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
             <div style="font-size:17px;font-weight:900;">📈 Счётчик FPS</div>
             <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Показывать FPS в углу экрана в ГТаг 3D</div>
             <label style="display:flex;align-items:center;gap:10px;font-weight:800;cursor:pointer;"><input id="st-fps" type="checkbox" style="width:20px;height:20px;"> Показывать FPS</label>
@@ -79,6 +97,12 @@
     fov.oninput = () => { set("fov", Number(fov.value)); q("#st-fov-v").textContent = fov.value; };
     qual.onchange = () => set("quality", qual.value);
     fps.onchange = () => set("showFps", !!fps.checked);
+    const pc = (v) => Math.round(Number(v) * 100);
+    const mus = q("#st-music"), sfx = q("#st-sfx"), vc = q("#st-voice");
+    mus.oninput = () => { set("music", Number(mus.value)); q("#st-music-v").textContent = pc(mus.value); };
+    sfx.oninput = () => { set("sfx", Number(sfx.value)); q("#st-sfx-v").textContent = pc(sfx.value); };
+    sfx.onchange = () => { if (g.VRSound) g.VRSound.play("coin"); };
+    vc.oninput = () => { set("voiceVol", Number(vc.value)); q("#st-voice-v").textContent = pc(vc.value); };
     q("#st-close").onclick = close;
     q("#st-reset").onclick = () => {
       if (!confirm("Точно сбросить ВЕСЬ прогресс? Это нельзя отменить.")) return;
@@ -98,6 +122,9 @@
     q("#st-sens").value = cur.sens; q("#st-sens-v").textContent = Number(cur.sens).toFixed(2);
     q("#st-fov").value = cur.fov; q("#st-fov-v").textContent = cur.fov;
     q("#st-quality").value = cur.quality;
+    q("#st-music").value = cur.music; q("#st-music-v").textContent = Math.round(cur.music * 100);
+    q("#st-sfx").value = cur.sfx; q("#st-sfx-v").textContent = Math.round(cur.sfx * 100);
+    q("#st-voice").value = cur.voiceVol; q("#st-voice-v").textContent = Math.round(cur.voiceVol * 100);
     q("#st-fps").checked = !!cur.showFps;
   }
 

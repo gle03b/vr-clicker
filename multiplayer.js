@@ -140,7 +140,7 @@
   function showAuth(tab, remind) {
     if (authEl) authEl.remove();
     const el = document.createElement("div"); authEl = el;
-    el.style.cssText = "position:fixed;inset:0;z-index:10800;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:12px;";
+    el.style.cssText = "position:fixed;inset:0;padding-top:var(--sat,0px);z-index:10800;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:12px;";
     el.innerHTML = `<div style="width:min(420px,96vw);max-height:94vh;overflow:auto;background:#fff;border-radius:22px;border:1px solid #e2e8f0;padding:22px 22px 18px;color:#0f172a;box-shadow:0 30px 80px rgba(0,0,0,.35);">
       <div style="font-size:22px;font-weight:900;color:#0284c7;">${remind ? "🔔 Подключи свой аккаунт" : "👤 Аккаунт VR Clicker"}</div>
       <div style="font-size:13px;color:#64748b;margin-top:4px;">${remind ? "Без аккаунта прогресс хранится только на этом устройстве — удалишь игру и всё пропадёт. С аккаунтом можно играть с телефона и ПК." : "Один аккаунт — общий прогресс на телефоне и ПК, игра с друзьями."}</div>
@@ -191,7 +191,7 @@
     setTimeout(() => name.focus(), 50);
   }
   function onAuthChanged() {
-    setPill();
+    setPill(); emit("vrauthchange", { user: !!user });
     if (user) { lastPushed = null; pullSave("login"); if (authEl) { authEl.remove(); authEl = null; } }
     renderNetTab();
   }
@@ -249,6 +249,7 @@
     });
     on(R.child("players"), "value", s => {
       room.players = s.val() || {};
+      emit("vrroomplayers", { code, players: room.players });
       if (room.inGame && FO()) {
         const F = FO(); const cur = F.mpPlayers();
         for (const uid in room.players) if (uid !== user.uid && !cur.includes(uid)) F.mpAddPlayer(uid, room.players[uid].name, FURS[(room.players[uid].idx || 0) % FURS.length], (room.players[uid].idx || 0) % 5);
@@ -268,7 +269,9 @@
     });
     toast(isHost ? "Комната " + code + " создана. Скажи код друзьям!" : "Вы в комнате " + code, "#16a34a");
     renderNetTab();
+    emit("vrroomchange", { code, isHost });
   }
+  function emit(n, d) { try { g.dispatchEvent(new CustomEvent(n, { detail: d })); } catch (e) {} }
   async function leaveRoom(silent, closed) {
     if (!room) return; const r = room; room = null;
     r.refs.forEach(([ref, ev, fn]) => { try { ref.off(ev, fn); } catch (e) {} });
@@ -278,6 +281,7 @@
     } catch (e) {}
     if (!silent) toast("Вы покинули комнату");
     renderNetTab();
+    emit("vrroomchange", null);
   }
   async function startMatch() { if (!room || !room.isHost) return; await roomRef(room.code).child("info").update({ state: "playing", startedAt: g.firebase.database.ServerValue.TIMESTAMP }); }
   async function endMatchForAll() { if (!room || !room.isHost) return; try { await roomRef(room.code).child("info").update({ state: "lobby" }); await roomRef(room.code).child("pos").remove(); await roomRef(room.code).child("bots").remove(); } catch (e) {} }
@@ -286,6 +290,7 @@
     const F = FO(); if (!F || !room || !room.info) return;
     const m = MAPS.find(x => x.id === room.info.map) || MAPS[0];
     room.inGame = true;
+    try { if (g.VRAch) g.VRAch.inc("matches"); } catch (e) {}
     try { if (F.active) F.stop(); } catch (e) {}
     const R = roomRef(room.code), posRef = R.child("pos/" + user.uid), botsRef = R.child("bots");
     let accP = 0, accB = 0;
@@ -359,5 +364,6 @@
   }
   if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0)); else setTimeout(boot, 0);
 
-  g.VROnline = { get user() { return user; }, get room() { return room; }, showAuth, createRoom, joinRoom, leaveRoom, sync() { clearTimeout(pushT); pushSave(); return pullSave("focus"); }, get configured() { return configured; } };
+  g.VRToast = toast;
+  g.VROnline = { get user() { return user; }, get room() { return room; }, get db() { return db; }, myName, roomRef, showAuth, createRoom, joinRoom, leaveRoom, sync() { clearTimeout(pushT); pushSave(); return pullSave("focus"); }, get configured() { return configured; } };
 })(window);

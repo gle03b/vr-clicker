@@ -853,13 +853,13 @@ function onLMB(){
   for(const uid in C.remotes){const r=C.remotes[uid];if(r.cd>0)continue;const d=canHit(r.root.position,4.2);if(d<0)continue;if(d<best){best=d;hit=null;hitP=r;}}
   C.pl.cd=.3;
   if(hitP){
-    hitP.cd=3;const stP=state();if(stP){stP.totalGTagTags=(stP.totalGTagTags||0)+1;if(typeof g.saveGame==="function")try{g.saveGame();}catch(err){}}
+    if(g.VRSound)g.VRSound.play("tag");if(g.VRAch)g.VRAch.inc("ptags");hitP.cd=3;const stP=state();if(stP){stP.totalGTagTags=(stP.totalGTagTags||0)+1;if(typeof g.saveGame==="function")try{g.saveGame();}catch(err){}}
     toast(`ТЕГ: ${hitP.name}! (за игроков деньги не даются)`);
     if(C.mp&&C.mp.onTagPlayer)try{C.mp.onTagPlayer(hitP.uid,hitP.name);}catch(err){}
     return;
   }
   if(hit){
-    hit.cd=hit.stun;hit.tm=0;
+    if(g.VRSound)g.VRSound.play(hit.boss?"boss":"tag");if(hit.boss&&g.VRAch)g.VRAch.inc("boss");hit.cd=hit.stun;hit.tm=0;
     const push=hit.pos.clone().sub(C.pl.pos).setY(0).normalize();
     hit.vel.set(push.x*14,8,push.z*14);
     const e=reward(hit);
@@ -1025,14 +1025,14 @@ function loop(){
     // импульс (отскок от стены) затухает сам
     const dk=Math.exp(-3.5*dt);PL.imp.x*=dk;PL.imp.z*=dk;if(Math.abs(PL.imp.x)<.05)PL.imp.x=0;if(Math.abs(PL.imp.z)<.05)PL.imp.z=0;
     PL.vel.x+=PL.imp.x;PL.vel.z+=PL.imp.z;
-    if(C.keys["Space"]&&PL.gnd){PL.vel.y=14.5;PL.gnd=false;C.keys["Space"]=false;}
+    if(C.keys["Space"]&&PL.gnd){PL.vel.y=14.5;PL.gnd=false;C.keys["Space"]=false;if(g.VRSound)g.VRSound.play("jump");}
     const wasClimb=PL.climb;PL.climb=0;
     const wall=stepPhys(PL,dt,true);
     if(PL.gnd){PL.stam=STAM_MAX;}
     if(wall&&wall!==BOUND&&!PL.gnd){
       const n=PL.wn||{x:0,z:0};
       // отскок от стены (Пробел / ПРЫЖОК у стены): вверх + от стены
-      if(C.keys["Space"]&&wall!==PL.lastWall){PL.vel.y=11.5;PL.lastWall=wall;C.keys["Space"]=false;PL.imp.x=n.x*9;PL.imp.z=n.z*9;PL.stam=Math.max(PL.stam,STAM_MAX*.5);}
+      if(C.keys["Space"]&&wall!==PL.lastWall){PL.vel.y=11.5;PL.lastWall=wall;C.keys["Space"]=false;if(g.VRSound)g.VRSound.play("wall");if(g.VRAch)g.VRAch.inc("wall");PL.imp.x=n.x*9;PL.imp.z=n.z*9;PL.stam=Math.max(PL.stam,STAM_MAX*.5);}
       else if(hasDir&&PL.stam>0){
         const into=-(dir.x*n.x+dir.z*n.z);                 // >0 — бежим В стену
         const hs=Math.hypot(PL.vel.x,PL.vel.z);            // скорость ВДОЛЬ стены (после столкновения)
@@ -1133,6 +1133,7 @@ const API={
     const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
+    if(g.VRSound)g.VRSound.music(C.mode==="forest2"?"forest2":"forest");
     finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(lmLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
@@ -1175,7 +1176,7 @@ const API={
   mpGetBots(){return C.bots.map(b=>[+b.pos.x.toFixed(1),+b.pos.y.toFixed(1),+b.pos.z.toFixed(1),+b.ang.toFixed(2),b.cd>0?1:0]);},
   mpSetBots(arr){if(!C.mpClient||!Array.isArray(arr))return;for(let i=0;i<arr.length&&i<C.bots.length;i++){const a=arr[i],b=C.bots[i];if(!a)continue;b.net={x:+a[0],y:+a[1],z:+a[2],a:+a[3]};const st=+a[4]>0;if(st&&b.cd<=0)b.cd=b.stun;if(!st&&b.cd>0)b.cd=0;if(!b.netInit){b.netInit=true;b.pos.set(b.net.x,b.net.y,b.net.z);}}},
   mpStunBot(i){const b=C.bots[i];if(!b)return;b.cd=b.stun;b.tm=0;},
-  mpTagged(byName){C.pl.cd=.8;toast(`😵 Тебя затегал ${byName}!`,true);if(C.hud){const f=document.createElement("div");f.style.cssText="position:absolute;inset:0;background:rgba(239,68,68,.35);pointer-events:none;transition:opacity .6s;";C.hud.appendChild(f);setTimeout(()=>{f.style.opacity="0";setTimeout(()=>f.remove(),650);},80);}},
+  mpTagged(byName){if(g.VRSound)g.VRSound.play("tagged");C.pl.cd=.8;toast(`😵 Тебя затегал ${byName}!`,true);if(C.hud){const f=document.createElement("div");f.style.cssText="position:absolute;inset:0;background:rgba(239,68,68,.35);pointer-events:none;transition:opacity .6s;";C.hud.appendChild(f);setTimeout(()=>{f.style.opacity="0";setTimeout(()=>f.remove(),650);},80);}},
   mpToast(m,big){toast(m,big);},
   get mode(){return C.mode;},
   get _debug(){return C;},
@@ -1191,7 +1192,7 @@ const API={
     if(C.touch)setOrientation("portrait");C.touchEl=null;C.tmove={x:0,y:0};
     if(C.mp&&C.mp.onStop)try{C.mp.onStop();}catch(e){}C.mp=null;C.remotes={};C.mpClient=false;C.mpOpt=null;
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
-    C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
+    C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.stamEl=null;if(g.VRSound)g.VRSound.music("menu");C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
     if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
     if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}
   }
