@@ -443,5 +443,5 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initTab); else initTab();
 
-  g.NYEvent = { open, close, get isOpen() { return !!root; }, RIDDLES, DIFF };
+  g.NYEvent = { open, close, get isOpen() { return !!root; }, RIDDLES, DIFF, buildGorilla };
 })(window);
