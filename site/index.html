@@ -80,6 +80,18 @@
   <p class="note">Бесплатно. Игра загружает контент из интернета — обновления карт и магазина приходят сами, скачивать заново нужно только новую версию клиента.</p>
 </div></section>
 
+<section id="event"><div class="wrap" style="text-align:center">
+  <img src="img/event_banner.jpg" alt="Новогодний лес в VR Clicker" style="width:100%;max-width:900px;border-radius:16px;margin-bottom:18px;">
+  <h2>🎄 Новогодний ивент</h2>
+  <p class="sub">Тегай в новогоднем лесу, получай грисси. Топ-10 получит эксклюзивный шлем.</p>
+  <div id="cd" style="font-size:30px;font-weight:900;color:#7dd3fc;margin-bottom:6px;">…</div>
+  <p class="sub" style="margin-bottom:22px;">До закрытия ивента, 8 января 2027 в 00:00</p>
+  <div class="btns" style="margin-top:0">
+    <a class="btn pc" href="https://github.com/gle03b/vr-clicker/releases/latest/download/VRClicker-PC.zip"><span class="ic">🖥</span><span>Для Windows<small>ZIP</small></span></a>
+    <a class="btn and" href="https://github.com/gle03b/vr-clicker/releases/latest/download/VRClicker.apk"><span class="ic">🤖</span><span>Для Android<small>APK</small></span></a>
+  </div>
+</div></section>
+
 <section id="features"><div class="wrap">
   <h2>Что внутри</h2><p class="sub">Кликер + 3D-арена в одной игре</p>
   <div class="grid">
@@ -145,5 +157,17 @@
   }).catch(function(){document.getElementById("ver").textContent="Актуальная версия: 1.1";document.getElementById("chg").innerHTML='<div class="chg"><span class="v">Версия 1.1</span><ul><li>Аккаунты, облако, мультиплеер, новые карты, Android</li></ul></div>';});
 })();
 </script>
-</body>
+<script>
+(function(){
+  var end=new Date(2027,0,8,0,0,0).getTime(), el=document.getElementById("cd");
+  function tick(){
+    var d=end-Date.now();
+    if(d<=0){el.textContent="Ивент завершён";return;}
+    var days=Math.floor(d/864e5), h=Math.floor(d%864e5/36e5), m=Math.floor(d%36e5/6e4), sec=Math.floor(d%6e4/1e3);
+    el.textContent=days+" д  "+h+" ч  "+m+" мин  "+sec+" с";
+  }
+  tick(); setInterval(tick,1000);
+})();
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a71138a85aecd3bf',t:'MTc5ODQ2Nzc5MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a71138a85aecd3bf',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
