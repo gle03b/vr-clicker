@@ -241,6 +241,7 @@
       <div class="ny-top">
         <button class="ny-back" id="ny-back">← В главное меню</button>
         <div class="ny-title">🎄 Новогодний ивент</div>
+        <button class="ny-back" id="ny-toplb">🏆 Таблица</button>
         <div class="ny-bal" id="ny-bal">🎅 0 грисси</div>
       </div>
       <div class="ny-main">
@@ -260,23 +261,18 @@
             <div class="ny-muted" style="margin-bottom:10px;">Умножает доход лучшего шлема. Надеть: здесь или в «Шлемах».</div>
             <div class="ny-shop" id="ny-shop"></div>
           </div>
-          <div class="ny-card ny-shopcard">
-            <h3>🏆 Топ грисси</h3>
-            <div class="ny-muted" style="margin-bottom:8px;">1 место — <b>GRISS VR</b> (×20). 2–10 места — <b>Дед Мороз Ultra VR</b>.</div>
-            <div id="ny-top" class="ny-muted">Загрузка…</div>
-          </div>
       </div>`;
     document.body.appendChild(root);
     for (let i = 0; i < (isTouch() ? 14 : 28); i++) { const f = document.createElement("div"); f.className = "ny-flake"; f.textContent = ["❄", "❅", "❆", "✦"][i % 4]; f.style.left = Math.random() * 100 + "%"; f.style.animationDuration = 7 + Math.random() * 9 + "s"; f.style.animationDelay = -Math.random() * 12 + "s"; f.style.fontSize = 10 + Math.random() * 14 + "px"; root.appendChild(f); }
     root.querySelector("#ny-back").onclick = close;
     try { three = buildGorilla(root.querySelector("#ny-canvas")); } catch (e) { console.warn("NY 3D", e); three = null; }
     window.addEventListener("resize", onResize);
-    renderMenu(); refreshBalance(); refreshStats(); renderTop();
+    renderMenu(); refreshBalance(); refreshStats();
+    root.querySelector("#ny-toplb").onclick = openTop;
     if (g.VRSound) { g.VRSound.play("open"); g.VRSound.music("ny"); }
   }
-  function renderTop() {
-    const box = root && root.querySelector("#ny-top"); if (!box) return;
-    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function fillTop(box) {
+    const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const B = g.VRBoard;
     if (!B || !B.loadTop) { box.textContent = "Онлайн не настроен."; return; }
     B.loadTop(10).then(rows => {
@@ -284,9 +280,20 @@
       if (!rows) { box.textContent = "Войди в аккаунт, чтобы увидеть таблицу."; return; }
       if (!rows.length) { box.textContent = "Пока пусто — стань первым!"; return; }
       const me = g.VROnline && g.VROnline.user ? g.VROnline.user.uid : null;
-      box.innerHTML = rows.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px;font-size:13px;${r.uid === me ? "background:#eff6ff;color:#0f172a;" : ""}">
+      box.innerHTML = rows.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:8px;font-size:14px;${r.uid === me ? "background:#312e81;" : ""}">
         <span>${i < 3 ? ["🥇", "🥈", "🥉"][i] : "#" + (i + 1)} ${esc(r.name) || "Игрок"}${r.uid === me ? " (ты)" : ""}</span><b>🎩 ${r.griss || 0}</b></div>`).join("");
     }).catch(() => { box.textContent = "Ошибка загрузки таблицы."; });
+  }
+  function openTop() {
+    const ov = document.createElement("div"); ov.id = "ny-top-ov";
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,.7);z-index:13000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;";
+    ov.innerHTML = `<div style="background:#1e1b4b;color:#fff;border-radius:18px;max-width:420px;width:100%;max-height:86vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,.5);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:18px;">🏆 Топ грисси</b><button data-x style="border:none;background:#e2e8f0;border-radius:10px;padding:4px 10px;cursor:pointer;">✕</button></div>
+      <div style="font-size:12px;opacity:.85;margin-bottom:10px;">1 место — GRISS VR (×20). 2–10 места — Дед Мороз Ultra VR.</div>
+      <div id="ny-top-list">Загрузка…</div></div>`;
+    ov.onclick = e => { if (e.target === ov || e.target.hasAttribute("data-x")) ov.remove(); };
+    document.body.appendChild(ov);
+    fillTop(ov.querySelector("#ny-top-list"));
   }
   function close() {
     if (!root) return;

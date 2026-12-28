@@ -553,7 +553,7 @@ function buildNY(sc,col,dyn){
   sc.background=new THREE.Color(0xdbeafe);sc.fog=new THREE.FogExp2(0xe0ecf8,.0035);
   sc.add(new THREE.HemisphereLight(0xf0f9ff,0x9bb7c9,.55));
   const snowM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
-  for(let i=0;i<40;i++){const a=rnd()*6.28,d=10+rnd()*90;const s=new THREE.Mesh(new THREE.CircleGeometry(3+rnd()*6,12),snowM);s.rotation.x=-Math.PI*.5;s.position.set(Math.cos(a)*d,.04,Math.sin(a)*d);sc.add(s);}
+  {const s=new THREE.Mesh(new THREE.CircleGeometry(160,64),snowM);s.rotation.x=-Math.PI*.5;s.position.set(0,.08,0);sc.add(s);} // снег сплошным слоем
   const N=260,pp=new Float32Array(N*3);for(let i=0;i<N;i++){pp[i*3]=(rnd()-.5)*120;pp[i*3+1]=rnd()*40;pp[i*3+2]=(rnd()-.5)*120;}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(pp,3));
   sc.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.35,transparent:true,opacity:.9})));

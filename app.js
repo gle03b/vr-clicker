@@ -558,7 +558,13 @@
       }
     }, 90);
 
+    const clickTimes = [];
     document.getElementById("click-stand").addEventListener("click", () => {
+      // не больше 10 кликов в секунду (против автокликеров)
+      const now = Date.now();
+      while (clickTimes.length && now - clickTimes[0] > 1000) clickTimes.shift();
+      if (clickTimes.length >= 10) return;
+      clickTimes.push(now);
       if (window.VRSound) window.VRSound.play("click");
       const { cpc } = getStats();
       window.gameState.money += cpc;
