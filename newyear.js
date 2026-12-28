@@ -255,6 +255,7 @@
           </div>
           <div class="ny-card ny-quizcard" id="ny-quiz"></div>
           <div class="ny-card ny-shopcard">
+            <div id="ny-tagshop" style="margin-bottom:14px;"></div>
             <h3>🎁 Лимитки <span class="ny-muted">— только за грисси</span></h3>
             <div class="ny-muted" style="margin-bottom:10px;">Умножает доход лучшего шлема. Надеть: здесь или в «Шлемах».</div>
             <div class="ny-shop" id="ny-shop"></div>
@@ -363,8 +364,32 @@
   function answer(btn) { if (!quiz || quiz.done) return; const ok = btn.getAttribute("data-ok") === "1"; if (!ok) btn.classList.add("bad"); finish(ok, "❌ Неверно."); }
   function timeout() { finish(false, "⏰ Время вышло."); }
 
+  /* ---------- Улучшение «грисси за тег» (за грисси) ---------- */
+  const TAG_MAX = 9; // максимум улучшений: до +10 грисси за тег
+  const tagLvl = () => Math.max(0, Math.floor(Number(S().ny && S().ny.tagLvl) || 0));
+  const tagCost = (l) => Math.round(20 * Math.pow(1.6, l));
+  function renderTagShop() {
+    const box = root && root.querySelector("#ny-tagshop"); if (!box) return;
+    const l = tagLvl(), ended = !!(g.VREcon && !g.VREcon.eventActive());
+    let btn;
+    if (l >= TAG_MAX) btn = `<button class="buy owned" disabled>Максимум</button>`;
+    else { const c = tagCost(l), can = griss() >= c && !ended; btn = `<button class="buy ${can ? "" : "cant"}" id="ny-tag-buy" ${can ? "" : "disabled"}>🎅 ${c} грисси</button>`; }
+    box.innerHTML = `<div class="ny-item"><b>🎅 Грисси за тег</b><div class="ny-muted">Сейчас: +${1 + l} за каждый тег. Улучшение: +1 за тег.</div>${btn}</div>`;
+    const b = box.querySelector("#ny-tag-buy"); if (b) b.onclick = buyTagLvl;
+  }
+  function buyTagLvl() {
+    const l = tagLvl(); if (l >= TAG_MAX) return;
+    if (g.VREcon && !g.VREcon.eventActive()) { say("Ивент закончился. Улучшения не продаются."); return; }
+    const c = tagCost(l); if (griss() < c) return;
+    if (!confirm(`Улучшить: +${l + 2} грисси за тег за ${c} грисси?`)) return;
+    const s = S(); if (!s.ny || typeof s.ny !== "object") s.ny = { asked: 0, correct: 0, best: 0 };
+    s.ny.tagLvl = l + 1; setGriss(griss() - c);
+    if (g.VRSound) g.VRSound.play("buy"); say(`Теперь +${l + 2} грисси за тег! 🎅`);
+  }
+
   /* ---------- Магазин лимиток ---------- */
   function renderShop() {
+    renderTagShop();
     const box = root && root.querySelector("#ny-shop"); if (!box || !g.VRShop) return;
     const H = g.VRShop.HEADSETS, s = S(), bal = griss();
     box.innerHTML = H.map((h, i) => ({ h, i })).filter((x) => x.h.griss).map(({ h, i }) => {

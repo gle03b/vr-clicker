@@ -847,11 +847,13 @@ function stepPhys(e,dt,isPl){
 /* ================================================================
    Награды
    ================================================================ */
+// сколько грисси даёт один тег в новогоднем лесу: 1 + улучшения из меню ивента
+function nyGrissPer(){const st=state();const l=st&&st.ny?(Number(st.ny.tagLvl)||0):0;return 1+Math.max(0,Math.floor(l));}
 function nyTagGriss(){
-  // новогодняя карта, ивент идёт: +1 грисси за КАЖДЫЙ тег
+  // новогодняя карта, ивент идёт: грисси за КАЖДЫЙ тег
   const st=state();if(!st||C.mode!=="ny")return;
   if(!(g.VREcon&&g.VREcon.eventActive&&g.VREcon.eventActive()))return;
-  st.griss=(st.griss||0)+1;
+  st.griss=(st.griss||0)+nyGrissPer();
 }
 function tagReward(){
   let base=250;
@@ -889,7 +891,7 @@ function reward(bot){
 function fmt(n){try{if(typeof g.formatNumber==="function")return g.formatNumber(n);}catch(e){}return Math.floor(n).toString();}
 function updateHudMoney(){
   if(!C.hud)return;const el=C.hud.querySelector("#gt-money");if(!el)return;
-  const st=state();el.innerHTML=`💰 Баланс: <b>$${fmt(st?st.money:0)}</b><br><span style="opacity:.85;font-size:12px;">${nyOnly()?'За тег: +1 грисси':'За тег: +$'+fmt(tagReward())}${C.mode==="forest2"?' • Босс: +баланс×2':''}</span>`;
+  const st=state();el.innerHTML=`💰 Баланс: <b>$${fmt(st?st.money:0)}</b><br><span style="opacity:.85;font-size:12px;">${nyOnly()?'За тег: +'+nyGrissPer()+' грисси':'За тег: +$'+fmt(tagReward())}${C.mode==="forest2"?' • Босс: +баланс×2':''}</span>`;
 }
 
 let toastT=null;
@@ -928,7 +930,7 @@ function onLMB(){
     hit.vel.set(push.x*14,8,push.z*14);
     const e=reward(hit);
     if(hit.boss)toast(`🔥 БОСС ${hit.name} ПОЙМАН! +$${fmt(e)} (баланс ×2!)`,true);
-    else toast(`ТЕГ: ${hit.name}! +$${fmt(e)}`);
+    else toast(nyOnly()?`ТЕГ: ${hit.name}! +${nyGrissPer()} грисси`:`ТЕГ: ${hit.name}! +$${fmt(e)}`);
     if(C.mp&&C.mp.onTagBot)try{C.mp.onTagBot(C.bots.indexOf(hit),hit.name);}catch(err){}
   }
 }
