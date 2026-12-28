@@ -42,7 +42,7 @@
     try { const d = JSON.parse(raw); if (!d || typeof d.money !== "number") return -1;
       const hs = Array.isArray(d.ownedHeadsets) ? d.ownedHeadsets.length : 0, cs = Array.isArray(d.ownedCosmetics) ? d.ownedCosmetics.length : 0, mp = Array.isArray(d.unlockedMaps) ? d.unlockedMaps.length : 0;
       const up = d.upgradeLevels ? Object.values(d.upgradeLevels).reduce((a, b) => a + (Number(b) || 0), 0) : 0;
-      return d.money + hs * 2000 + cs * 3000 + mp * 1e6 + up * 1500 + (d.totalGTagTags || 0) * 50 + (d.gtagTagLevel || 1) * 5000;
+      return d.money + hs * 2000 + cs * 3000 + mp * 1e6 + up * 1500 + (d.totalGTagTags || 0) * 50 + (d.gtagTagLevel || 1) * 5000 + (d.griss || 0) * 1000;
     } catch (e) { return -1; }
   }
   const localRaw = () => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } };
@@ -88,19 +88,25 @@
     if (!user || !db) return;
     try {
       const snap = await saveRef().once("value"); const c = snap.val();
-      const lr = localRaw(), ls = scoreSave(lr || "");
-      if (c && c.raw && (c.dev !== deviceId || reason === "login")) {
-        const cs = typeof c.score === "number" ? c.score : scoreSave(c.raw);
-        if (cs >= ls && c.raw !== lr) {
-          applyingCloud = true;
-          try { localStorage.setItem(SAVE_KEY, c.raw); } catch (e) {}
-          try { if (typeof g.loadGame === "function") g.loadGame(); if (typeof g.updateUI === "function") g.updateUI(); } catch (e) {}
-          applyingCloud = false; lastPushed = c.raw;
-          toast("☁ Прогресс загружен из аккаунта " + myName(), "#16a34a");
-          return;
-        }
+      const lr = localRaw();
+      if (!c || !c.raw) { if (lr) { lastPushed = null; pushSave(); } return; }
+      if (reason === "login") {
+        // при входе побеждает тот прогресс, где больше (старое правило для гостевого сохранения)
+        const ls = scoreSave(lr || ""), cs = typeof c.score === "number" ? c.score : scoreSave(c.raw);
+        if (lr && ls > cs) { lastPushed = null; pushSave(); return; }
+      } else if (lr && lr !== lastPushed && lr !== c.raw) {
+        // на этом устройстве есть несохранённые изменения: отправляем их в облако
+        lastPushed = null; pushSave(); return;
       }
-      if (lr && (!c || !c.raw || scoreSave(c.raw) < ls)) { lastPushed = null; pushSave(); }
+      // иначе — берём облако: прогресс одинаковый на всех устройствах
+      if (c.raw !== lr) {
+        applyingCloud = true;
+        try { localStorage.setItem(SAVE_KEY, c.raw); } catch (e) {}
+        try { if (typeof g.loadGame === "function") g.loadGame(); if (typeof g.updateUI === "function") g.updateUI(); } catch (e) {}
+        applyingCloud = false;
+        toast("☁ Прогресс загружен из аккаунта " + myName(), "#16a34a");
+      }
+      lastPushed = c.raw;
     } catch (e) { console.warn("[online] pull", e); }
   }
   function hookSave() {
