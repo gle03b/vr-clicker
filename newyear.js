@@ -260,14 +260,33 @@
             <div class="ny-muted" style="margin-bottom:10px;">Умножает доход лучшего шлема. Надеть: здесь или в «Шлемах».</div>
             <div class="ny-shop" id="ny-shop"></div>
           </div>
+          <div class="ny-card ny-shopcard">
+            <h3>🏆 Топ грисси</h3>
+            <div class="ny-muted" style="margin-bottom:8px;">1 место — <b>GRISS VR</b> (×20). 2–10 места — <b>Дед Мороз Ultra VR</b>.</div>
+            <div id="ny-top" class="ny-muted">Загрузка…</div>
+          </div>
       </div>`;
     document.body.appendChild(root);
     for (let i = 0; i < (isTouch() ? 14 : 28); i++) { const f = document.createElement("div"); f.className = "ny-flake"; f.textContent = ["❄", "❅", "❆", "✦"][i % 4]; f.style.left = Math.random() * 100 + "%"; f.style.animationDuration = 7 + Math.random() * 9 + "s"; f.style.animationDelay = -Math.random() * 12 + "s"; f.style.fontSize = 10 + Math.random() * 14 + "px"; root.appendChild(f); }
     root.querySelector("#ny-back").onclick = close;
     try { three = buildGorilla(root.querySelector("#ny-canvas")); } catch (e) { console.warn("NY 3D", e); three = null; }
     window.addEventListener("resize", onResize);
-    renderMenu(); refreshBalance(); refreshStats();
+    renderMenu(); refreshBalance(); refreshStats(); renderTop();
     if (g.VRSound) { g.VRSound.play("open"); g.VRSound.music("ny"); }
+  }
+  function renderTop() {
+    const box = root && root.querySelector("#ny-top"); if (!box) return;
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const B = g.VRBoard;
+    if (!B || !B.loadTop) { box.textContent = "Онлайн не настроен."; return; }
+    B.loadTop(10).then(rows => {
+      if (!box.isConnected) return;
+      if (!rows) { box.textContent = "Войди в аккаунт, чтобы увидеть таблицу."; return; }
+      if (!rows.length) { box.textContent = "Пока пусто — стань первым!"; return; }
+      const me = g.VROnline && g.VROnline.user ? g.VROnline.user.uid : null;
+      box.innerHTML = rows.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px;font-size:13px;${r.uid === me ? "background:#eff6ff;color:#0f172a;" : ""}">
+        <span>${i < 3 ? ["🥇", "🥈", "🥉"][i] : "#" + (i + 1)} ${esc(r.name) || "Игрок"}${r.uid === me ? " (ты)" : ""}</span><b>🎩 ${r.griss || 0}</b></div>`).join("");
+    }).catch(() => { box.textContent = "Ошибка загрузки таблицы."; });
   }
   function close() {
     if (!root) return;

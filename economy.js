@@ -226,21 +226,38 @@
     prizeDone = true;
     db.ref("prizes/" + u.uid).once("value").then(snap => {
       const p = snap.val(); const s = S(); if (!p) return;
-      // в базе: true = приз топ-10 (Champion Snow), строка "griss" = приз розыгрыша (GRISS VR)
+      // в базе: строка "griss" = лидер по грисси (GRISS VR), строка "ded" = места 2–10 (Дед Мороз Ultra VR), true = старый приз (Champion Snow)
       const want = typeof p === "string" ? p : "champion";
       const key = want === "champion" ? "prizeGot" : "prizeGot_" + want;
       if (s[key]) return;
-      const idx = g.VRShop.HEADSETS.findIndex(h => h.prize && (h.prizeId || "champion") === want);
+      const idx = want === "ded"
+        ? g.VRShop.HEADSETS.findIndex(h => h.name === "Ded Moroz Ultra VR")
+        : g.VRShop.HEADSETS.findIndex(h => h.prize && (h.prizeId || "champion") === want);
       if (idx < 0) return;
       if (!s.ownedHeadsets.includes(idx)) s.ownedHeadsets.push(idx);
       s[key] = true; save(); refresh();
       sound("ach");
       const name = g.VRShop.HEADSETS[idx].name;
-      const why = want === "champion" ? "Топ-" + (p.place || 10) + " по грисси" : "Приз розыгрыша";
+      const why = want === "griss" ? "Лидер по грисси" : want === "ded" ? "Места 2–10 по грисси" : "Топ-" + (p.place || 10) + " по грисси";
       showModal("🏆 Приз ивента", `<div style="font-size:15px;">${why}</div>
         <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">${name}</div>
         <div style="font-size:12px;color:#64748b;">Шлем в магазине.</div>`);
     }).catch(() => { prizeDone = false; });
+  }
+
+  /* ---------- объявление призов ивента при входе ---------- */
+  function announceEvent() {
+    if (!g.VREcon || !g.VREcon.eventActive || !g.VREcon.eventActive()) return;
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const show = extra => showModal("🎄 Призы ивента", `<div style="font-size:15px;line-height:1.5;">🥇 Лидер по грисси получит <b>GRISS VR</b> (×20 к лучшему шлему)</div>
+      <div style="font-size:14px;margin-top:8px;">🥈 Места 2–10 получат <b>Дед Мороз Ultra VR</b></div>${extra}
+      <div style="font-size:12px;color:#64748b;margin-top:10px;">Ивент до 8 января 2027</div>`);
+    const B = g.VRBoard;
+    if (!B || !B.loadTop) { show(""); return; }
+    B.loadTop(1).then(rows => {
+      const r = rows && rows[0];
+      show(r ? `<div style="margin-top:10px;font-size:14px;">Сейчас первый: <b>${esc(r.name) || "Игрок"}</b> — ${r.griss || 0} грисси</div>` : "");
+    }).catch(() => show(""));
   }
 
   /* ---------- таймеры ---------- */
@@ -250,6 +267,7 @@
     setInterval(tagWatch, 2000);
     setInterval(() => { if (g.gameState) lifeMax(); }, 300); // следим за максимумом текущей жизни
     setTimeout(checkPrize, 2500);
+    setTimeout(announceEvent, 4000); // объявление призов при каждом входе в игру
     setInterval(checkPrize, 5000);
     setInterval(() => { // голосовой чат: минуты в войсе
       if (g.VRVoice && g.VRVoice.peers && g.VRVoice.peers.length) { daily().voiceMin = (daily().voiceMin || 0) + 1; }
