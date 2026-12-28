@@ -225,15 +225,20 @@
     if (!u || !db || !g.VRShop) return;
     prizeDone = true;
     db.ref("prizes/" + u.uid).once("value").then(snap => {
-      const p = snap.val(); const s = S();
-      if (!p || s.prizeGot) return;
-      const idx = g.VRShop.HEADSETS.findIndex(h => h.prize);
+      const p = snap.val(); const s = S(); if (!p) return;
+      // в базе: true = приз топ-10 (Champion Snow), строка "griss" = приз розыгрыша (GRISS VR)
+      const want = typeof p === "string" ? p : "champion";
+      const key = want === "champion" ? "prizeGot" : "prizeGot_" + want;
+      if (s[key]) return;
+      const idx = g.VRShop.HEADSETS.findIndex(h => h.prize && (h.prizeId || "champion") === want);
       if (idx < 0) return;
       if (!s.ownedHeadsets.includes(idx)) s.ownedHeadsets.push(idx);
-      s.prizeGot = true; save(); refresh();
+      s[key] = true; save(); refresh();
       sound("ach");
-      showModal("🏆 Приз ивента", `<div style="font-size:15px;">Топ-${p.place || 10} по грисси</div>
-        <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">Champion Snow VR</div>
+      const name = g.VRShop.HEADSETS[idx].name;
+      const why = want === "champion" ? "Топ-" + (p.place || 10) + " по грисси" : "Приз розыгрыша";
+      showModal("🏆 Приз ивента", `<div style="font-size:15px;">${why}</div>
+        <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">${name}</div>
         <div style="font-size:12px;color:#64748b;">Шлем в магазине.</div>`);
     }).catch(() => { prizeDone = false; });
   }

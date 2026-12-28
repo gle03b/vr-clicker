@@ -153,7 +153,8 @@
     { name: "Aurora Vision Polar", desc: "Лимитка: ×2.5 к лучшему шлему", price: 0, griss: 600, gmult: 2.5, cpc: 0, cps: 0, svg: makeVRModelSVG("cameras", "#a7f3d0", "#064e3b") },
     { name: "Ded Moroz Ultra VR", desc: "Лимитка: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
     { name: "Midnight Chimes XR", desc: "Лимитка: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") },
-    { name: "Champion Snow VR", desc: "🏆 Приз топ-10: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") }
+    { name: "Champion Snow VR", desc: "🏆 Приз топ-10: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") },
+    { name: "GRISS VR", desc: "🎁 Приз розыгрыша: ×20 к лучшему шлему", price: 0, prize: true, prizeId: "griss", gmult: 20, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#facc15", "#1f2937") }
   ];
 
   const UPGRADES = [
