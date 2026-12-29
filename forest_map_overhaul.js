@@ -910,7 +910,7 @@ function toast(msg,big){
 function onLMB(x,y){
   if(!C.run||C.paused)return;
   if(C.cmOpen){if(x!==undefined)camClick(x,y);return;}
-  C.pl.sw=.26;if(C.pl.cd>0)return;
+  C.pl.sw=.26;C.pl.actN=(C.pl.actN||0)+1;if(C.pl.cd>0)return;
   const fwd=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(C.pl.pitch,C.pl.yaw,0,"YXZ"));
   const eye=C.pl.pos.clone().add(new THREE.Vector3(0,1.55,0));
   let hit=null,best=1e9,hitP=null;
@@ -1115,7 +1115,7 @@ function buildCamParts(sc){
   const ch=P.char({fur:0x3b82f6,hat:0,hatCol:0xfacc15,lava:false});
   ch.root.visible=false;sc.add(ch.root);C.cmBody=ch;
 }
-function updateCamMod(el){
+function updateCamMod(el,dt){
   const PL=C.pl;
   const E=new THREE.Vector3(PL.pos.x,PL.pos.y+1.55,PL.pos.z);
   const rot=new THREE.Euler(PL.pitch,PL.yaw,0,"YXZ");
@@ -1140,8 +1140,8 @@ function updateCamMod(el){
   if(C.cmBody){
     const b=C.cmBody;b.root.visible=C.cm!==0;
     b.root.position.set(PL.pos.x,PL.pos.y,PL.pos.z);b.root.rotation.y=PL.yaw+Math.PI;
-    const mv=Math.hypot(PL.vel.x,PL.vel.z)>.5?1:0;const sw=Math.sin(el*11)*.65*mv;
-    b.la.rotation.x=sw;b.ra.rotation.x=-sw;
+    const swP=C.pl.sw>0?1-C.pl.sw/.26:-1;
+    animArms(b,C.cmAnim||(C.cmAnim={}),dt,el,Math.hypot(PL.vel.x,PL.vel.z),swP,PL.cd>0?1:0);
   }
 }
 function camMove(dx,dy){
@@ -1199,6 +1199,17 @@ function buildCamMenu(box){
   return el;
 }
 
+// Руки персонажа: ходьба по скорости (шаг), лёгкое дыхание, взмах при ударе/теге, дрожь когда оглушён
+function animArms(ch,st,dt,el,speed,swingP,stun){
+  st.spS=(st.spS||0)*.85+speed*.15;
+  st.ph=(st.ph||0)+dt*st.spS*.9;
+  const amp=Math.min(1,st.spS/6);
+  let L=Math.sin(st.ph)*.7*amp+Math.sin(el*1.6)*.035;
+  let R=-Math.sin(st.ph)*.7*amp+Math.sin(el*1.3+1)*.035;
+  if(stun>0){L+=Math.sin(el*26)*.45;R+=Math.cos(el*23)*.45;}
+  if(swingP>=0)R=-Math.sin(Math.min(1,swingP)*Math.PI)*1.9-.2;
+  ch.la.rotation.x=L;ch.ra.rotation.x=R;
+}
 function loop(){
   if(!C.run)return;C.raf=requestAnimationFrame(loop);
   const rawDt=C.clk.getDelta(),dt=C.paused?0:Math.min(rawDt,.05),el=C.clk.elapsedTime;
@@ -1286,12 +1297,14 @@ function loop(){
       if(r.fur){if(r.cd>0){r.fur.emissive.setHex(0xff2200);r.fur.emissiveIntensity=.35+Math.sin(el*14)*.3;}else if(r.fur.emissiveIntensity!==0){r.fur.emissive.setHex(0);r.fur.emissiveIntensity=0;}}
       const k=Math.min(1,dt*12),p=r.root.position;p.x+=(r.t.x-p.x)*k;p.y+=(r.t.y-p.y)*k;p.z+=(r.t.z-p.z)*k;
       let dy=r.t.yaw-r.root.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;r.root.rotation.y+=dy*k;
-      const mv=Math.hypot(r.t.x-p.x,r.t.z-p.z)>.08?1:0;const sw=Math.sin(el*11)*.65*mv;r.ch.la.rotation.x=sw;r.ch.ra.rotation.x=-sw;
+      const spR=Math.hypot(p.x-(r.lx===undefined?p.x:r.lx),p.z-(r.lz===undefined?p.z:r.lz))/Math.max(dt,1e-3);r.lx=p.x;r.lz=p.z;
+      if(r.swP>=0){r.swP+=dt/.3;if(r.swP>=1)r.swP=-1;}
+      animArms(r.ch,r,dt,el,spR,r.swP,r.cd>0?1:0);
       if(r.tagEl)r.tagEl.lookAt(C.cam.position);
     }
     if(C.mp&&C.mp.tick)try{C.mp.tick(dt);}catch(e){}
   }
-  updateCamMod(el);
+  updateCamMod(el,dt);
   C.ren.render(C.sc,C.cam);
 }
 
@@ -1357,14 +1370,14 @@ const API={
     const ch=P.char({fur:fur||0x3b82f6,hat:hat||0,hatCol:0xfacc15,lava:false});
     const tg=P.tag(String(name||"Игрок").slice(0,16),false);tg.position.y=2.35;ch.root.add(tg);
     ch.root.position.copy(C.pl.pos);C.sc.add(ch.root);
-    const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null};
+    const r={uid,name:String(name||"Игрок"),ch,root:ch.root,fur:furMat(ch),t:{x:C.pl.pos.x,y:C.pl.pos.y,z:C.pl.pos.z,yaw:0},cd:0,tagEl:null,swP:-1};
     C.remotes[uid]=r;return r;
   },
-  mpUpdatePlayer(uid,d){const r=C.remotes[uid];if(!r||!d)return;r.t.x=+d.x||0;r.t.y=+d.y||0;r.t.z=+d.z||0;r.t.yaw=(+d.yaw||0)+Math.PI;
+  mpUpdatePlayer(uid,d){const r=C.remotes[uid];if(!r||!d)return;if(d.an!==undefined){if(r.an===undefined)r.an=d.an;else if(d.an!==r.an){r.an=d.an;r.swP=0;}}r.t.x=+d.x||0;r.t.y=+d.y||0;r.t.z=+d.z||0;r.t.yaw=(+d.yaw||0)+Math.PI;
     if(Math.hypot(r.t.x-r.root.position.x,r.t.z-r.root.position.z)>25)r.root.position.set(r.t.x,r.t.y,r.t.z);},
   mpRemovePlayer(uid){const r=C.remotes[uid];if(!r)return;if(C.sc)C.sc.remove(r.root);delete C.remotes[uid];},
   mpPlayers(){return Object.keys(C.remotes);},
-  mpSelf(){return {x:+C.pl.pos.x.toFixed(2),y:+C.pl.pos.y.toFixed(2),z:+C.pl.pos.z.toFixed(2),yaw:+C.pl.yaw.toFixed(3)};},
+  mpSelf(){return {an:C.pl.actN||0,x:+C.pl.pos.x.toFixed(2),y:+C.pl.pos.y.toFixed(2),z:+C.pl.pos.z.toFixed(2),yaw:+C.pl.yaw.toFixed(3)};},
   mpGetBots(){return C.bots.map(b=>[+b.pos.x.toFixed(1),+b.pos.y.toFixed(1),+b.pos.z.toFixed(1),+b.ang.toFixed(2),b.cd>0?1:0]);},
   mpSetBots(arr){if(!C.mpClient||!Array.isArray(arr))return;for(let i=0;i<arr.length&&i<C.bots.length;i++){const a=arr[i],b=C.bots[i];if(!a)continue;b.net={x:+a[0],y:+a[1],z:+a[2],a:+a[3]};const st=+a[4]>0;if(st&&b.cd<=0)b.cd=b.stun;if(!st&&b.cd>0)b.cd=0;if(!b.netInit){b.netInit=true;b.pos.set(b.net.x,b.net.y,b.net.z);}}},
   mpStunBot(i){const b=C.bots[i];if(!b)return;b.cd=b.stun;b.tm=0;},
