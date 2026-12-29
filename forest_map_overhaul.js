@@ -315,10 +315,8 @@ function buildForest1(sc,col,dyn){
 
   // ---- Холм (ровные ступени) с большим полым пнём ----
   const sx=0,sz=-28;
-  const NYM=C.mode==="ny";
-  if(!NYM)[[23,1.1],[17,2.2]].forEach(t=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(t[0],t[0],t[1],28),mats.dirt);m.position.set(sx,t[1]*.5,sz);sc.add(m);const cap=new THREE.Mesh(new THREE.CircleGeometry(t[0],28),mats.grass);cap.rotation.x=-Math.PI*.5;cap.position.set(sx,t[1]+.02,sz);sc.add(cap);addCylCol(col,sx,sz,0,t[1],t[0],false);});
+  [[23,1.1],[17,2.2]].forEach(t=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(t[0],t[0],t[1],28),mats.dirt);m.position.set(sx,t[1]*.5,sz);sc.add(m);const cap=new THREE.Mesh(new THREE.CircleGeometry(t[0],28),mats.grass);cap.rotation.x=-Math.PI*.5;cap.position.set(sx,t[1]+.02,sz);sc.add(cap);addCylCol(col,sx,sz,0,t[1],t[0],false);});
   const baseY=2.2,r0=9,r1=11.4,sh=12.5,gap0=Math.PI*.5-.4,gap1=Math.PI*.5+.4;
-  if(!NYM){
   const segs=48;
   for(let i=0;i<segs;i++){
     const a=(i+.5)/segs*Math.PI*2;if(a>gap0&&a<gap1)continue;
@@ -333,7 +331,6 @@ function buildForest1(sc,col,dyn){
   for(let k=0;k<7;k++){const a=gap1+.6+k*.62,rr=r0-1.4;addBox(sc,col,sx+Math.cos(a)*rr,baseY+1.6+k*1.6,sz+Math.sin(a)*rr,2.8,.4,2.8,mats.plank,false);}
   // снаружи: массивная лестница на рим
   stumpStairs(sc,col,sx,sz,r1,baseY,baseY+sh,gap1+.45,15,mats);
-  }
 
   // ---- Кольцо: пень + 5 больших деревьев с платформами, всё соединено висячими мостами ----
   const nodes=[{x:sx,z:sz,py:baseY+sh,stump:true,edge:r1+.3}];
@@ -345,7 +342,6 @@ function buildForest1(sc,col,dyn){
     nodes.push({x,z,py,a,edge:3.1});
   }
   for(let k=0;k<6;k++){
-    if(NYM&&(k===0||k===5))continue;
     const A=nodes[k],B=nodes[(k+1)%6];
     const dx=B.x-A.x,dz=B.z-A.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
     bridge(sc,col,A.x+ux*A.edge,A.py,A.z+uz*A.edge,B.x-ux*B.edge,B.py,B.z-uz*B.edge,mats,1.6);
@@ -570,7 +566,7 @@ function buildNY(sc,col,dyn){
   const star=new THREE.Mesh(new THREE.OctahedronGeometry(.7),new THREE.MeshStandardMaterial({color:0xfde047,emissive:0xfacc15,emissiveIntensity:.9}));star.position.y=11.4;tree.add(star);
   const ballCols=[0xef4444,0xfbbf24,0x3b82f6,0xf8fafc];
   for(let i=0;i<26;i++){const a=i*2.4,y=2+(i/26)*7.6,r=(1-i/26)*4.2+.6;const c=ballCols[i%4];const b=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.35}));b.position.set(Math.cos(a)*r,y,Math.sin(a)*r);tree.add(b);}
-  // маленькая ёлка убрана: на её месте большая ёлка (buildSkalaz)
+  tree.position.set(0,0,-26);sc.add(tree);
   // гирлянды: мигающие огоньки по кривым
   const lightCols=[0xff4d4d,0xffd166,0x4dd2ff,0x7dff8a,0xff7ad9];
   const bulbs=[];
@@ -586,198 +582,7 @@ function buildNY(sc,col,dyn){
   // подарки
   const giftCols=[0xdc2626,0x2563eb,0x16a34a,0xfbbf24];
   for(let i=0;i<10;i++){const a=rnd()*6.28,d=6+rnd()*6;const gm=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.2,1.2),new THREE.MeshStandardMaterial({color:giftCols[i%4]}));gm.position.set(Math.cos(a)*d,.6,Math.sin(a)*d-4);gm.rotation.y=rnd()*3;sc.add(gm);}
-  buildSkalaz(sc,col);
   return md;
-}
-
-/* ==== СКАЛОЛАЗ (новогодний ивент): большая ёлка на месте старого пня ==== */
-const SKZ={x:0,z:-28,base:2.2,top:44,room:{x:56,z:48}};
-const SKZ_H=SKZ.top-SKZ.base;            // высота ствола над холмом
-const SKZ_N=61;                          // число ступенек спирали
-const SKZ_STEP=SKZ_H/SKZ_N;              // высота одной ступеньки (меньше STEP_UP)
-const SKZ_TIER_DY=(SKZ_H-5.1)/14;        // шаг между ярусами кроны
-const SKZ_RING_R=12.2;                   // радиус спирали ступенек вокруг кроны
-const SKZ_ST=[{id:1,x:11.6,z:0.7}, {id:2,x:23.7,z:-8.1}, {id:3,x:30.5,z:-22.6}, {id:4,x:29.1,z:-38.6}, {id:5,x:19.9,z:-51.7}, {id:6,x:5.4,z:-58.5}, {id:7,x:-10.6,z:-57.1}, {id:8,x:-23.7,z:-47.9}];                  // испытания: id и место (см. skz_trial.js)
-window.SKZ_ST=SKZ_ST;
-
-// радиус кроны на высоте y (ярусы-конусы)
-function skzFoliageR(y){
-  let R=0;
-  for(let i=0;i<15;i++){
-    const yc=SKZ.base+2.6+i*SKZ_TIER_DY,ri=10-.6*i;
-    if(y>=yc-2.5&&y<=yc+2.5){const v=ri*(yc+2.5-y)/5;if(v>R)R=v;}
-  }
-  return R;
-}
-function skzMaxR(y0,y1){
-  let m=0;for(let j=0;j<=6;j++){const v=skzFoliageR(y0+(y1-y0)*j/6);if(v>m)m=v;}
-  return m;
-}
-function buildSkalaz(sc,col){
-  const T=SKZ,RM=T.room,B=T.base,H=SKZ_H;
-  const bark=new THREE.MeshStandardMaterial({color:0x5b3a1e,roughness:1});
-  const gA=new THREE.MeshStandardMaterial({color:0x14532d,roughness:.8,flatShading:true});
-  const gB=new THREE.MeshStandardMaterial({color:0x166534,roughness:.8,flatShading:true});
-  const snow=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9});
-  const rock=new THREE.MeshStandardMaterial({color:0x8b7e6e,roughness:.9,flatShading:true});
-  const glow=new THREE.MeshStandardMaterial({color:0xfde047,emissive:0xfacc15,emissiveIntensity:.8});
-  const dirtM=new THREE.MeshStandardMaterial({color:0x7c5a33,roughness:1});
-  const grassM=new THREE.MeshStandardMaterial({color:0x4d7c2a,roughness:1});
-
-  // ---- холм под ёлкой (видимый, с ободом-столкновением только у внутреннего круга) ----
-  [[23,1.1],[17,2.2]].forEach(t=>{
-    const m=new THREE.Mesh(new THREE.CylinderGeometry(t[0],t[0],t[1],28),dirtM);m.position.set(T.x,t[1]*.5,T.z);sc.add(m);
-    const cap=new THREE.Mesh(new THREE.CircleGeometry(t[0],28),grassM);cap.rotation.x=-Math.PI*.5;cap.position.set(T.x,t[1]+.02,T.z);sc.add(cap);
-  });
-  addCylCol(col,T.x,T.z,0,2.2,17,false);
-
-  // ---- ствол (сплошной, блокирует проход) ----
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.4,H,8),bark);trunk.position.set(T.x,B+H/2,T.z);sc.add(trunk);
-  addCylCol(col,T.x,T.z,B,T.top,1.2,false);
-
-  // ---- ярусы кроны (видимые) ----
-  for(let i=0;i<15;i++){
-    const yc=B+2.6+i*SKZ_TIER_DY,ri=10-.6*i;
-    const c=new THREE.Mesh(new THREE.ConeGeometry(ri,5,12),i%2?gA:gB);c.position.set(T.x,yc,T.z);sc.add(c);
-    const sn=new THREE.Mesh(new THREE.ConeGeometry(ri*.45,.9,10),snow);sn.position.set(T.x,yc-2.05,T.z);sc.add(sn);
-  }
-  // ---- крона как препятствие: слои по высоте, сквозь ёлку не пройти ----
-  for(let k=0;k<SKZ_N;k++){
-    const y0=B+k*SKZ_STEP,y1=y0+SKZ_STEP,r=skzMaxR(y0,y1);
-    if(r>.25)addCylCol(col,T.x,T.z,y0,y1,r+.03,false);
-  }
-
-  // ---- иголки-выступы: путь наверх прыжками, почти незаметный ----
-  // настоящие иголки держат игрока, ложные выглядят так же, но не держат
-  const needleA=new THREE.MeshStandardMaterial({color:0x1d4d2c,roughness:.7,flatShading:true});
-  const needleB=new THREE.MeshStandardMaterial({color:0x265c39,roughness:.7,flatShading:true});
-  const addNeedle=(x,y,z,ang,R,len,mat)=>{
-    const g=new THREE.Group();
-    const m=new THREE.Mesh(new THREE.ConeGeometry(.2,len,6),mat);m.rotation.z=-Math.PI/2;g.add(m);
-    g.position.set(x,y,z);g.rotation.y=-ang;sc.add(g);
-  };
-  C.skzHolds=[];
-  let ha=0;
-  for(let i=0;;i++){
-    const y=B+2.6+i*2.6;
-    if(y>T.top-1.4)break;
-    const R=skzMaxR(y-.2,y+1.9)+1.0;
-    const x=T.x+Math.cos(ha)*R,z=T.z+Math.sin(ha)*R;
-    C.skzHolds.push({x,y,z,a:ha,R});
-    // настоящая иголка: держит игрока (коробка-невидимка сверху)
-    addNeedle(x,y+.1,z,ha,R,1.7,needleB);
-    col.push({t:"box",x0:x-.65,x1:x+.65,y0:y-.5,y1:y,z0:z-.65,z1:z+.65,cl:false});
-    // ложная иголка на другой высоте и в стороне: выглядит так же, не держит
-    const da=ha+(i%2?1:-1)*1.05, dy=y+1.3+((i*7)%3)*.2;
-    const dR=skzMaxR(dy-.2,dy+1.9)+1.0;
-    addNeedle(T.x+Math.cos(da)*dR,dy+.1,T.z+Math.sin(da)*dR,da,dR,1.7,needleA);
-    ha+=3.2/R;
-  }
-
-  // ---- платформа на вершине: диск на последней ступеньке ----
-  const disc=new THREE.Mesh(new THREE.CylinderGeometry(12.5,12.5,.4,32),glow);disc.position.set(T.x,T.top-.2,T.z);sc.add(disc);
-  addCylCol(col,T.x,T.z,T.top-.4,T.top,12.5,false).pass=true; // только посадка сверху, без боковой стены
-  const beacon=new THREE.PointLight(0xfde047,1.2,20);beacon.position.set(T.x,T.top+2,T.z);sc.add(beacon);
-
-  // ---- ворота вокруг ёлки: закрыты, открываются после всех испытаний ----
-  const gate={t:"ring",x:T.x,z:T.z,r0:14.6,r1:15.4,y0:0,y1:8,cl:false};col.push(gate);
-  const gm=new THREE.Mesh(new THREE.CylinderGeometry(15,15,8,48,1,true),new THREE.MeshStandardMaterial({color:0x7dd3fc,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false}));
-  gm.position.set(T.x,4,T.z);sc.add(gm);
-  C.skzGate=gate;C.skzGateMesh=gm;
-
-  // ---- белая комната (внутри границы каньона, без деревьев) ----
-  const wall=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.7,emissive:0xf1f5f9,emissiveIntensity:.25});
-  addBox(sc,col,RM.x,-.25,RM.z,16,.5,16,wall,false);
-  addBox(sc,col,RM.x,2.5,RM.z-8,16,5,.6,wall,true);
-  addBox(sc,col,RM.x,2.5,RM.z+8,16,5,.6,wall,true);
-  addBox(sc,col,RM.x-8,2.5,RM.z,.6,5,16,wall,true);
-  addBox(sc,col,RM.x+8,2.5,RM.z,.6,5,16,wall,true);
-  const room=new THREE.PointLight(0xffffff,1.4,40);room.position.set(RM.x,4,RM.z);sc.add(room);
-  const ped=new THREE.MeshStandardMaterial({color:0x334155});
-  addBox(sc,col,RM.x,.55,RM.z-6,1.2,1.1,1.2,ped,false);
-  addBox(sc,col,RM.x+6,.55,RM.z-6,1.2,1.1,1.2,ped,false);
-  const bClaim=new THREE.Mesh(new THREE.BoxGeometry(1.2,.5,.3),new THREE.MeshStandardMaterial({color:0xdc2626,emissive:0xdc2626,emissiveIntensity:.7}));bClaim.position.set(RM.x,1.4,RM.z-6);sc.add(bClaim);
-  const bExit=new THREE.Mesh(new THREE.BoxGeometry(1.2,.5,.3),new THREE.MeshStandardMaterial({color:0x16a34a,emissive:0x16a34a,emissiveIntensity:.7}));bExit.position.set(RM.x+6,1.4,RM.z-6);sc.add(bExit);
-
-  // ---- испытания по пути ----
-  C.skzStations=[];
-  SKZ_ST.forEach(s=>{
-    const ped2=new THREE.Mesh(new THREE.CylinderGeometry(.7,.9,1.1,10),new THREE.MeshStandardMaterial({color:0x475569}));ped2.position.set(s.x,.55,s.z);sc.add(ped2);
-    const orb=new THREE.Mesh(new THREE.SphereGeometry(.42,12,10),new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0ea5e9,emissiveIntensity:.9}));orb.position.set(s.x,1.6,s.z);sc.add(orb);
-    addCylCol(col,s.x,s.z,0,1.1,.8,false);
-    C.skzStations.push({id:s.id,x:s.x,z:s.z,orb});
-  });
-
-  C.skz={x:T.x,z:T.z,base:B,top:T.top,room:RM,claim:{x:RM.x,y:1.4,z:RM.z-6},exitBtn:{x:RM.x+6,y:1.4,z:RM.z-6},exit:{x:T.x+3.5,y:0,z:T.z+27}};
-  C.skzIn=false;C.skzBusy=false;C.skzAim=null;C.skzStationAim=null;C.skzLock=false;
-}
-function skzHint(t){
-  let h=document.getElementById("skz-hint");
-  if(!h){h=document.createElement("div");h.id="skz-hint";h.style.cssText="position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:rgba(15,23,42,.85);color:#fff;padding:8px 14px;border-radius:12px;font:700 14px system-ui,sans-serif;z-index:9000;pointer-events:none;display:none;";document.body.appendChild(h);}
-  h.textContent=t||"";h.style.display=t?"block":"none";
-}
-// переход с затемнением белым экраном
-function skzTeleport(x,y,z,yaw,toRoom){
-  if(C.skzBusy||!C.pl)return;C.skzBusy=true;
-  let f=document.getElementById("skz-fade");
-  if(!f){f=document.createElement("div");f.id="skz-fade";f.style.cssText="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .7s ease;z-index:15500;";document.body.appendChild(f);}
-  skzHint("");
-  f.style.pointerEvents="auto";f.style.opacity="1";
-  setTimeout(()=>{
-    if(C.pl){C.pl.pos.x=x;C.pl.pos.y=y;C.pl.pos.z=z;if(C.pl.vel){C.pl.vel.x=0;C.pl.vel.y=0;C.pl.vel.z=0;}C.pl.yaw=yaw;C.pl.pitch=0;}
-    C.skzIn=toRoom;
-    setTimeout(()=>{f.style.opacity="0";f.style.pointerEvents="none";C.skzBusy=false;},250);
-  },750);
-}
-function skzOpenGate(){
-  if(!C.skzGate||C.skzGate.open)return;
-  C.skzGate.open=true;C.skzGate.r0=0;C.skzGate.r1=-1000; // кольцо больше не блокирует
-  if(C.skzGateMesh)C.skzGateMesh.visible=false;
-}
-function skzUpdate(){
-  const T=C.skz;
-  if(!T||!C.pl||!C.pl.pos)return;
-  if(C.skzLock){for(const k in C.keys)C.keys[k]=false;C.skzAim=null;C.skzStationAim=null;skzHint("");return;}
-  if(!C.run||C.skzBusy){C.skzAim=null;C.skzStationAim=null;skzHint("");return;}
-  const p=C.pl.pos;
-  const V=window.VRTrials;
-  if(V&&!C.skzGate.open&&V.count()>=V.total()){
-    skzOpenGate();
-    V.toast("Путь к ёлке открыт! Поднимись на вершину");
-  }
-  if(!C.skzIn){
-    C.skzAim=null;
-    let hit=null;
-    for(const s of C.skzStations||[]){
-      const solved=V&&V.isSolved(s.id);
-      s.orb.material.color.setHex(solved?0x4ade80:0x38bdf8);s.orb.material.emissive.setHex(solved?0x16a34a:0x0ea5e9);
-      if(!hit&&Math.hypot(p.x-s.x,p.z-s.z)<3.5)hit=s;
-    }
-    C.skzStationAim=hit?hit.id:null;
-    if(hit){skzHint(V&&V.isSolved(hit.id)?"Испытание пройдено ✓":"E или ЛКМ — начать испытание");}
-    else skzHint("");
-    // вершина: переход в белую комнату
-    if(Math.hypot(p.x-T.x,p.z-T.z)<4&&p.y>T.top-.6){skzTeleport(T.room.x,0,T.room.z+5,0,true);}
-    return;
-  }
-  C.skzStationAim=null;
-  const eye=new THREE.Vector3(p.x,p.y+1.55,p.z);
-  const fwd=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(C.pl.pitch,C.pl.yaw,0,"YXZ"));
-  let aim=null;
-  for(const t of [{id:"claim",b:T.claim},{id:"exit",b:T.exitBtn}]){
-    const to=new THREE.Vector3(t.b.x,t.b.y,t.b.z).sub(eye);const d=to.length();
-    if(d<6&&fwd.dot(to.normalize())>.93){aim=t.id;break;}
-  }
-  C.skzAim=aim;
-  skzHint(aim==="claim"?"ЛКМ или E — забрать шлем":aim==="exit"?"ЛКМ или E — вниз, к ёлке":"");
-}
-function skzPress(){
-  if(C.skzLock||C.skzBusy)return false;
-  if(C.skzStationAim!=null){if(window.VRTrials)window.VRTrials.open(C.skzStationAim);return true;}
-  const a=C.skzAim;if(!a)return false;
-  if(a==="claim"){if(window.VRSkalaz)window.VRSkalaz.claim();return true;}
-  if(a==="exit"){skzTeleport(C.skz.exit.x,C.skz.exit.y,C.skz.exit.z,0,false);return true;}
-  return false;
 }
 
 function buildFPHands(cam){
@@ -1104,7 +909,6 @@ function toast(msg,big){
    ================================================================ */
 function onLMB(x,y){
   if(!C.run||C.paused)return;
-  if((C.skzAim||C.skzStationAim!=null)&&skzPress())return;
   if(C.cmOpen){if(x!==undefined)camClick(x,y);return;}
   C.pl.sw=.26;C.pl.actN=(C.pl.actN||0)+1;if(C.pl.cd>0)return;
   const fwd=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(C.pl.pitch,C.pl.yaw,0,"YXZ"));
@@ -1170,7 +974,6 @@ function kd(e){
   if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;
   if(e.code==="Escape"||e.key==="Escape"){e.preventDefault();setPaused(!C.paused);return;}
   if(C.paused)return;
-  if(e.code==="KeyE"&&(C.skzAim||C.skzStationAim!=null)){e.preventDefault();skzPress();return;}
   if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)camToggle();return;}
   C.keys[e.code]=true;
 }
@@ -1502,7 +1305,6 @@ function loop(){
     if(C.mp&&C.mp.tick)try{C.mp.tick(dt);}catch(e){}
   }
   updateCamMod(el,dt);
-  if(C.skz)skzUpdate();
   C.ren.render(C.sc,C.cam);
 }
 
@@ -1602,6 +1404,6 @@ const API={
   }
 };
 g.ForestOverhaul=API;
-g.ForestDbg={C:C,stepPhys:stepPhys,skzUpdate:skzUpdate,skzPress:skzPress};
+g.ForestDbg={C:C,stepPhys:stepPhys};
 g.startGTag3D=function(m){return API.start({mode:m||"forest"});};
 })(window);
