@@ -65,117 +65,182 @@
     return "+5%! Теперь " + fmt(s.skalazCpc) + " за клик";
   }
 
-  /* ---------- мини-игра: лезь на гору по выступам ---------- */
+  /* ---------- мини-игра: 3D-гора, лезь по выступам через камни и порывы ветра ---------- */
   function openMini() {
     if (!owned()) return;
     if (document.getElementById("skz-mini")) return;
+    if (!window.THREE) { toast("3D-гора не загрузилась. Обнови игру"); return; }
     const ov = document.createElement("div"); ov.id = "skz-mini";
     ov.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,.92);z-index:16000;display:flex;align-items:center;justify-content:center;padding:10px;font-family:system-ui,sans-serif;color:#fff;";
     const btn = "border:none;border-radius:12px;padding:10px 14px;font-weight:800;font-size:15px;cursor:pointer;background:#1e293b;color:#fff;touch-action:none;user-select:none;";
-    ov.innerHTML = `<div style="width:100%;max-width:340px;text-align:center;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:17px;">🧗 СКАЛОЛАЗ: взберись на гору</b><button data-x style="border:none;background:#e2e8f0;border-radius:10px;padding:4px 10px;cursor:pointer;">✕</button></div>
-      <div id="skz-info" style="font-size:13px;opacity:.9;margin-bottom:6px;"></div>
-      <canvas id="skz-cv" width="320" height="480" style="width:100%;max-width:320px;border-radius:14px;"></canvas>
+    ov.innerHTML = `<div style="width:100%;max-width:380px;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:17px;">🧗 СКАЛОЛАЗ: взберись на гору</b><button data-x style="border:none;border-radius:8px;padding:4px 10px;background:#334155;color:#fff;font-weight:800;cursor:pointer;">✕</button></div>
+      <div id="skz-info" style="font-size:13px;opacity:.9;margin-bottom:6px;min-height:34px;"></div>
+      <canvas id="skz-cv" width="360" height="440" style="width:100%;max-width:360px;border-radius:14px;"></canvas>
       <div style="display:flex;gap:8px;margin-top:8px;justify-content:center;">
         <button data-k="l" style="${btn}">◀</button><button data-k="j" style="${btn}">⤒ Прыжок</button><button data-k="r" style="${btn}">▶</button>
       </div>
-      <div style="font-size:12px;opacity:.7;margin-top:6px;">Прыжок: Пробел или W. Влево и вправо: A и D или стрелки.</div>
+      <div style="font-size:12px;opacity:.7;margin-top:6px;">Прыжок: Пробел или W. Влево и вправо: A и D или стрелки. Камни сбивают вниз, ветер сносит.</div>
       <button id="skz-go" style="margin-top:8px;${btn}background:#15803d;">Старт</button>
     </div>`;
     document.body.appendChild(ov);
 
-    const cv = ov.querySelector("#skz-cv"), c = cv.getContext("2d");
-    const W = 320, H = 480, GOAL = 1500, GRAV = 1500, JUMP = 660, SPD = 200;
+    const cv = ov.querySelector("#skz-cv");
+    let renderer = null;
+    try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); }
+    catch (e) { ov.remove(); toast("На этом устройстве нет 3D"); return; }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(360, 440, false);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9ccbf2);
+    scene.fog = new THREE.Fog(0xbfe3fb, 26, 70);
+    const cam = new THREE.PerspectiveCamera(55, 360 / 440, .1, 200);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x3b5b3a, 1.0));
+    const sun = new THREE.DirectionalLight(0xffffff, .8); sun.position.set(5, 20, 10); scene.add(sun);
+
+    // фон: горы со снегом
+    for (let i = 0; i < 9; i++) {
+      const h = 34 + Math.random() * 26, r = 12 + Math.random() * 8;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), new THREE.MeshStandardMaterial({ color: 0x475569, flatShading: true }));
+      m.position.set(-36 + i * 9 + Math.random() * 3, h / 2 - 8, -24 - Math.random() * 6); scene.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * .32, h * .22, 7), new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true }));
+      cap.position.set(m.position.x, h - 8 - h * .11, m.position.z); scene.add(cap);
+    }
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x4d7c2a }));
+    ground.rotation.x = -Math.PI * .5; ground.position.y = -2.2; scene.add(ground);
+
+    const GRAV = 22, JV = 10.6, SPD = 4.2, WALL = 4.6;
     const keys = { l: false, r: false, j: false };
-    let ledges = [], pl = null, state = "ready", raf = 0, last = 0, msg = "";
+    let ledges = [], boulders = [], pl = null, state = "ready", raf = 0, last = 0, msg = "", t = 0, GOAL = 0;
+    let meshes = [], playerMesh = null, bouMeshes = [], flagMesh = null;
+
+    function clearScene() {
+      for (const m of meshes) { scene.remove(m); m.geometry.dispose(); }
+      for (const m of bouMeshes) { scene.remove(m); m.geometry.dispose(); }
+      if (playerMesh) scene.remove(playerMesh);
+      if (flagMesh) scene.remove(flagMesh);
+      meshes = []; bouMeshes = []; playerMesh = null; flagMesh = null;
+    }
+
+    function build() {
+      clearScene();
+      ledges = [{ i: 0, x: -3, y: 0, w: 6 }];
+      boulders = [];
+      let px = -3 + 3, y = 0, w0 = 6;
+      for (let i = 1; i <= 26; i++) {
+        y += 1.8 + Math.random() * .4;
+        const w = 1.3 + Math.random() * .6;
+        const cx = Math.max(-WALL, Math.min(WALL - w, px + (Math.random() * 2 - 1) * 2.0));
+        const L = { i, x: cx, y, w };
+        ledges.push(L);
+        if (i >= 3 && Math.random() < .45) {
+          boulders.push({ L, amp: Math.max(0, Math.min(1.1, (w - .9) / 2)), sp: 1.1 + Math.random() * 1.2, ph: Math.random() * 6.28, x: 0, y: y + .45 });
+        }
+        px = cx + w / 2;
+      }
+      GOAL = y;
+      for (const L of ledges) {
+        const rock = new THREE.Mesh(new THREE.BoxGeometry(L.w, .5, 1.6), new THREE.MeshStandardMaterial({ color: L.i === 0 ? 0x78716c : (0x5f6b7a + (L.i % 3) * 0x080808) }));
+        rock.position.set(L.x + L.w / 2, L.y - .25, 0); scene.add(rock); meshes.push(rock);
+        const snow = new THREE.Mesh(new THREE.BoxGeometry(L.w * .9, .12, 1.4), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        snow.position.set(L.x + L.w / 2, L.y + .04, 0); scene.add(snow); meshes.push(snow);
+      }
+      for (const b of boulders) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(.45, 12, 10), new THREE.MeshStandardMaterial({ color: 0x92400e, flatShading: true }));
+        scene.add(m); bouMeshes.push(m);
+      }
+      const top = ledges[ledges.length - 1];
+      flagMesh = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0xe5e7eb }));
+      pole.position.set(0, .8, 0); flagMesh.add(pole);
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(.6, .35, .03), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xfacc15, emissiveIntensity: .6 }));
+      flag.position.set(.3, 1.45, 0); flagMesh.add(flag);
+      flagMesh.position.set(top.x + top.w / 2, top.y, 0); scene.add(flagMesh);
+      playerMesh = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .7, .4), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+      body.position.y = .35; playerMesh.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+      head.position.y = .92; playerMesh.add(head);
+      scene.add(playerMesh);
+    }
 
     function reset() {
-      ledges = [{ x: 40, y: 0, w: 240 }];
-      let y = 0;
-      while (y < GOAL + 200) {
-        y += 70 + Math.random() * 40;
-        const w = 70 + Math.random() * 30;
-        ledges.push({ x: 10 + Math.random() * (W - 20 - w), y, w });
-      }
-      pl = { x: W / 2, y: 0, vy: 0, on: true };
-      state = "play"; msg = "";
+      build();
+      pl = { x: 0, y: 0, vy: 0, on: true, cur: 0, stun: 0 };
+      t = 0; state = "play"; msg = "";
       ov.querySelector("#skz-go").textContent = "Старт";
     }
-    const under = (x, y) => ledges.find(L => x >= L.x - 6 && x <= L.x + L.w + 6 && Math.abs(L.y - y) < 1.5);
+    const under = (x, y) => ledges.find(L => x >= L.x - .25 && x <= L.x + L.w + .25 && Math.abs(L.y - y) < .08);
+    const bx = b => b.L.x + b.L.w / 2 + Math.sin(t * b.sp + b.ph) * b.amp;
+    const hitBoulder = () => boulders.find(b => Math.abs(bx(b) - pl.x) < .55 && pl.y > b.L.y - .2 && pl.y < b.L.y + 1.2);
+
+    function knock() {
+      const k = Math.max(0, pl.cur - 2);
+      pl.y = ledges[k].y + .02; pl.vy = 0; pl.on = false; pl.cur = k; pl.stun = .9;
+      msg = "Камень! Ты скатился вниз";
+    }
 
     function physics(dt) {
-      const sub = 4, h = dt / sub;
-      for (let i = 0; i < sub; i++) {
+      const sub = 6, h = dt / sub;
+      for (let i = 0; i < sub && state === "play"; i++) {
+        if (pl.stun > 0) pl.stun -= h;
+        const dir = pl.stun > 0 ? 0 : (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
         if (pl.on && !under(pl.x, pl.y)) pl.on = false;
-        if (keys.j && pl.on) { pl.vy = JUMP; pl.on = false; }
-        const dir = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
-        pl.x = Math.max(4, Math.min(W - 4, pl.x + dir * SPD * h));
+        if (keys.j && pl.on && pl.stun <= 0) { pl.vy = JV; pl.on = false; keys.j = false; }
+        // порывы ветра на высоте
+        const wind = pl.y > 8 ? .55 * Math.sin(t * .8) + .25 * Math.sin(t * 2.3) : 0;
+        pl.x = Math.max(-WALL, Math.min(WALL, pl.x + (dir * SPD + wind) * h));
+        if (pl.on) pl.x = Math.max(-WALL, Math.min(WALL, pl.x));
         const prevY = pl.y;
         pl.vy -= GRAV * h; pl.y += pl.vy * h;
         if (pl.vy <= 0) {
           for (const L of ledges) {
-            if (pl.x >= L.x - 6 && pl.x <= L.x + L.w + 6 && prevY >= L.y - .5 && pl.y <= L.y) {
-              pl.y = L.y; pl.vy = 0; pl.on = true; break;
+            if (pl.x >= L.x - .25 && pl.x <= L.x + L.w + .25 && prevY >= L.y - .05 && pl.y <= L.y) {
+              pl.y = L.y; pl.vy = 0; pl.on = true; pl.cur = L.i;
+              if (L.i === ledges.length - 1) { state = "win"; msg = "🏆 Вершина! " + reward(); }
+              break;
             }
           }
         }
-        if (pl.y >= GOAL) { state = "win"; msg = "🏆 Вершина! " + reward(); break; }
-        if (pl.y < -80) { state = "fail"; msg = "Сорвался. Попробуй ещё раз"; break; }
+        if (state === "play" && hitBoulder()) knock();
+        if (state === "play" && pl.y < -6) { state = "fail"; msg = "Сорвался вниз. Попробуй ещё раз"; }
+        t += h;
       }
     }
 
-    function draw() {
-      const cam = Math.max(0, pl ? pl.y - 220 : 0);
-      const sy = wy => H - 30 - (wy - cam);
-      const sky = c.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, "#7dd3fc"); sky.addColorStop(1, "#e0f2fe");
-      c.fillStyle = sky; c.fillRect(0, 0, W, H);
-      c.fillStyle = "#cbd5e1"; c.beginPath(); c.moveTo(0, H);
-      for (let x = 0; x <= W; x += 40) c.lineTo(x, H - 120 - 40 * Math.abs(Math.sin(x / 60)));
-      c.lineTo(W, H); c.fill();
-      for (const L of ledges) {
-        const y = sy(L.y);
-        if (y > H + 20 || y < -20) continue;
-        c.fillStyle = "#6b7280"; c.fillRect(L.x, y, L.w, 14);
-        c.fillStyle = "#ffffff"; c.fillRect(L.x, y - 4, L.w, 5);
+    function render(dt) {
+      for (let i = 0; i < boulders.length; i++) {
+        const b = boulders[i];
+        b.x = b.L.x + b.L.w / 2 + Math.sin(t * b.sp + b.ph) * b.amp;
+        bouMeshes[i].position.set(b.x, b.y, 0);
+        bouMeshes[i].rotation.z -= dt * 2.5 * Math.sign(Math.cos(t * b.sp + b.ph) || 1);
       }
-      const gy = sy(GOAL);
-      c.fillStyle = "#14532d"; c.beginPath(); c.moveTo(W / 2, gy - 90); c.lineTo(W / 2 - 34, gy); c.lineTo(W / 2 + 34, gy); c.fill();
-      c.fillStyle = "#fde047"; c.beginPath(); c.arc(W / 2, gy - 96, 6, 0, 6.3); c.fill();
       if (pl) {
-        const x = pl.x, y = sy(pl.y);
-        c.fillStyle = "#f97316"; c.fillRect(x - 7, y - 22, 14, 18);
-        c.fillStyle = "#fde68a"; c.beginPath(); c.arc(x, y - 27, 6, 0, 6.3); c.fill();
+        playerMesh.position.set(pl.x, pl.y, 0);
+        playerMesh.rotation.y = pl.stun > 0 ? Math.sin(t * 30) * .3 : 0;
+        const cy = Math.max(1.5, pl.y + 3.2);
+        cam.position.set(Math.max(-1.5, Math.min(1.5, pl.x * .35)), cy, 11);
+        cam.lookAt(0, cy - 2.2, 0);
       }
-      if (state !== "play") {
-        c.fillStyle = "rgba(2,6,23,.55)"; c.fillRect(0, H / 2 - 40, W, 80);
-        c.fillStyle = "#fff"; c.font = "bold 15px system-ui"; c.textAlign = "center";
-        c.fillText(state === "ready" ? "Нажми Старт" : msg, W / 2, H / 2 + 5);
-      }
+      renderer.render(scene, cam);
     }
 
-    function tick(t) {
+    function tick(now) {
       if (!document.getElementById("skz-mini")) return;
-      const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+      const dt = Math.min(.04, (now - last) / 1000 || 0); last = now;
       if (state === "play") physics(dt);
-      draw();
-      if (state === "win" || state === "fail") {
-        ov.querySelector("#skz-go").textContent = "Ещё раз";
-        ov.querySelector("#skz-info").textContent = msg;
-      }
+      render(dt);
+      const info = ov.querySelector("#skz-info");
+      if (state === "play" && pl) info.textContent = "Высота: " + Math.max(0, Math.floor(pl.y)) + " из " + Math.floor(GOAL) + " м" + (pl.stun > 0 ? " — " + msg : "");
+      if (state === "win" || state === "fail") { ov.querySelector("#skz-go").textContent = "Ещё раз"; info.textContent = msg; }
       raf = requestAnimationFrame(tick);
     }
 
-    const info = () => { const s = S(); const cur = s ? Number(s.skalazCpc) || START : START; ov.querySelector("#skz-info").textContent = "Сейчас: " + fmt(cur) + " за клик. Прохождение: +5%. Максимум: 1Oc за клик."; };
     const kmap = { ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", Space: "j", KeyW: "j", ArrowUp: "j" };
-    const down = e => {
-      const k = kmap[e.code]; if (!k) return;
-      e.preventDefault(); e.stopPropagation(); keys[k] = true;
-    };
+    const down = e => { const k = kmap[e.code]; if (!k) return; e.preventDefault(); e.stopPropagation(); keys[k] = true; };
     const up = e => { const k = kmap[e.code]; if (k) { e.stopPropagation(); keys[k] = false; } };
     document.addEventListener("keydown", down, true);
     document.addEventListener("keyup", up, true);
-
     ov.querySelectorAll("[data-k]").forEach(b => {
       const k = b.getAttribute("data-k");
       const on = () => { keys[k] = true; }, off = () => { keys[k] = false; };
@@ -183,22 +248,33 @@
       b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
     });
     ov.querySelector("#skz-go").onclick = () => { reset(); };
-    ov.onclick = e => {
-      if (e.target === ov || e.target.hasAttribute("data-x")) close();
-    };
+    ov.onclick = e => { if (e.target === ov || e.target.hasAttribute("data-x")) close(); };
     function close() {
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", down, true);
       document.removeEventListener("keyup", up, true);
+      clearScene();
+      try { renderer.dispose(); } catch (e) {}
+      if (window.SkzMiniDbg && window.SkzMiniDbg.owner === ov) window.SkzMiniDbg = null;
       ov.remove();
       refreshBtn();
     }
 
-    info(); reset(); state = "ready"; last = performance.now();
-    draw();
+    const info = () => { const s = S(); const cur = s ? Number(s.skalazCpc) || START : START; ov.querySelector("#skz-info").textContent = "Сейчас: " + fmt(cur) + " за клик. Прохождение: +5%. Максимум 1Oc за клик."; };
+    // служебный доступ для проверки
+    window.SkzMiniDbg = {
+      owner: ov,
+      st: () => ({ state, cur: pl && pl.cur, x: pl && pl.x, y: pl && pl.y, on: pl && pl.on, stun: pl && pl.stun, GOAL, ledges: ledges.length, boulders: boulders.length, msg }),
+      key: (k, v) => { keys[k] = v; },
+      noBoulders: () => { boulders.length = 0; },
+      place: (cur, fx) => { const L = ledges[cur]; pl.cur = cur; pl.x = L.x + L.w * fx; pl.y = L.y; pl.vy = 0; pl.on = true; pl.stun = 0; keys.l = keys.r = keys.j = false; },
+      ledgeAt: i => ledges[i] ? { cy: ledges[i].y, cx: ledges[i].x + ledges[i].w / 2, w: ledges[i].w, y: ledges[i].y } : null,
+      sim: (sec) => { const n = Math.round(sec / .02); for (let i = 0; i < n && state === "play"; i++) physics(.02); },
+      reset
+    };
+    info(); build(); pl = { x: 0, y: 0, vy: 0, on: true, cur: 0, stun: 0 }; state = "ready"; last = performance.now();
+    render(0);
     raf = requestAnimationFrame(tick);
-    // Старт нажат: запускаем забег
-    ov.querySelector("#skz-go").onclick = () => { reset(); };
   }
 
   setInterval(() => { ensureBtn(); refreshBtn(); }, 1000);

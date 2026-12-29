@@ -597,7 +597,7 @@ const SKZ_N=61;                          // число ступенек спир
 const SKZ_STEP=SKZ_H/SKZ_N;              // высота одной ступеньки (меньше STEP_UP)
 const SKZ_TIER_DY=(SKZ_H-5.1)/14;        // шаг между ярусами кроны
 const SKZ_RING_R=12.2;                   // радиус спирали ступенек вокруг кроны
-const SKZ_ST=[{id:1,x:-48,z:-28}, {id:2,x:-34,z:-62}, {id:3,x:0,z:-76}, {id:4,x:34,z:-62}, {id:5,x:48,z:-28}, {id:6,x:34,z:6}, {id:7,x:0,z:20}, {id:8,x:-34,z:6}];                  // испытания: id и место (см. skz_trial.js)
+const SKZ_ST=[{id:1,x:11.6,z:0.7}, {id:2,x:23.7,z:-8.1}, {id:3,x:30.5,z:-22.6}, {id:4,x:29.1,z:-38.6}, {id:5,x:19.9,z:-51.7}, {id:6,x:5.4,z:-58.5}, {id:7,x:-10.6,z:-57.1}, {id:8,x:-23.7,z:-47.9}];                  // испытания: id и место (см. skz_trial.js)
 window.SKZ_ST=SKZ_ST;
 
 // радиус кроны на высоте y (ярусы-конусы)
@@ -647,22 +647,37 @@ function buildSkalaz(sc,col){
     if(r>.25)addCylCol(col,T.x,T.z,y0,y1,r+.03,false);
   }
 
-  // ---- ступеньки-ветки по спирали вокруг кроны: лезешь снаружи, по кругу ----
-  let th=0;
-  for(let k=0;k<SKZ_N;k++){
-    const yt=B+(k+1)*SKZ_STEP;
-    if(k>0)th+=2.0/SKZ_RING_R;
-    addBox(sc,col,T.x+Math.cos(th)*SKZ_RING_R,yt-SKZ_STEP/2,T.z+Math.sin(th)*SKZ_RING_R,2.2,SKZ_STEP,2.2,rock,false);
+  // ---- иголки-выступы: путь наверх прыжками, почти незаметный ----
+  // настоящие иголки держат игрока, ложные выглядят так же, но не держат
+  const needleA=new THREE.MeshStandardMaterial({color:0x1d4d2c,roughness:.7,flatShading:true});
+  const needleB=new THREE.MeshStandardMaterial({color:0x265c39,roughness:.7,flatShading:true});
+  const addNeedle=(x,y,z,ang,R,len,mat)=>{
+    const g=new THREE.Group();
+    const m=new THREE.Mesh(new THREE.ConeGeometry(.2,len,6),mat);m.rotation.z=-Math.PI/2;g.add(m);
+    g.position.set(x,y,z);g.rotation.y=-ang;sc.add(g);
+  };
+  C.skzHolds=[];
+  let ha=0;
+  for(let i=0;;i++){
+    const y=B+2.6+i*2.6;
+    if(y>T.top-1.4)break;
+    const R=skzMaxR(y-.2,y+1.9)+1.0;
+    const x=T.x+Math.cos(ha)*R,z=T.z+Math.sin(ha)*R;
+    C.skzHolds.push({x,y,z,a:ha,R});
+    // настоящая иголка: держит игрока (коробка-невидимка сверху)
+    addNeedle(x,y+.1,z,ha,R,1.7,needleB);
+    col.push({t:"box",x0:x-.65,x1:x+.65,y0:y-.5,y1:y,z0:z-.65,z1:z+.65,cl:false});
+    // ложная иголка на другой высоте и в стороне: выглядит так же, не держит
+    const da=ha+(i%2?1:-1)*1.05, dy=y+1.3+((i*7)%3)*.2;
+    const dR=skzMaxR(dy-.2,dy+1.9)+1.0;
+    addNeedle(T.x+Math.cos(da)*dR,dy+.1,T.z+Math.sin(da)*dR,da,dR,1.7,needleA);
+    ha+=3.2/R;
   }
+
   // ---- платформа на вершине: диск на последней ступеньке ----
   const disc=new THREE.Mesh(new THREE.CylinderGeometry(12.5,12.5,.4,32),glow);disc.position.set(T.x,T.top-.2,T.z);sc.add(disc);
   addCylCol(col,T.x,T.z,T.top-.4,T.top,12.5,false).pass=true; // только посадка сверху, без боковой стены
   const beacon=new THREE.PointLight(0xfde047,1.2,20);beacon.position.set(T.x,T.top+2,T.z);sc.add(beacon);
-
-  // ---- лестница к холму (со стороны спавна): низкие ступени ----
-  [[23.5,.55],[21.5,1.1],[19.5,1.65],[17.5,2.2]].forEach(([r,top])=>{
-    addBox(sc,col,T.x,top/2,T.z+r,3,top,2,rock,false);
-  });
 
   // ---- ворота вокруг ёлки: закрыты, открываются после всех испытаний ----
   const gate={t:"ring",x:T.x,z:T.z,r0:14.6,r1:15.4,y0:0,y1:8,cl:false};col.push(gate);
