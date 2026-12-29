@@ -1,4 +1,4 @@
-/* ==== АДМИН-ПАНЕЛЬ (только для разработчиков из базы devs/<uid>), БАНЫ, ПРОВЕРКА ==== */
+/* ==== АДМИН-ПАНЕЛЬ (только для разработчиков из базы dev), БАНЫ ==== */
 (function (g) {
   "use strict";
   const O = () => g.VROnline;
@@ -6,8 +6,8 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = n => (typeof g.formatNumber === "function" ? g.formatNumber(n) : String(Math.round(n)));
   const TS = () => g.firebase.database.ServerValue.TIMESTAMP;
-  // число шлемов в игре (app.js, HEADSETS). Если добавите шлемы, поправьте здесь и в database.rules.json (leaderboard/hs)
-  const HS_TOTAL = 32;
+  const HEADS = () => (g.VRShop && g.VRShop.HEADSETS) || [];
+  const UPS = () => (g.VRShop && g.VRShop.UPGRADES) || [];
   let me = null, isDevMe = false, cmdRef = null, selected = null, players = [], lastLoad = 0;
 
   function toast(msg) {
@@ -16,18 +16,28 @@
     t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
   }
 
-  /* ---------- 1. применить команду от разработчика (работает у любого игрока) ---------- */
+  /* ---------- 1. применить команду от разработчика (у любого игрока) ---------- */
   function applyCmd(c) {
     const s = S(); if (!s || !c) return;
-    const a = c.act, n = Number(c.amt) || 0;
-    const okIdx = Number.isInteger(n) && n >= 0 && n < HS_TOTAL;
-    if (a === "money0") s.money = 0;
-    else if (a === "moneyAdd") s.money = (Number(s.money) || 0) + Math.max(0, n);
-    else if (a === "griss0") s.griss = 0;
-    else if (a === "grissAdd") s.griss = (Number(s.griss) || 0) + Math.max(0, n);
-    else if (a === "hs0") { s.ownedHeadsets = [0]; s.equippedHeadset = 0; }
-    else if (a === "hsAdd") { if (!okIdx) return; if (!s.ownedHeadsets.includes(n)) s.ownedHeadsets.push(n); }
-    else if (a === "up0") s.upgradeLevels = {};
+    const a = c.act;
+    const n = Math.floor(Number(c.amt));
+    const okNum = Number.isFinite(n) && n > 0;
+    const idx = n; // для шлемов: номер в списке игры
+    const validHead = Number.isInteger(idx) && idx >= 0 && idx < HEADS().length;
+    if (a === "moneyAdd" && okNum) s.money = (Number(s.money) || 0) + n;
+    else if (a === "moneyTake" && okNum) s.money = Math.max(0, (Number(s.money) || 0) - n);
+    else if (a === "grissAdd" && okNum) s.griss = (Number(s.griss) || 0) + n;
+    else if (a === "grissTake" && okNum) s.griss = Math.max(0, (Number(s.griss) || 0) - n);
+    else if (a === "hsAdd" && validHead) { if (!s.ownedHeadsets.includes(idx)) s.ownedHeadsets.push(idx); }
+    else if (a === "hsTake" && validHead && idx !== 0) {
+      s.ownedHeadsets = s.ownedHeadsets.filter(i => i !== idx);
+      if (s.equippedHeadset === idx) s.equippedHeadset = 0;
+    }
+    else if (a === "upTake" && okNum && typeof c.id === "string" && UPS().some(u => u.id === c.id)) {
+      const cur = (s.upgradeLevels && s.upgradeLevels[c.id]) || 0;
+      s.upgradeLevels = s.upgradeLevels || {};
+      s.upgradeLevels[c.id] = Math.max(0, cur - n);
+    }
     else return;
     try { g.saveGame && g.saveGame(); } catch (e) {}
     try { g.updateUI && g.updateUI(); } catch (e) {}
@@ -60,12 +70,14 @@
     const rows = await g.VRBoard.load("money", true).catch(() => []);
     players = rows || []; lastLoad = Date.now(); return players;
   }
-  function send(act, amt) {
+  function send(act, amt, extra) {
     if (!selected) return toast("Сначала выбери игрока");
-    O().db.ref("admin_cmd/" + selected.uid).push({ act, amt: amt || 0, by: me, t: TS() })
+    const body = Object.assign({ act, amt: amt || 0, by: me, t: TS() }, extra || {});
+    O().db.ref("admin_cmd/" + selected.uid).push(body)
       .then(() => toast("Отправлено: " + selected.name))
       .catch(() => toast("Не отправилось. Проверь правила базы"));
   }
+  function getNum(ov, sel) { const v = Math.floor(Number((ov.querySelector(sel) || {}).value)); return Number.isFinite(v) && v > 0 ? v : 0; }
   async function setBan(on) {
     if (!selected) return toast("Сначала выбери игрока");
     if (on && !confirm("Забанить " + selected.name + "?")) return;
@@ -83,32 +95,42 @@
       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name) || "Игрок"} <small style="opacity:.6;">🥽${p.hs || 0}</small></span>
       <span style="white-space:nowrap;">${extra || ""}</span></div>`;
   }
-  function btn(act, label, color) {
-    return `<button data-adm="${act}" style="border:none;border-radius:10px;padding:9px 6px;font-weight:800;font-size:13px;cursor:pointer;background:${color || "#334155"};color:#fff;">${label}</button>`;
+  const row = (inner) => `<div style="display:flex;gap:6px;margin-top:6px;align-items:center;">${inner}</div>`;
+  const inp = (id, ph) => `<input id="${id}" type="number" min="1" placeholder="${ph}" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;">`;
+  const bt = (act, label, color) => `<button data-adm="${act}" style="border:none;border-radius:8px;padding:7px 9px;font-weight:800;font-size:13px;cursor:pointer;background:${color};color:#fff;white-space:nowrap;">${label}</button>`;
+  const RED = "#b91c1c", GREEN = "#15803d";
+
+  function headOptions() {
+    return HEADS().map((h, i) => `<option value="${i}">${esc(h.name)}${h.griss ? " (лимитка)" : ""}</option>`).join("");
   }
+  function upOptions() {
+    return UPS().map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("");
+  }
+
   function render() {
     const ov = document.getElementById("adm-ov"); if (!ov) return;
     const q = (ov.querySelector("#adm-q") || {}).value || "";
     const list = players.filter(p => !q || String(p.name || "").toLowerCase().includes(q.toLowerCase()));
-    const sus = players.filter(p => (p.hs || 0) > HS_TOTAL);
+    const sus = players.filter(p => (p.hs || 0) > HEADS().length);
     ov.querySelector("#adm-sel").innerHTML = selected ? `
       <div style="background:#0f172a;border-radius:12px;padding:10px;margin-bottom:10px;">
         <div style="font-weight:900;font-size:15px;">${esc(selected.name)} ${selected.banned ? "<span style='color:#f87171;'>(ЗАБАНЕН)</span>" : ""}</div>
-        <div style="font-size:11px;opacity:.6;word-break:break-all;">${esc(selected.uid)}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
-          ${btn("money0", "Забрать деньги", "#b91c1c")}
-          ${btn("hs0", "Забрать шлемы", "#b91c1c")}
-          ${btn("up0", "Забрать улучшения", "#b91c1c")}
-          ${btn("griss0", "Забрать грисси", "#b91c1c")}
-        </div>
-        <div style="display:flex;gap:6px;margin-top:8px;"><input id="adm-m" type="number" placeholder="сумма $" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;"><button data-adm="moneyAdd" style="${"border:none;border-radius:8px;padding:7px 10px;font-weight:800;background:#15803d;color:#fff;cursor:pointer;"}">Выдать $</button></div>
-        <div style="display:flex;gap:6px;margin-top:6px;"><input id="adm-g" type="number" placeholder="грисси" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;"><button data-adm="grissAdd" style="border:none;border-radius:8px;padding:7px 10px;font-weight:800;background:#15803d;color:#fff;cursor:pointer;">Выдать грисси</button></div>
-        <div style="display:flex;gap:6px;margin-top:6px;"><input id="adm-h" type="number" min="0" max="${HS_TOTAL - 1}" placeholder="номер шлема 0–${HS_TOTAL - 1}" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;"><button data-adm="hsAdd" style="border:none;border-radius:8px;padding:7px 10px;font-weight:800;background:#15803d;color:#fff;cursor:pointer;">Выдать шлем</button></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;">
-          ${selected.banned ? btn("unban", "Разбанить", "#0f766e") : btn("ban", "Забанить", "#7f1d1d")}
-        </div>
+        <div style="font-size:11px;opacity:.6;word-break:break-all;margin-bottom:6px;">${esc(selected.uid)}</div>
+        <div style="font-size:12px;opacity:.8;">Деньги</div>
+        ${row(inp("adm-m", "сумма $"))}
+        ${row(bt("moneyTake", "Забрать", RED) + bt("moneyAdd", "Выдать", GREEN))}
+        <div style="font-size:12px;opacity:.8;margin-top:8px;">Грисси</div>
+        ${row(inp("adm-g", "сколько"))}
+        ${row(bt("grissTake", "Забрать", RED) + bt("grissAdd", "Выдать", GREEN))}
+        <div style="font-size:12px;opacity:.8;margin-top:8px;">Шлемы (по названию)</div>
+        <select id="adm-hs" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${headOptions()}</select>
+        ${row(bt("hsTake", "Забрать шлем", RED) + bt("hsAdd", "Выдать шлем", GREEN))}
+        <div style="font-size:12px;opacity:.8;margin-top:8px;">Улучшения (сколько уровней убрать)</div>
+        <select id="adm-up" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${upOptions()}</select>
+        ${row(inp("adm-un", "уровней") + bt("upTake", "Забрать", RED))}
+        <div style="margin-top:10px;">${selected.banned ? bt("unban", "Разбанить", "#0f766e") : bt("ban", "Забанить", "#7f1d1d")}</div>
       </div>` : `<div style="font-size:13px;opacity:.7;margin-bottom:10px;">Выбери игрока из списка ниже или себя.</div>`;
-    ov.querySelector("#adm-sus").innerHTML = sus.length ? sus.map(p => rowHtml(p, `<b style="color:#fca5a5;">шлемов ${p.hs} (макс ${HS_TOTAL})</b>`)).join("") : `<div style="font-size:12px;opacity:.7;">Подозрительных нет.</div>`;
+    ov.querySelector("#adm-sus").innerHTML = sus.length ? sus.map(p => rowHtml(p, `<b style="color:#fca5a5;">шлемов ${p.hs} (макс ${HEADS().length})</b>`)).join("") : `<div style="font-size:12px;opacity:.7;">Подозрительных нет.</div>`;
     ov.querySelector("#adm-list").innerHTML = list.length ? list.map(p => rowHtml(p, "$" + esc(p.moneyStr || fmt(p.money || 0)))).join("") : `<div style="font-size:12px;opacity:.7;">Никого не найдено.</div>`;
   }
   function openPanel() {
@@ -135,14 +157,20 @@
       const a = b.getAttribute("data-adm");
       if (a === "ban") return setBan(true);
       if (a === "unban") return setBan(false);
-      if (a === "money0" || a === "hs0" || a === "up0" || a === "griss0") {
-        if (!selected) return toast("Сначала выбери игрока");
-        if (!confirm("Точно? Это уберёт у " + selected.name)) return;
-        return send(a);
+      if (a === "moneyTake" || a === "moneyAdd") { const v = getNum(ov, "#adm-m"); if (!v) return toast("Введи сумму"); if (a === "moneyTake" && !confirm("Забрать $" + fmt(v) + " у " + selected.name + "?")) return; return send(a, v); }
+      if (a === "grissTake" || a === "grissAdd") { const v = getNum(ov, "#adm-g"); if (!v) return toast("Введи число"); if (a === "grissTake" && !confirm("Забрать " + v + " грисси у " + selected.name + "?")) return; return send(a, v); }
+      if (a === "hsTake" || a === "hsAdd") {
+        const idx = Number(ov.querySelector("#adm-hs").value); const name = HEADS()[idx] ? HEADS()[idx].name : "";
+        if (a === "hsTake" && idx === 0) return toast("Этот шлем нельзя забрать");
+        if (a === "hsTake" && !confirm("Забрать шлем «" + name + "» у " + selected.name + "?")) return;
+        return send(a, idx);
       }
-      if (a === "moneyAdd") { const v = Number(ov.querySelector("#adm-m").value); if (!(v > 0)) return toast("Введи сумму"); return send(a, v); }
-      if (a === "grissAdd") { const v = Number(ov.querySelector("#adm-g").value); if (!(v > 0)) return toast("Введи число"); return send(a, v); }
-      if (a === "hsAdd") { const v = Number(ov.querySelector("#adm-h").value); if (!(Number.isInteger(v) && v >= 0 && v < HS_TOTAL)) return toast("Номер от 0 до " + (HS_TOTAL - 1)); return send(a, v); }
+      if (a === "upTake") {
+        const id = ov.querySelector("#adm-up").value; const v = getNum(ov, "#adm-un");
+        if (!v) return toast("Сколько уровней убрать?");
+        if (!confirm("Убрать " + v + " ур. улучшения у " + selected.name + "?")) return;
+        return send(a, v, { id });
+      }
     };
     ov.querySelector("#adm-q").oninput = render;
     document.body.appendChild(ov);
@@ -156,7 +184,7 @@
     b.setAttribute("data-tab", "admin"); b.textContent = "🛠 Админ";
     b.style.cssText = "background:#111827;color:#fff;";
     lb.parentNode.insertBefore(b, lb.nextSibling);
-    // перехватываем клик раньше основного обработчика вкладок, чтобы вкладка не «переключалась» в пустое место
+    // перехватываем клик раньше основного обработчика вкладок
     document.addEventListener("click", e => {
       const t = e.target.closest && e.target.closest('[data-tab="admin"]');
       if (!t) return;
