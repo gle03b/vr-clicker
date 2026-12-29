@@ -31,7 +31,23 @@
     const d = snapshot(); const key = JSON.stringify(d);
     if (!force && key === lastSent) return;
     lastSent = key; d.t = g.firebase.database.ServerValue.TIMESTAMP;
-    O().db.ref("leaderboard/" + O().user.uid).set(d).catch(() => {});
+    const uid = O().user.uid;
+    O().db.ref("leaderboard/" + uid).set(d).catch(err => reportFlag(uid, d, err));
+  }
+  // Сервер отклонил запись таблицы (рост выше лимита или неверные данные): ставим метку для админа.
+  // Игрок может только создать или обновить свою метку, удалить её не может.
+  function reportFlag(uid, d, err) {
+    const m = String((err && (err.code || err.message)) || "");
+    if (!/permission/i.test(m)) return;
+    const vals = JSON.stringify({ money: d.money, tags: d.tags, best: d.best, ach: d.ach, griss: d.griss, hs: d.hs }).slice(0, 300);
+    try {
+      O().db.ref("flags/" + uid).set({
+        by: uid,
+        t: g.firebase.database.ServerValue.TIMESTAMP,
+        name: String(d.name || "Игрок").slice(0, 60),
+        reason: "запись отклонена сервером (возможен рост выше лимита): " + vals
+      }).catch(() => {});
+    } catch (e) {}
   }
   function schedule() { if (timer) return; timer = setTimeout(() => { timer = null; push(); }, 20000); }
   setInterval(() => push(), 30000);
