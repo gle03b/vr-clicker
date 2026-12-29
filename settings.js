@@ -7,7 +7,7 @@
 
   const KEY = "vr_clicker_settings_v1";
   const SAVE_KEY = "vr_clicker_gtag_save_v27";
-  const DEF = { sens: 1, fov: 75, quality: "high", showFps: false, music: 0.35, sfx: 0.8, voiceVol: 1 };
+  const DEF = { sens: 1, fov: 75, quality: "high", showFps: false, music: 0.35, sfx: 0.8, voiceVol: 1, modSize: 1 };
   let cur = Object.assign({}, DEF);
   try {
     const raw = localStorage.getItem(KEY);
@@ -77,6 +77,12 @@
             <div style="font-weight:800;margin-top:6px;">Громкость: <span id="st-voice-v"></span>%</div>
           </div>
           <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
+            <div style="font-size:17px;font-weight:900;">📷 Размер камеры мод</div>
+            <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Камера-гаджет перед лицом в ГТаг 3D (клавиша Q)</div>
+            <input id="st-mod" type="range" min="0.5" max="2" step="0.1" style="width:100%;">
+            <div style="font-weight:800;margin-top:6px;">Размер: <span id="st-mod-v"></span>×</div>
+          </div>
+          <div style="border:1px solid #e2e8f0;border-radius:18px;padding:20px;">
             <div style="font-size:17px;font-weight:900;">📈 Счётчик FPS</div>
             <div style="font-size:13px;color:#64748b;margin:4px 0 12px;">Показывать FPS в углу экрана в ГТаг 3D</div>
             <label style="display:flex;align-items:center;gap:10px;font-weight:800;cursor:pointer;"><input id="st-fps" type="checkbox" style="width:20px;height:20px;"> Показывать FPS</label>
@@ -103,6 +109,8 @@
     sfx.oninput = () => { set("sfx", Number(sfx.value)); q("#st-sfx-v").textContent = pc(sfx.value); };
     sfx.onchange = () => { if (g.VRSound) g.VRSound.play("coin"); };
     vc.oninput = () => { set("voiceVol", Number(vc.value)); q("#st-voice-v").textContent = pc(vc.value); };
+    const mdz = q("#st-mod");
+    mdz.oninput = () => { set("modSize", Number(mdz.value)); q("#st-mod-v").textContent = Number(mdz.value).toFixed(1); };
     q("#st-close").onclick = close;
     q("#st-reset").onclick = () => {
       if (!confirm("Точно сбросить ВЕСЬ прогресс? Это нельзя отменить.")) return;
@@ -126,6 +134,7 @@
     q("#st-sfx").value = cur.sfx; q("#st-sfx-v").textContent = Math.round(cur.sfx * 100);
     q("#st-voice").value = cur.voiceVol; q("#st-voice-v").textContent = Math.round(cur.voiceVol * 100);
     q("#st-fps").checked = !!cur.showFps;
+    q("#st-mod").value = cur.modSize; q("#st-mod-v").textContent = Number(cur.modSize).toFixed(1);
   }
 
   function open() { build(); sync(); overlay.style.display = "flex"; }
