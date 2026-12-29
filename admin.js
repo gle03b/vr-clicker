@@ -8,6 +8,18 @@
   const TS = () => g.firebase.database.ServerValue.TIMESTAMP;
   const HEADS = () => (g.VRShop && g.VRShop.HEADSETS) || [];
   const UPS = () => (g.VRShop && g.VRShop.UPGRADES) || [];
+  // множители: как суффиксы в самой игре (K, M, B, T, Qa, Qi, Sx, Sp, Oc, No, Dc) + русские слова
+  const MULT = { "": 1, k: 1e3, тыс: 1e3, m: 1e6, млн: 1e6, b: 1e9, млрд: 1e9, t: 1e12, трлн: 1e12,
+    qa: 1e15, квадрлн: 1e15, квадриллион: 1e15, qi: 1e18, квинтлн: 1e18, квинтиллион: 1e18,
+    sx: 1e21, секстлн: 1e21, sp: 1e24, септлн: 1e24, oc: 1e27, октлн: 1e27, no: 1e30, нонлн: 1e30, dc: 1e33, дец: 1e33 };
+  const PRESETS = [["— выбрать готовую сумму —", ""], ["1 млн (1M)", "1M"], ["1 млрд (1B)", "1B"], ["1 трлн (1T)", "1T"],
+    ["1 квадриллион (1Qa)", "1Qa"], ["1 квинтиллион (1Qi)", "1Qi"], ["1 секстиллион (1Sx)", "1Sx"]];
+  function parseAmt(str) {
+    const m = String(str || "").trim().toLowerCase().replace(",", ".").replace(/\s+/g, "").match(/^(\d+(?:\.\d+)?)([a-zа-яё]*)$/);
+    if (!m || !Object.prototype.hasOwnProperty.call(MULT, m[2])) return 0;
+    const v = Math.floor(Number(m[1]) * MULT[m[2]]);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  }
   let me = null, isDevMe = false, cmdRef = null, selected = null, players = [], lastLoad = 0;
 
   function toast(msg) {
@@ -77,7 +89,7 @@
       .then(() => toast("Отправлено: " + selected.name))
       .catch(() => toast("Не отправилось. Проверь правила базы"));
   }
-  function getNum(ov, sel) { const v = Math.floor(Number((ov.querySelector(sel) || {}).value)); return Number.isFinite(v) && v > 0 ? v : 0; }
+  function getNum(ov, sel) { return parseAmt((ov.querySelector(sel) || {}).value); }
   async function setBan(on) {
     if (!selected) return toast("Сначала выбери игрока");
     if (on && !confirm("Забанить " + selected.name + "?")) return;
@@ -96,7 +108,8 @@
       <span style="white-space:nowrap;">${extra || ""}</span></div>`;
   }
   const row = (inner) => `<div style="display:flex;gap:6px;margin-top:6px;align-items:center;">${inner}</div>`;
-  const inp = (id, ph) => `<input id="${id}" type="number" min="1" placeholder="${ph}" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;">`;
+  const inp = (id, ph) => `<input id="${id}" type="text" inputmode="decimal" autocomplete="off" placeholder="${ph}" style="flex:1;min-width:0;border-radius:8px;border:none;padding:7px;">`;
+  const presetSel = (target) => `<select data-preset="${target}" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${PRESETS.map(p => `<option value="${p[1]}">${p[0]}</option>`).join("")}</select>`;
   const bt = (act, label, color) => `<button data-adm="${act}" style="border:none;border-radius:8px;padding:7px 9px;font-weight:800;font-size:13px;cursor:pointer;background:${color};color:#fff;white-space:nowrap;">${label}</button>`;
   const RED = "#b91c1c", GREEN = "#15803d";
 
@@ -117,17 +130,18 @@
         <div style="font-weight:900;font-size:15px;">${esc(selected.name)} ${selected.banned ? "<span style='color:#f87171;'>(ЗАБАНЕН)</span>" : ""}</div>
         <div style="font-size:11px;opacity:.6;word-break:break-all;margin-bottom:6px;">${esc(selected.uid)}</div>
         <div style="font-size:12px;opacity:.8;">Деньги</div>
-        ${row(inp("adm-m", "сумма $"))}
+        ${presetSel("adm-m")}
+        ${row(inp("adm-m", "например 1.5Qa или 300M"))}
         ${row(bt("moneyTake", "Забрать", RED) + bt("moneyAdd", "Выдать", GREEN))}
         <div style="font-size:12px;opacity:.8;margin-top:8px;">Грисси</div>
-        ${row(inp("adm-g", "сколько"))}
+        ${row(inp("adm-g", "например 50 или 2K"))}
         ${row(bt("grissTake", "Забрать", RED) + bt("grissAdd", "Выдать", GREEN))}
         <div style="font-size:12px;opacity:.8;margin-top:8px;">Шлемы (по названию)</div>
         <select id="adm-hs" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${headOptions()}</select>
         ${row(bt("hsTake", "Забрать шлем", RED) + bt("hsAdd", "Выдать шлем", GREEN))}
         <div style="font-size:12px;opacity:.8;margin-top:8px;">Улучшения (сколько уровней убрать)</div>
         <select id="adm-up" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${upOptions()}</select>
-        ${row(inp("adm-un", "уровней") + bt("upTake", "Забрать", RED))}
+        ${row(inp("adm-un", "сколько уровней") + bt("upTake", "Забрать", RED))}
         <div style="margin-top:10px;">${selected.banned ? bt("unban", "Разбанить", "#0f766e") : bt("ban", "Забанить", "#7f1d1d")}</div>
       </div>` : `<div style="font-size:13px;opacity:.7;margin-bottom:10px;">Выбери игрока из списка ниже или себя.</div>`;
     ov.querySelector("#adm-sus").innerHTML = sus.length ? sus.map(p => rowHtml(p, `<b style="color:#fca5a5;">шлемов ${p.hs} (макс ${HEADS().length})</b>`)).join("") : `<div style="font-size:12px;opacity:.7;">Подозрительных нет.</div>`;
@@ -173,6 +187,15 @@
       }
     };
     ov.querySelector("#adm-q").oninput = render;
+    // пока открыта панель, клавиши не уходят в игру (иначе ввод цифр не работает)
+    ["keydown", "keyup", "keypress"].forEach(ev => ov.addEventListener(ev, e => e.stopPropagation()));
+    ov.addEventListener("change", e => {
+      const sel = e.target.closest && e.target.closest("[data-preset]");
+      if (!sel) return;
+      const box = ov.querySelector("#" + sel.getAttribute("data-preset"));
+      if (box && sel.value) box.value = sel.value;
+      sel.value = "";
+    });
     document.body.appendChild(ov);
     render();
     loadPlayers(true).then(render);
