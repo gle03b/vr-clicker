@@ -224,8 +224,8 @@
     const u = g.VROnline && g.VROnline.user, db = g.VROnline && g.VROnline.db;
     if (!u || !db || !g.VRShop) return;
     prizeDone = true;
-    db.ref("prizes/" + u.uid).once("value").then(snap => {
-      const p = snap.val(); const s = S(); if (!p) return;
+    Promise.all([db.ref("prizes/" + u.uid).once("value"), g.VRBoard && g.VRBoard.isDev ? g.VRBoard.isDev(u.uid) : false]).then(([snap, dev]) => {
+      const p = snap.val(); const s = S(); if (!p || dev) return;
       // в базе: строка "griss" = лидер по грисси (GRISS VR), строка "ded" = места 2–10 (Дед Мороз Ultra VR), true = старый приз (Champion Snow)
       const want = typeof p === "string" ? p : "champion";
       const key = want === "champion" ? "prizeGot" : "prizeGot_" + want;

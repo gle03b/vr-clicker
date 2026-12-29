@@ -39,13 +39,29 @@
   g.addEventListener("beforeunload", () => { try { push(); } catch (e) {} });
   setTimeout(() => push(), 6000);
 
+  // разработчики: список в базе devs/<uid> = true (пишет только владелец в консоли). Не участвуют в местах и призах, показываются закреплённо сверху.
+  let devCache = null;
+  async function devs() {
+    if (devCache) return devCache;
+    try {
+      const s = await O().db.ref("devs").once("value"); const v = s.val() || {};
+      devCache = new Set(Object.keys(v).filter(k => v[k]));
+      return devCache;
+    } catch (e) { return new Set(); }
+  }
+  let cachePin = {};
   async function load(c, force) {
     if (!ready()) return null;
     if (!force && cache[c] && Date.now() - cacheT[c] < 15000) return cache[c];
+    const dv = await devs();
     const snap = await O().db.ref("leaderboard").orderByChild(c).limitToLast(50).once("value");
-    const rows = []; snap.forEach(ch => { const v = ch.val() || {}; v.uid = ch.key; rows.push(v); });
+    const rows = []; snap.forEach(ch => { const v = ch.val() || {}; v.uid = ch.key; if (!dv.has(v.uid)) rows.push(v); });
     rows.sort((a, b) => (Number(b[c]) || 0) - (Number(a[c]) || 0));
-    cache[c] = rows; cacheT[c] = Date.now(); return rows;
+    const pinned = [];
+    for (const uid of dv) {
+      try { const s = await O().db.ref("leaderboard/" + uid).once("value"); const v = s.val(); if (v) { v.uid = uid; v.dev = true; pinned.push(v); } } catch (e) {}
+    }
+    cache[c] = rows; cacheT[c] = Date.now(); cachePin[c] = pinned; return rows;
   }
 
   function render(box) {
@@ -65,7 +81,13 @@
       const list = box.querySelector("#lb-list"); if (!list) return;
       if (!rows || !rows.length) { list.innerHTML = "Пока пусто — стань первым!"; return; }
       const myIdx = rows.findIndex(r => r.uid === me);
-      list.style.cssText = ""; list.innerHTML = rows.map((r, i) => {
+      const pin = cachePin[cat] || [];
+      const pinHtml = pin.map(r => `<div class="item-card" style="min-height:0;padding:8px 10px;background:#fef9c3;border-color:#eab308;">
+          <div style="width:34px;text-align:center;font-size:20px;">⭐</div>
+          <div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name) || "Разработчик"} ${r.uid === me ? "<span style='color:#0284c7;font-size:11px;'>(ты)</span>" : ""}</div>
+          <div style="font-size:11px;color:#854d0e;">Разработчик • не участвует в призах</div></div>
+          <div style="font-weight:900;font-size:13px;color:#0f172a;white-space:nowrap;">${c.val(r)}</div></div>`).join("");
+      list.style.cssText = ""; list.innerHTML = pinHtml + rows.map((r, i) => {
         const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `<span style="color:#94a3b8;">#${i + 1}</span>`;
         const mine = r.uid === me;
         return `<div class="item-card" style="min-height:0;padding:8px 10px;${mine ? "background:#eff6ff;border-color:#0284c7;" : ""}">
@@ -73,7 +95,7 @@
           <div style="flex:1;min-width:0;"><div style="font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(r.name) || "Игрок"} ${mine ? "<span style='color:#0284c7;font-size:11px;'>(ты)</span>" : ""}</div>
           <div style="font-size:11px;color:#64748b;">🥽 ${r.hs || 1} • 🦍 ${r.tags || 0} • 🏆 ${r.ach || 0} • 🎩 ${r.griss || 0}</div></div>
           <div style="font-weight:900;font-size:13px;color:#0f172a;white-space:nowrap;">${c.val(r)}</div></div>`;
-      }).join("") + (myIdx < 0 ? `<div style="text-align:center;padding:10px;color:#64748b;font-size:12px;">Ты пока не в топ-50 по этой категории. Твой результат: <b>${c.val(snapshot())}</b></div>` : "");
+      }).join("") + (myIdx < 0 && !pin.some(r => r.uid === me) ? `<div style="text-align:center;padding:10px;color:#64748b;font-size:12px;">Ты пока не в топ-50 по этой категории. Твой результат: <b>${c.val(snapshot())}</b></div>` : "");
     }).catch(e => { const list = box.querySelector("#lb-list"); if (list) list.innerHTML = "Ошибка загрузки: " + esc(e.message || e) + "<br><small>Проверь правила базы (database.rules.json)</small>"; });
   }
   function bind(box) {
@@ -87,5 +109,6 @@
     const rows = await load("griss");
     return rows.slice(0, n || 10);
   }
-  g.VRBoard = { render, push, load, loadTop };
+  async function loadPinned(c) { await load(c); return cachePin[c] || []; }
+  g.VRBoard = { render, push, load, loadTop, loadPinned, isDev: async uid => (await devs()).has(uid) };
 })(window);

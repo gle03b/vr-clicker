@@ -275,12 +275,15 @@
     const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const B = g.VRBoard;
     if (!B || !B.loadTop) { box.textContent = "Онлайн не настроен."; return; }
-    B.loadTop(10).then(rows => {
+    B.loadTop(10).then(async rows => {
       if (!box.isConnected) return;
       if (!rows) { box.textContent = "Войди в аккаунт, чтобы увидеть таблицу."; return; }
-      if (!rows.length) { box.textContent = "Пока пусто — стань первым!"; return; }
+      const pin = await B.loadPinned("griss").catch(() => []);
       const me = g.VROnline && g.VROnline.user ? g.VROnline.user.uid : null;
-      box.innerHTML = rows.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:8px;font-size:14px;${r.uid === me ? "background:#312e81;" : ""}">
+      const pinHtml = pin.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:8px;font-size:14px;background:#713f12;margin-bottom:4px;">
+        <span>⭐ ${esc(r.name) || "Разработчик"}${r.uid === me ? " (ты)" : ""} <small style="opacity:.8;">— разработчик, не участвует</small></span><b>🎩 ${r.griss || 0}</b></div>`).join("");
+      if (!rows.length) { box.innerHTML = pinHtml || "Пока пусто — стань первым!"; return; }
+      box.innerHTML = pinHtml + rows.map((r, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:8px;font-size:14px;${r.uid === me ? "background:#312e81;" : ""}">
         <span>${i < 3 ? ["🥇", "🥈", "🥉"][i] : "#" + (i + 1)} ${esc(r.name) || "Игрок"}${r.uid === me ? " (ты)" : ""}</span><b>🎩 ${r.griss || 0}</b></div>`).join("");
     }).catch(() => { box.textContent = "Ошибка загрузки таблицы."; });
   }
