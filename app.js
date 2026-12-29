@@ -154,7 +154,8 @@
     { name: "Ded Moroz Ultra VR", desc: "Лимитка: ×5 к лучшему шлему", price: 0, griss: 2000, gmult: 5, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#ef4444", "#f8fafc") },
     { name: "Midnight Chimes XR", desc: "Лимитка: ×12 к лучшему шлему", price: 0, griss: 7500, gmult: 12, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#1e1b4b") },
     { name: "Champion Snow VR", desc: "🏆 Приз топ-10: ×3 к лучшему шлему", price: 0, prize: true, gmult: 3, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#fbbf24", "#7f1d1d") },
-    { name: "GRISS VR", desc: "🎁 Приз розыгрыша: ×20 к лучшему шлему", price: 0, prize: true, prizeId: "griss", gmult: 20, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#facc15", "#1f2937") }
+    { name: "GRISS VR", desc: "🎁 Приз розыгрыша: ×20 к лучшему шлему", price: 0, prize: true, prizeId: "griss", gmult: 20, cpc: 0, cps: 0, svg: makeVRModelSVG("visor", "#facc15", "#1f2937") },
+    { name: "СКАЛОЛАЗ", desc: "Гора и ёлка на экране", price: 0, limited: "skalaz", cpc: 1e16, cps: 0, svg: makeVRModelSVG("visor", "#e0f2fe", "#14532d") }
   ];
 
   const UPGRADES = [
@@ -229,9 +230,10 @@
     let cpc = h.cpc, cps = h.cps;
     if (h.gmult) { // лимитка: множитель к лучшему обычному шлему игрока
       let bc = 1, bs = 0;
-      (s.ownedHeadsets || []).forEach((i) => { const x = HEADSETS[i]; if (x && !x.gmult) { if (x.cpc > bc) bc = x.cpc; if (x.cps > bs) bs = x.cps; } });
+      (s.ownedHeadsets || []).forEach((i) => { const x = HEADSETS[i]; if (x && !x.gmult && !x.limited) { if (x.cpc > bc) bc = x.cpc; if (x.cps > bs) bs = x.cps; } });
       cpc = bc * h.gmult; cps = bs * h.gmult;
     }
+    if (h.limited === "skalaz") cpc = s.skalazCpc || h.cpc; // СКАЛОЛАЗ: доход растёт в мини-игре
     UPGRADES.forEach((u) => {
       const lvl = s.upgradeLevels[u.id] || 0;
       cpc += u.cpcAdd * lvl;
@@ -295,6 +297,7 @@
     if (activeTab === "headsets") {
       box.innerHTML = HEADSETS.map((h, i) => {
         const owned = s.ownedHeadsets.includes(i);
+        if (h.limited) return ""; // секретная лимитка не показывается в магазине
         if (h.prize && !owned) return ""; // приз виден только тем, кто его получил
         const eq = s.equippedHeadset === i;
         let btnHtml = "";
