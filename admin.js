@@ -21,6 +21,7 @@
     return Number.isFinite(v) && v > 0 ? v : 0;
   }
   let me = null, isDevMe = false, cmdRef = null, selected = null, players = [], lastLoad = 0;
+  let flags = {}, flagsRef = null, view = "players";
 
   function toast(msg) {
     const t = document.createElement("div");
@@ -29,7 +30,19 @@
   }
 
   /* ---------- 1. применить команду от разработчика (у любого игрока) ---------- */
+  function showWarn(text) {
+    const ov = document.createElement("div");
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(2,6,23,.8);z-index:15000;display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,sans-serif;";
+    ov.innerHTML = `<div style="background:#fff7ed;color:#7c2d12;border:3px solid #ea580c;border-radius:18px;max-width:380px;width:100%;padding:18px;text-align:center;">
+      <div style="font-size:26px;">⚠</div>
+      <div style="font-weight:900;font-size:17px;margin:4px 0 8px;">Предупреждение от разработчика</div>
+      <div style="font-size:15px;line-height:1.4;white-space:pre-wrap;word-break:break-word;">${esc(text)}</div>
+      <button style="margin-top:14px;border:none;border-radius:12px;padding:10px 22px;font-weight:800;background:#ea580c;color:#fff;cursor:pointer;">Понятно</button></div>`;
+    ov.querySelector("button").onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }
   function applyCmd(c) {
+    if (c && c.act === "warn") { showWarn(String(c.text || "").slice(0, 200)); return; }
     const s = S(); if (!s || !c) return;
     const a = c.act;
     const n = Math.floor(Number(c.amt));
@@ -97,14 +110,22 @@
     try { on ? await ref.set({ by: me, t: TS() }) : await ref.remove(); selected.banned = on; toast(on ? "Забанен" : "Разбанен"); render(); }
     catch (e) { toast("Не получилось. Проверь правила базы"); }
   }
+  async function setFlag(on, reason) {
+    if (!selected) return toast("Сначала выбери игрока");
+    const ref = O().db.ref("flags/" + selected.uid);
+    try {
+      if (on) await ref.set({ by: me, t: TS(), name: selected.name, reason: reason || "" }); else await ref.remove();
+      toast(on ? "Помечен как подозрительный" : "Метка снята");
+    } catch (e) { toast("Не получилось. Проверь правила базы"); }
+  }
   function selectPlayer(p) {
-    selected = { uid: p.uid, name: p.name || "Игрок", hs: p.hs || 0, money: p.money || 0, griss: p.griss || 0, banned: false };
+    selected = { uid: p.uid, name: p.name || "Игрок", hs: p.hs || 0, money: p.money || 0, griss: p.griss || 0, banned: false, flagged: !!flags[p.uid] };
     checkBan(p.uid).then(b => { if (selected && selected.uid === p.uid) { selected.banned = b; render(); } }).catch(() => {});
     render();
   }
   function rowHtml(p, extra) {
     return `<div data-pick="${esc(p.uid)}" style="display:flex;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:#1e293b;margin-bottom:4px;cursor:pointer;font-size:13px;">
-      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name) || "Игрок"} <small style="opacity:.6;">🥽${p.hs || 0}</small></span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.name) || "Игрок"} ${p.hs != null ? `<small style="opacity:.6;">🥽${p.hs}</small>` : ""}</span>
       <span style="white-space:nowrap;">${extra || ""}</span></div>`;
   }
   const row = (inner) => `<div style="display:flex;gap:6px;margin-top:6px;align-items:center;">${inner}</div>`;
@@ -142,8 +163,19 @@
         <div style="font-size:12px;opacity:.8;margin-top:8px;">Улучшения (сколько уровней убрать)</div>
         <select id="adm-up" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;">${upOptions()}</select>
         ${row(inp("adm-un", "сколько уровней") + bt("upTake", "Забрать", RED))}
+        <div style="font-size:12px;opacity:.8;margin-top:8px;">Подозрение (без бана)</div>
+        ${selected.flagged ? row(bt("unflag", "Снять метку", "#475569")) : `${row(inp("adm-reason", "причина, например полёт"))}${row(bt("flag", "⚠ Пометить", "#a16207"))}`}
+        <div style="font-size:12px;opacity:.8;margin-top:8px;">Предупреждение (текст до 200 знаков)</div>
+        <textarea id="adm-warn" maxlength="200" placeholder="Текст, который увидит игрок" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:7px;margin-top:6px;min-height:50px;"></textarea>
+        ${row(bt("warn", "Отправить предупреждение", "#7c3aed"))}
         <div style="margin-top:10px;">${selected.banned ? bt("unban", "Разбанить", "#0f766e") : bt("ban", "Забанить", "#7f1d1d")}</div>
       </div>` : `<div style="font-size:13px;opacity:.7;margin-bottom:10px;">Выбери игрока из списка ниже или себя.</div>`;
+    const fl = Object.keys(flags).map(uid => Object.assign({ uid }, flags[uid] || {}));
+    ov.querySelector("#adm-sus-n").textContent = fl.length ? "(" + fl.length + ")" : "";
+    ov.querySelector("#adm-flags").innerHTML = fl.length ? fl.map(f => rowHtml({ uid: f.uid, name: f.name || "Игрок" }, `<b style="color:#fcd34d;">${esc(f.reason) || "без причины"}</b>`)).join("") : `<div style="font-size:12px;opacity:.7;">Меток нет.</div>`;
+    ov.querySelector("#adm-players-box").style.display = view === "players" ? "" : "none";
+    ov.querySelector("#adm-sus-box").style.display = view === "sus" ? "" : "none";
+    ov.querySelectorAll("[data-view]").forEach(b => { const on = b.getAttribute("data-view") === view; b.style.background = on ? "#f1f5f9" : "#1e293b"; b.style.color = on ? "#111827" : "#fff"; });
     ov.querySelector("#adm-sus").innerHTML = sus.length ? sus.map(p => rowHtml(p, `<b style="color:#fca5a5;">шлемов ${p.hs} (макс ${HEADS().length})</b>`)).join("") : `<div style="font-size:12px;opacity:.7;">Подозрительных нет.</div>`;
     ov.querySelector("#adm-list").innerHTML = list.length ? list.map(p => rowHtml(p, "$" + esc(p.moneyStr || fmt(p.money || 0)))).join("") : `<div style="font-size:12px;opacity:.7;">Никого не найдено.</div>`;
   }
@@ -156,19 +188,39 @@
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="font-size:18px;">🛠 Админ-панель</b><button data-x style="border:none;background:#e2e8f0;border-radius:10px;padding:4px 10px;cursor:pointer;">✕</button></div>
       <div id="adm-sel"></div>
       <button id="adm-self" style="width:100%;border:none;border-radius:10px;padding:8px;font-weight:800;background:#0284c7;color:#fff;cursor:pointer;margin-bottom:10px;">Выбрать себя</button>
-      <div style="font-weight:800;font-size:14px;margin-bottom:4px;">⚠ Подозрительные</div>
-      <div id="adm-sus" style="margin-bottom:10px;"></div>
-      <div style="font-weight:800;font-size:14px;margin-bottom:4px;">Игроки (топ-50 по деньгам)</div>
-      <input id="adm-q" placeholder="поиск по нику" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-bottom:6px;">
-      <div id="adm-list">Загрузка…</div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button data-view="players" style="flex:1;border:none;border-radius:10px;padding:8px;font-weight:800;cursor:pointer;">Игроки</button>
+        <button data-view="sus" style="flex:1;border:none;border-radius:10px;padding:8px;font-weight:800;cursor:pointer;">⚠ Подозрительные <span id="adm-sus-n"></span></button>
+      </div>
+      <div id="adm-sus-box" style="margin-bottom:10px;">
+        <div style="font-weight:800;font-size:14px;margin-bottom:4px;">Помеченные вручную</div>
+        <div id="adm-flags" style="margin-bottom:10px;"></div>
+        <div style="font-weight:800;font-size:14px;margin-bottom:4px;">Автопроверка: шлемов больше, чем в игре</div>
+        <div id="adm-sus"></div>
+      </div>
+      <div id="adm-players-box">
+        <div style="font-weight:800;font-size:14px;margin-bottom:4px;">Игроки (топ-50 по деньгам)</div>
+        <input id="adm-q" placeholder="поиск по нику" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-bottom:6px;">
+        <div id="adm-list">Загрузка…</div>
+      </div>
     </div>`;
     ov.onclick = e => {
-      if (e.target === ov || e.target.hasAttribute("data-x")) { ov.remove(); return; }
+      if (e.target === ov || e.target.hasAttribute("data-x")) { closePanel(); return; }
+      const vw = e.target.closest("[data-view]"); if (vw) { view = vw.getAttribute("data-view"); render(); return; }
       const pk = e.target.closest("[data-pick]");
-      if (pk) { const p = players.find(x => x.uid === pk.getAttribute("data-pick")); if (p) selectPlayer(p); return; }
+      if (pk) { const id = pk.getAttribute("data-pick"); const p = players.find(x => x.uid === id) || (flags[id] ? { uid: id, name: flags[id].name } : null); if (p) selectPlayer(p); return; }
       if (e.target.id === "adm-self") { selectPlayer({ uid: me, name: O().myName(), hs: (S().ownedHeadsets || []).length, money: S().money }); return; }
       const b = e.target.closest("[data-adm]"); if (!b) return;
       const a = b.getAttribute("data-adm");
+      if (a === "flag") return setFlag(true, ((ov.querySelector("#adm-reason") || {}).value || "").trim().slice(0, 60));
+      if (a === "unflag") return setFlag(false);
+      if (a === "warn") {
+        const t = ((ov.querySelector("#adm-warn") || {}).value || "").trim();
+        if (!selected) return toast("Сначала выбери игрока");
+        if (!t) return toast("Напиши текст предупреждения");
+        if (!confirm("Отправить предупреждение игроку " + selected.name + "?")) return;
+        return send("warn", 0, { text: t.slice(0, 200) });
+      }
       if (a === "ban") return setBan(true);
       if (a === "unban") return setBan(false);
       if (a === "moneyTake" || a === "moneyAdd") { const v = getNum(ov, "#adm-m"); if (!v) return toast("Введи сумму"); if (a === "moneyTake" && !confirm("Забрать $" + fmt(v) + " у " + selected.name + "?")) return; return send(a, v); }
@@ -197,6 +249,12 @@
       sel.value = "";
     });
     document.body.appendChild(ov);
+    function closePanel() {
+      ov.remove();
+      if (flagsRef) { try { flagsRef.off(); } catch (e) {} flagsRef = null; }
+    }
+    flagsRef = O().db.ref("flags");
+    flagsRef.on("value", snap => { flags = snap.val() || {}; if (selected) selected.flagged = !!flags[selected.uid]; render(); });
     render();
     loadPlayers(true).then(render);
   }
