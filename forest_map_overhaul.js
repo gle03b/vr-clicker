@@ -214,15 +214,15 @@ function pine(sc,col,x,z,h,s,mats,opts){
     const L=(3.4+rnd()*2.4)*s,th=.42*s;
     const bx=x+dir[0]*L*.5,bz=z+dir[1]*L*.5;
     const bm=new THREE.Mesh(new THREE.BoxGeometry(dir[0]?L:th,th,dir[1]?L:th),mats.bark);bm.position.set(dir[0]*L*.5,by,dir[1]*L*.5);grp.add(bm);
-    col.push({t:"box",x0:bx-(dir[0]?L*.5:th*.5),x1:bx+(dir[0]?L*.5:th*.5),y0:by-th*.5,y1:by+th*.5,z0:bz-(dir[1]?L*.5:th*.5),z1:bz+(dir[1]?L*.5:th*.5),cl:false});
+    col.push({t:"box",x0:bx-(dir[0]?L*.5:th*.5),x1:bx+(dir[0]?L*.5:th*.5),y0:by-th*.5,y1:by+th*.5,z0:bz-(dir[1]?L*.5:th*.5),z1:bz+(dir[1]?L*.5:th*.5),cl:false,pass:true});
     // крона на конце ветки + чуть ниже сбоку — по ветке можно пройти до кроны
     const lr=(1.25+rnd()*.4)*s;
     const lx=x+dir[0]*(L+lr*.4),lz=z+dir[1]*(L+lr*.4),ly=by+.1;
     const lf=new THREE.Mesh(new THREE.DodecahedronGeometry(lr,0),mats.leaf);lf.position.set(lx-x,ly,lz-z);lf.scale.set(1.3,.6,1.3);lf.rotation.y=rnd()*3;grp.add(lf);
-    addCylCol(col,lx,lz,ly-lr*.55,ly+lr*.5,lr*1.15,false);
+    addCylCol(col,lx,lz,ly-lr*.55,ly+lr*.5,lr*1.15,false).pass=true;
     const sd=rnd()<.5?1:-1,lx2=x+dir[0]*L*.7+dir[1]*sd*lr*1.1,lz2=z+dir[1]*L*.7+dir[0]*sd*lr*1.1,ly2=by-.5;
     const lf2=new THREE.Mesh(new THREE.DodecahedronGeometry(lr*.85,0),mats.leaf);lf2.position.set(lx2-x,ly2,lz2-z);lf2.scale.set(1.3,.6,1.3);grp.add(lf2);
-    addCylCol(col,lx2,lz2,ly2-lr*.5,ly2+lr*.4,lr,false);
+    addCylCol(col,lx2,lz2,ly2-lr*.5,ly2+lr*.4,lr,false).pass=true;
     by+=2.4+rnd()*1.4;
   }
   // верхушка
@@ -779,7 +779,7 @@ function finalizeCols(){
   }
   C.grid=grid;
 }
-const EMPTY=[];const STAM_MAX=1.3; // секунд карабкания/бега по стене
+const EMPTY=[];const STAM_MAX=1.3;const STEP_UP=.8; // высота ступеньки, на которую заходят без прыжка (мостики, доски) // секунд карабкания/бега по стене
 function colsNear(p){if(!C.grid)return C.col;return C.grid.get(Math.floor(p.x/GS)*100000+Math.floor(p.z/GS))||EMPTY;}
 function inGap(c,a){if(c.g0===undefined)return false;let x=a;while(x<0)x+=Math.PI*2;while(x>=Math.PI*2)x-=Math.PI*2;return x>c.g0&&x<c.g1;}
 function stepPhys(e,dt,isPl){
@@ -790,7 +790,9 @@ function stepPhys(e,dt,isPl){
   p.x+=v.x*dt;
   for(let L=colsNear(p),i=0;i<L.length;i++){
     const c=L[i];if(!yOv(c))continue;
+    if(c.pass)continue;
     if(c.t==="box"){
+      if(isPl&&e.gnd&&c.y1-p.y<=STEP_UP&&c.y1-p.y>-.05)continue; // низкая ступенька — заходим на неё сами (Y-часть поднимет)
       if(p.z+r>c.z0&&p.z-r<c.z1&&p.x+r>c.x0&&p.x-r<c.x1){const sgn=v.x>0?-1:1;p.x=v.x>0?c.x0-r:c.x1+r;v.x=0;if(c.cl){wall=c;e.wn={x:sgn,z:0};}}
     }else if(c.t==="cyl"){
       const dx=p.x-c.x,dz=p.z-c.z,ds=Math.hypot(dx,dz),md=c.r+r;
@@ -805,7 +807,8 @@ function stepPhys(e,dt,isPl){
   // --- Z ---
   p.z+=v.z*dt;
   for(let L=colsNear(p),i=0;i<L.length;i++){
-    const c=L[i];if(c.t!=="box"||!yOv(c))continue;
+    const c=L[i];if(c.t!=="box"||c.pass||!yOv(c))continue;
+    if(isPl&&e.gnd&&c.y1-p.y<=STEP_UP&&c.y1-p.y>-.05)continue;
     if(p.x+r>c.x0&&p.x-r<c.x1&&p.z+r>c.z0&&p.z-r<c.z1){const sgn=v.z>0?-1:1;p.z=v.z>0?c.z0-r:c.z1+r;v.z=0;if(c.cl){wall=c;e.wn={x:0,z:sgn};}}
   }
   // --- Граница арены (каньон — по тем же плоским сегментам, что нарисованы) ---
@@ -837,7 +840,7 @@ function stepPhys(e,dt,isPl){
     else{const ds=Math.hypot(p.x-c.x,p.z-c.z);over=ds>c.r0-r*.6&&ds<c.r1+r*.6&&!inGap(c,Math.atan2(p.z-c.z,p.x-c.x));}
     if(!over)continue;
     if(v.y<=0&&p.y<=c.y1&&p.y>=c.y1-.9){p.y=c.y1;v.y=0;e.gnd=true;}
-    else if(v.y>0&&p.y+h>=c.y0&&p.y<c.y0&&p.y+h<c.y0+1){p.y=c.y0-h;v.y=0;}
+    else if(!c.pass&&v.y>0&&p.y+h>=c.y0&&p.y<c.y0&&p.y+h<c.y0+1){p.y=c.y0-h;v.y=0;}
   }
   if(!e.gnd&&wall&&wall!==BOUND&&v.y<-2.5)v.y=-2.5; // скольжение по стене (не по границе каньона)
   if(e.gnd)e.lastWall=null;
@@ -1175,12 +1178,13 @@ function camClose(){
   if(!C.touch&&C.run&&!C.paused)lockMouse();
 }
 function camToggle(){C.cmOpen?camClose():camOpen();}
+function camHintHTML(){return `<div id="gt-cam-hint" style="position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.8);padding:7px 16px;border-radius:10px;border:1px solid rgba(56,189,248,.55);font-size:14px;color:#fff;pointer-events:auto;cursor:pointer;white-space:nowrap;">📷 Камера мод — <b style="color:#38bdf8;font-size:16px;">Q</b></div>`;}
 function camSetMode(m){C.cm=m;camPaint();}
 function buildCamMenu(box){
   const el=document.createElement("div");el.id="cm-menu";
   const T=!!C.touch;
-  el.style.cssText=`position:absolute;left:50%;bottom:${T?12:24}px;transform:translateX(-50%);display:none;z-index:10004;background:rgba(15,23,42,.94);border:1px solid rgba(56,189,248,.6);border-radius:14px;padding:${T?"8px 10px":"12px 14px"};font-family:system-ui,-apple-system,sans-serif;color:#fff;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);`;
-  const b=`padding:${T?"6px 8px":"9px 12px"};border:none;border-radius:10px;background:#1e293b;color:#fff;font-weight:800;font-size:${T?12:14}px;cursor:pointer;`;
+  el.style.cssText=`position:absolute;left:50%;bottom:${T?12:58}px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;width:max-content;white-space:nowrap;z-index:10004;background:rgba(15,23,42,.94);border:1px solid rgba(56,189,248,.6);border-radius:14px;padding:${T?"8px 10px":"12px 14px"};font-family:system-ui,-apple-system,sans-serif;color:#fff;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);`;
+  const b=`padding:${T?"6px 8px":"9px 12px"};white-space:nowrap;border:none;border-radius:10px;background:#1e293b;color:#fff;font-weight:800;font-size:${T?12:14}px;cursor:pointer;`;
   el.innerHTML=`<div style="font-weight:900;color:#38bdf8;font-size:${T?13:15}px;">📷 Камера мод</div>
     <div style="display:flex;gap:6px;margin-top:8px;justify-content:center;">
       <button data-mode="0" style="${b}">👁 От 1-го лица</button>
@@ -1324,10 +1328,12 @@ const API={
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
     hud.innerHTML=`<div style="position:absolute;top:${C.touch?8:14}px;left:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(56,189,248,.45);font-size:${C.touch?11:13}px;"><div style="font-weight:bold;color:#38bdf8;font-size:15px;">VR Clicker & ГТаг — ${C.mode==="forest2"?"FOREST 2.0 (×"+C.rewardMult+")":(C.mode==="ny"?"НОВЫЙ ГОД":"FOREST")+" • "+D.label+" (×"+C.rewardMult+")"}</div><div>${C.touch?"Джойстик — бег | Тап — тег | ПРЫЖОК | ⏸ — меню":"WASD — Бег | Пробел — Прыжок | ЛКМ — Тег | ESC — Меню"}</div>${C.mode==="forest2"?'<div style="color:#ff4d4d;font-weight:bold;">Боссы tapo4ek и sane4ek: тег = +ВЕСЬ БАЛАНС ×2</div>':""}</div>
       <div id="gt-money" style="position:absolute;top:${C.touch?8:14}px;right:${C.touch?8:16}px;background:rgba(15,23,42,.78);padding:${C.touch?"6px 10px":"10px 14px"};border-radius:10px;border:1px solid rgba(34,197,94,.5);font-size:14px;text-align:right;"></div>
+      ${C.touch?"":camHintHTML()}
       <div id="gt-fps" style="position:absolute;bottom:12px;right:16px;background:rgba(15,23,42,.7);padding:4px 8px;border-radius:8px;font-size:12px;display:none;">0 FPS</div>
       <div style="position:absolute;top:50%;left:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:rgba(255,255,255,.85);"></div>
       <div id="gt-msg" style="position:absolute;top:96px;left:50%;transform:translateX(-50%);background:rgba(22,163,74,.92);padding:10px 20px;border-radius:10px;font-weight:bold;font-size:16px;opacity:0;transition:opacity .25s;white-space:nowrap;"></div>`;
     box.appendChild(hud);C.hud=hud;C.fpsEl=hud.querySelector("#gt-fps");
+    {const ch=hud.querySelector("#gt-cam-hint");if(ch)ch.onclick=()=>camToggle();}
     if(C.touch)C.touchEl=buildTouchControls(box);
     C.cmEl=buildCamMenu(box);
     C.pauseEl=buildPauseMenu(box);
