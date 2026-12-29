@@ -44,8 +44,8 @@
   async function devs() {
     if (devCache) return devCache;
     try {
-      const s = await O().db.ref("devs").once("value"); const v = s.val() || {};
-      devCache = new Set(Object.keys(v).filter(k => v[k]));
+      const s = await O().db.ref("dev").once("value"); const v = s.val();
+      devCache = new Set(typeof v === "string" && v ? [v] : []);
       return devCache;
     } catch (e) { return new Set(); }
   }

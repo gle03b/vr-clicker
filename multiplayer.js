@@ -79,26 +79,24 @@
   let pushT = null, lastPushed = null, applyingCloud = false;
   const saveRef = () => db.ref("users/" + user.uid + "/save");
   function schedulePush() { if (!user || !db || applyingCloud) return; clearTimeout(pushT); pushT = setTimeout(pushSave, 2000); }
+  // pulled = true только после того, как мы сверились с облаком. До этого ничего не отправляем, чтобы старая копия не затёрла облако.
+  let pulled = false;
+  const savedAtOf = raw => { try { const d = JSON.parse(raw); return (d && Number(d.savedAt)) || 0; } catch (e) { return 0; } };
   function pushSave() {
-    if (!user || !db) return; const raw = localRaw(); if (!raw || raw === lastPushed) return;
+    if (!user || !db || !pulled) return; const raw = localRaw(); if (!raw || raw === lastPushed) return;
     lastPushed = raw;
-    saveRef().set({ raw, score: scoreSave(raw), t: g.firebase.database.ServerValue.TIMESTAMP, dev: deviceId }).then(() => setPill(), () => {});
+    saveRef().set({ raw, score: scoreSave(raw), savedAt: savedAtOf(raw), t: g.firebase.database.ServerValue.TIMESTAMP, dev: deviceId }).then(() => setPill(), () => {});
   }
   async function pullSave(reason) {
     if (!user || !db) return;
     try {
       const snap = await saveRef().once("value"); const c = snap.val();
       const lr = localRaw();
-      if (!c || !c.raw) { if (lr) { lastPushed = null; pushSave(); } return; }
-      if (reason === "login") {
-        // при входе побеждает тот прогресс, где больше (старое правило для гостевого сохранения)
-        const ls = scoreSave(lr || ""), cs = typeof c.score === "number" ? c.score : scoreSave(c.raw);
-        if (lr && ls > cs) { lastPushed = null; pushSave(); return; }
-      } else if (lr && lr !== lastPushed && lr !== c.raw) {
-        // на этом устройстве есть несохранённые изменения: отправляем их в облако
-        lastPushed = null; pushSave(); return;
-      }
-      // иначе — берём облако: прогресс одинаковый на всех устройствах
+      if (!c || !c.raw) { pulled = true; if (lr) { lastPushed = null; pushSave(); } return; }
+      // побеждает та копия, которую сохраняли позже. Счёт не используется.
+      const ls = savedAtOf(lr || ""), cs = Number(c.savedAt) || Number(c.t) || 0;
+      pulled = true;
+      if (lr && ls > cs && lr !== c.raw) { lastPushed = null; pushSave(); return; }
       if (c.raw !== lr) {
         applyingCloud = true;
         try { localStorage.setItem(SAVE_KEY, c.raw); } catch (e) {}
@@ -111,7 +109,7 @@
   }
   function hookSave() {
     const orig = g.saveGame;
-    g.saveGame = function () { const r = typeof orig === "function" ? orig.apply(this, arguments) : undefined; schedulePush(); return r; };
+    g.saveGame = function () { if (pulled && g.gameState) g.gameState.savedAt = Date.now(); const r = typeof orig === "function" ? orig.apply(this, arguments) : undefined; schedulePush(); return r; };
     window.addEventListener("beforeunload", () => { if (user && db) { clearTimeout(pushT); pushSave(); } });
     document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(pushT); pushSave(); } else pullSave("focus"); });
     window.addEventListener("focus", () => pullSave("focus"));
@@ -198,6 +196,7 @@
   }
   function onAuthChanged() {
     setPill(); emit("vrauthchange", { user: !!user });
+    if (!user) pulled = false;
     if (user) { lastPushed = null; pullSave("login"); if (authEl) { authEl.remove(); authEl = null; } }
     renderNetTab();
   }
