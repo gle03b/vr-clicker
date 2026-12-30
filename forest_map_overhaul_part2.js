@@ -323,6 +323,7 @@
     addMeshWithCollider(scene, colliders, new THREE.BoxGeometry(0.3, 2.8, 5.2), redWoodMat, thX - 2.45, thY + 1.55, thZ, 0, 0, 0, true);
     addMeshWithCollider(scene, colliders, new THREE.BoxGeometry(0.3, 2.8, 5.2), redWoodMat, thX + 2.45, thY + 1.55, thZ, 0, 0, 0, true);
     addMeshWithCollider(scene, colliders, new THREE.BoxGeometry(5.2, 2.8, 0.3), redWoodMat, thX, thY + 1.55, thZ + 2.45, 0, 0, 0, true);
+    addMeshWithCollider(scene, colliders, new THREE.BoxGeometry(5.2, 2.8, 0.3), redWoodMat, thX, thY + 1.55, thZ - 2.45, 0, 0, 0, true);
     // Крыша домика
     const thRoof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 2.0, 4), redWoodMat);
     thRoof.position.set(thX, thY + 3.9, thZ);

@@ -466,7 +466,7 @@
       if (keys['KeyD']) move.add(right);
       if (keys['KeyA']) move.sub(right);
 
-      const BASE_SPEED = 20.0;
+      const BASE_SPEED = 13.5;
       const BASE_JUMP = 14.5;
       if (move.lengthSq() > 0) {
         move.normalize().multiplyScalar(BASE_SPEED);

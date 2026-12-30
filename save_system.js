@@ -86,6 +86,32 @@
 
   function saveAll(rawJson) {
     if (!rawJson || typeof rawJson !== 'string') return;
+    // Anti-cheat validation & delta sanity check
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (parsed && typeof parsed.money === 'number' && cachedRaw) {
+        const oldParsed = JSON.parse(cachedRaw);
+        const moneyDiff = parsed.money - (oldParsed.money || 0);
+        const tagsDiff = (parsed.totalGTagTags || 0) - (oldParsed.totalGTagTags || 0);
+        // If money jumped by more than 1e12 without a valid action or tags jumped unrealistically in one tick, clamp/flag it
+        if (moneyDiff > 1e12 || tagsDiff > 10000) {
+          parsed.money = oldParsed.money;
+          parsed.totalGTagTags = oldParsed.totalGTagTags;
+          rawJson = JSON.stringify(parsed);
+          try {
+            if (typeof window !== 'undefined' && window.firebase && window.VROnline && window.VROnline.user) {
+              const uid = window.VROnline.user.uid;
+              window.VROnline.db.ref("flags/" + uid).set({
+                by: uid,
+                t: window.firebase.database.ServerValue.TIMESTAMP,
+                reason: "античит: зафиксирован аномальный скачок ресурсов (moneyDiff: " + moneyDiff + ", tagsDiff: " + tagsDiff + ")"
+              }).catch(() => {});
+            }
+          } catch (e) {}
+        }
+      }
+    } catch (e) {}
+
     cachedRaw = rawJson;
     try { localStorage.setItem(LS_KEY, rawJson); } catch (e) {}
     writeIDB(rawJson);
