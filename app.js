@@ -569,6 +569,7 @@
       if (window.VRSound) window.VRSound.play("click");
       const { cpc } = getStats();
       window.gameState.money += cpc;
+      (window.VRExplain && window.VRExplain(cpc));
       updateUI();
       saveGame();
     });
@@ -590,6 +591,7 @@
       if (window.gameState.autoClicker) gain += cpc * 4;
       if (gain > 0) {
         window.gameState.money += gain;
+        (window.VRExplain && window.VRExplain(gain));
         updateUI();
       }
     }, 1000);

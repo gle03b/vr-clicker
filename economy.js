@@ -40,6 +40,7 @@
     const b = bonusState(); if (b.claimed) return;
     const d = daily(); d.last = today(); d.streak = b.nextStreak;
     S().money = (S().money || 0) + b.amount;
+    (window.VRExplain && window.VRExplain(b.amount));
     sound("coin"); toast("🎁 Бонус: +$" + fmt(b.amount) + " (день " + b.nextStreak + ")", "#16a34a");
     save(); refresh(); render();
   }
@@ -87,6 +88,7 @@
     const rw = questReward();
     q.claimed = true;
     S().money = (S().money || 0) + rw.money;
+    (window.VRExplain && window.VRExplain(rw.money));
     if (rw.griss) S().griss = (S().griss || 0) + rw.griss;
     sound("ach"); toast("✅ Задание: +$" + fmt(rw.money) + (rw.griss ? " +" + rw.griss + " грисси" : ""), "#16a34a");
     save(); refresh(); render();
@@ -106,6 +108,7 @@
     const gain = Math.floor(perSec() * away * OFF_RATE);
     if (gain <= 0) return;
     s.money = (s.money || 0) + gain;
+    (window.VRExplain && window.VRExplain(gain));
     save(); refresh();
     const h = Math.floor(away / 3600), m = Math.floor((away % 3600) / 60);
     showModal("💤 Пока тебя не было", `<div style="font-size:15px;">Тебя не было: ${h ? h + " ч " : ""}${m} мин.</div>

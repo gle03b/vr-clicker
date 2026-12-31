@@ -49,7 +49,7 @@
     const okNum = Number.isFinite(n) && n > 0;
     const idx = n; // для шлемов: номер в списке игры
     const validHead = Number.isInteger(idx) && idx >= 0 && idx < HEADS().length;
-    if (a === "moneyAdd" && okNum) s.money = (Number(s.money) || 0) + n;
+    if (a === "moneyAdd" && okNum) { s.money = (Number(s.money) || 0) + n; (window.VRExplain && window.VRExplain(n)); }
     else if (a === "moneyTake" && okNum) s.money = Math.max(0, (Number(s.money) || 0) - n);
     else if (a === "grissAdd" && okNum) s.griss = (Number(s.griss) || 0) + n;
     else if (a === "grissTake" && okNum) s.griss = Math.max(0, (Number(s.griss) || 0) - n);

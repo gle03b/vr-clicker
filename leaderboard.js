@@ -31,24 +31,44 @@
     const d = snapshot(); const key = JSON.stringify(d);
     if (!force && key === lastSent) return;
     lastSent = key; d.t = g.firebase.database.ServerValue.TIMESTAMP;
-    const uid = O().user.uid;
-    O().db.ref("leaderboard/" + uid).set(d).catch(err => reportFlag(uid, d, err));
+    O().db.ref("leaderboard/" + O().user.uid).set(d).catch(() => {});
   }
-  // Сервер отклонил запись таблицы (рост выше лимита или неверные данные): ставим метку для админа.
-  // Игрок может только создать или обновить свою метку, удалить её не может.
-  function reportFlag(uid, d, err) {
-    const m = String((err && (err.code || err.message)) || "");
-    if (!/permission/i.test(m)) return;
-    const vals = JSON.stringify({ money: d.money, tags: d.tags, best: d.best, ach: d.ach, griss: d.griss, hs: d.hs }).slice(0, 300);
+  /* ---- Учёт законных доходов и жалобы ----
+     VRExplain(n) вызывают игровые источники: клики, пассивный доход, теги, боссы, квесты, ачивки, бонус, админские выдачи.
+     Детектор сравнивает баланс с этим учётом. Жалоба — только если НЕОБЪЯСНЁННЫЙ прирост за 1–5 с
+     составляет 50% и больше от баланса в начале окна. Обычная игра и бой с боссами жалоб не дают. */
+  g.VRExplainedSum = g.VRExplainedSum || 0;
+  g.VRExplain = function (n) { n = Number(n); if (isFinite(n) && n > 0) g.VRExplainedSum += n; };
+  let hist = [], lastFlagT = 0;
+  // после облачной загрузки и подобных событий баланс может скачком измениться: сбрасываем историю
+  g.VRMoneyReset = function () { hist = []; };
+  function fmtN(n) { return typeof g.formatNumber === "function" ? g.formatNumber(n) : String(Math.round(n)); }
+  function flagMoney(base, gained, sec) {
+    if (!ready()) return;
+    const now = Date.now();
+    if (now - lastFlagT < 60000) return;
+    lastFlagT = now;
+    const uid = O().user.uid;
+    const pct = base > 0 ? Math.round(gained / base * 100) : 100;
+    const reason = "баланс вырос на " + fmtN(gained) + " (" + pct + "%) за " + sec + " с без игровых источников; было " + fmtN(base);
     try {
-      O().db.ref("flags/" + uid).set({
-        by: uid,
-        t: g.firebase.database.ServerValue.TIMESTAMP,
-        name: String(d.name || "Игрок").slice(0, 60),
-        reason: "запись отклонена сервером (возможен рост выше лимита): " + vals
-      }).catch(() => {});
+      O().db.ref("flags/" + uid).set({ by: uid, t: g.firebase.database.ServerValue.TIMESTAMP, name: String(O().myName()).slice(0, 60), reason: reason.slice(0, 400) }).catch(() => {});
     } catch (e) {}
   }
+  function checkMoney() {
+    const s = g.gameState; if (!s || typeof s.money !== "number" || !isFinite(s.money)) return;
+    const now = Date.now(), m = s.money, e = g.VRExplainedSum;
+    hist.push({ t: now, m: m, e: e });
+    while (hist.length && now - hist[0].t > 5500) hist.shift();
+    for (const h of hist) {
+      const age = now - h.t;
+      if (age < 1000 || age > 5000) continue;
+      const gained = (m - h.m) - (e - h.e);     // прирост, которого игра не объясняет
+      if (h.m > 0 && gained >= 1 && gained >= h.m * 0.5) { flagMoney(h.m, gained, Math.round(age / 100) / 10); hist = []; return; }
+    }
+  }
+  setTimeout(() => setInterval(checkMoney, 500), 10000);  // начинаем через 10 с, чтобы не поймать оффлайн-доход при входе
+
   function schedule() { if (timer) return; timer = setTimeout(() => { timer = null; push(); }, 20000); }
   setInterval(() => push(), 30000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) push(); });

@@ -66,7 +66,7 @@
   function nyTagNoMoney(id) { try { return /^p?tag/.test(id || "") && g.VREcon && g.VREcon.eventActive() && g.ForestOverhaul && g.ForestOverhaul.active && g.ForestOverhaul.mode === "ny"; } catch (e) { return false; } }
   function rwText(rw, id) { if (rw.money && nyTagNoMoney(id)) return "без денег (ивент)"; return rw.money ? "+$" + fmt(moneyFor(rw)) : "+" + rw.griss + " 🎩 гриссов"; }
 
-  function give(rw, id) { const s = S(); if (!s) return; if (rw.money && !nyTagNoMoney(id)) s.money = (s.money || 0) + moneyFor(rw); if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
+  function give(rw, id) { const s = S(); if (!s) return; if (rw.money && !nyTagNoMoney(id)) { s.money = (s.money || 0) + moneyFor(rw); (window.VRExplain && window.VRExplain(moneyFor(rw))); } if (rw.griss) s.griss = (s.griss || 0) + rw.griss; }
 
   function progress(a) { const s = S(); if (!s) return 0; let v = 0; try { v = Number(a.get(s, st())) || 0; } catch (e) {} return Math.max(0, Math.min(1, v / a.need)); }
 

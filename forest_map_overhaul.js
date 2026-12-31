@@ -586,17 +586,7 @@ function buildNY(sc,col,dyn){
 }
 
 function buildFPHands(cam){
-  let furColor = 0x26282c;
-  try {
-    const s = window.gameState || {};
-    if (s.currentGTagFur !== undefined) furColor = s.currentGTagFur;
-    else if (s.furColor !== undefined) furColor = s.furColor;
-    else if (s.gtagColor !== undefined) furColor = s.gtagColor;
-    else if (s.equippedFur !== undefined) furColor = s.equippedFur;
-    else if (C && C.pl && C.pl.fur !== undefined) furColor = C.pl.fur;
-  } catch (e) {}
-  const mat = new THREE.MeshStandardMaterial({map:P.tex("fur",furColor),roughness:.75,flatShading:true});
-  const rig=new THREE.Group();
+  const rig=new THREE.Group(),mat=new THREE.MeshStandardMaterial({map:P.tex("fur",0x3b82f6),roughness:.75,flatShading:true});
   const mk=s=>{
     const pv=new THREE.Group();pv.position.set(s*.42,-.34,-.45);
     const fa=new THREE.Mesh(new THREE.CylinderGeometry(.08,.09,.55,5),mat);fa.rotation.x=Math.PI*.42;fa.rotation.z=-s*.15;fa.position.set(0,-.02,-.18);pv.add(fa);
@@ -885,7 +875,7 @@ function giveMoney(amount){
   if(nyOnly()){nyTagGriss();}
   else{
     if(typeof st.money!=="number"||!isFinite(st.money))st.money=0;
-    st.money+=amount;nyTagGriss();
+    st.money+=amount;(window.VRExplain && window.VRExplain(amount));nyTagGriss();
   }
   if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
   if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}

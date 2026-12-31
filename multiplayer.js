@@ -85,16 +85,7 @@
   function pushSave() {
     if (!user || !db || !pulled) return; const raw = localRaw(); if (!raw || raw === lastPushed) return;
     lastPushed = raw;
-    const uid = user.uid;
-    saveRef().set({ raw, score: scoreSave(raw), savedAt: savedAtOf(raw), t: g.firebase.database.ServerValue.TIMESTAMP, dev: deviceId }).then(() => setPill(), err => reportSaveFlag(uid, err));
-  }
-  // Сервер отклонил облачное сохранение: ставим метку для админа (игрок метку удалить не может)
-  function reportSaveFlag(uid, err) {
-    const m = String((err && (err.code || err.message)) || "");
-    if (!/permission/i.test(m)) return;
-    try {
-      db.ref("flags/" + uid).set({ by: uid, t: g.firebase.database.ServerValue.TIMESTAMP, name: String(myName()).slice(0, 60), reason: "облачное сохранение отклонено сервером (слишком большое или неверный формат)" }).catch(() => {});
-    } catch (e) {}
+    saveRef().set({ raw, score: scoreSave(raw), savedAt: savedAtOf(raw), t: g.firebase.database.ServerValue.TIMESTAMP, dev: deviceId }).then(() => setPill(), () => {});
   }
   async function pullSave(reason) {
     if (!user || !db) return;
@@ -110,6 +101,7 @@
         applyingCloud = true;
         try { localStorage.setItem(SAVE_KEY, c.raw); } catch (e) {}
         try { if (typeof g.loadGame === "function") g.loadGame(); if (typeof g.updateUI === "function") g.updateUI(); } catch (e) {}
+        try { if (typeof g.VRMoneyReset === "function") g.VRMoneyReset(); } catch (e) {}
         applyingCloud = false;
         toast("☁ Прогресс загружен из аккаунта " + myName(), "#16a34a");
       }
