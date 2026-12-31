@@ -68,8 +68,7 @@
   let cachePin = {};
   async function load(c, force) {
     if (!ready()) return null;
-    if (!force && cache[c] && Date.now() - cacheT[c] < 3000) return cache[c];
-    push(true);
+    if (!force && cache[c] && Date.now() - cacheT[c] < 15000) return cache[c];
     const dv = await devs();
     const snap = await O().db.ref("leaderboard").orderByChild(c).limitToLast(50).once("value");
     const rows = []; snap.forEach(ch => { const v = ch.val() || {}; v.uid = ch.key; if (!dv.has(v.uid)) rows.push(v); });
@@ -83,7 +82,6 @@
 
   function render(box) {
     box = box || document.getElementById("tab-content"); if (!box) return;
-    push(true);
     const me = ready() ? O().user.uid : null;
     const head = `<div style="text-align:center;padding:8px 6px 10px;">
         <div style="font-size:22px;font-weight:900;">📊 Таблица лидеров</div>
