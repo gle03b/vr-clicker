@@ -88,14 +88,51 @@
   function sendFx() {
     const type = win.querySelector("#abz-fx").value;
     const text = win.querySelector("#abz-fx-text").value.trim().slice(0, 200);
-    const row = { type, text, from: myName(), by: O().user.uid, t: TS() };
-    if (type === "timer") {
-      const d = durMin("abz-fx-min");
-      if (!d.ok) return toast(d.msg);
-      row.minutes = d.min;
-    }
+    const d = durMin("abz-fx-min");
+    if (!d.ok) return toast(d.msg);
+    const row = { type, text, from: myName(), by: O().user.uid, t: TS(), minutes: d.min };
     O().db.ref("abuse/fx").push(row)
-      .then(() => { note("Эффект «" + type + (type === "timer" ? ", таймер " + fmtDur(row.minutes) : "") + "»"); toast("Эффект запущен"); })
+      .then(() => { note("Эффект «" + FX_NAME[type] + "» на " + fmtDur(d.min)); toast("Эффект запущен на " + fmtDur(d.min)); })
+      .catch(() => toast("Не получилось. Проверь правила базы"));
+  }
+  function stopFx() {
+    O().db.ref("abuse/fxstop").set({ by: O().user.uid, t: TS() })
+      .then(() => { note("Все эффекты остановлены"); toast("Эффекты остановлены у всех"); })
+      .catch(() => toast("Не получилось. Проверь правила базы"));
+  }
+
+  /* ---------- босс на сервере VRCL1 ---------- */
+  const BOSS_HP = 1000000000, BOSS_ROOM = "VRCL1";
+  let bossRef = null, bossVal = null;
+  const hpFmt = n => Number(n || 0).toLocaleString("ru-RU");
+  function watchBoss() {
+    if (bossRef || !ready()) return;
+    bossRef = O().db.ref("boss/" + BOSS_ROOM);
+    bossRef.on("value", s => { bossVal = s.val(); renderBoss(); });
+  }
+  function renderBoss() {
+    const el = win && win.querySelector("#abz-boss-st"); if (!el) return;
+    if (!bossVal || !bossVal.active) { el.innerHTML = "Сейчас босса на сервере нет."; return; }
+    // HP считается по общему счётчику урона (total); поле hp в базе только для совместимости
+    const total = Number(bossVal.total || 0), maxHp = Number(bossVal.maxHp || BOSS_HP);
+    const hp = Math.max(0, maxHp - total), pct = maxHp ? Math.max(0, Math.round(hp / maxHp * 100)) : 0;
+    if (bossVal.deadAt) { el.innerHTML = "Босс <b>повержен</b>. Лучший: " + (bossVal.top ? esc(bossVal.top) : "—") + ". Награды выданы автоматически."; return; }
+    el.innerHTML = "Босс жив: HP <b>" + hpFmt(hp) + "</b> из " + hpFmt(maxHp) + " (" + pct + "%)";
+  }
+  function spawnBoss() {
+    if (!ready()) return;
+    if (bossVal && bossVal.active) {
+      if (!confirm("Босс уже на сервере. Пересоздать его с полным HP " + hpFmt(BOSS_HP) + "?")) return;
+    } else if (!confirm("Заспавнить босса на сервере vrclicker #1 с HP " + hpFmt(BOSS_HP) + "?")) return;
+    O().db.ref("boss/" + BOSS_ROOM).set({ active: true, hp: BOSS_HP, maxHp: BOSS_HP, total: 0, by: O().user.uid, t: TS() })
+      .then(() => { note("Босс заспавнен на vrclicker #1"); toast("Босс заспавнен"); })
+      .catch(() => toast("Не получилось. Проверь правила базы"));
+  }
+  function removeBoss() {
+    if (!ready()) return;
+    if (!confirm("Убрать босса с сервера vrclicker #1?")) return;
+    O().db.ref("boss/" + BOSS_ROOM).remove()
+      .then(() => { note("Босс убран с vrclicker #1"); toast("Босс убран"); })
       .catch(() => toast("Не получилось. Проверь правила базы"));
   }
   function startBoost() {
@@ -166,7 +203,8 @@
   const btn = (id, label, col) => `<button id="${id}" style="width:100%;border:none;border-radius:10px;padding:9px;margin-top:8px;font-weight:800;background:${col || "#7c3aed"};color:#fff;cursor:pointer;">${label}</button>`;
   const sel = (id, opts) => `<select id="${id}" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-top:6px;">${opts}</select>`;
 
-  const FX_PRE = [[5, 1, "5 мин"], [10, 1, "10 мин"], [30, 1, "30 мин"], [1, 60, "1 ч"], [4, 60, "4 ч"]];
+  const FX_NAME = { lightning: "Молнии", fireworks: "Салют", boss: "Босс появился", timer: "Таймер", snow: "Снегопад", garland: "Гирлянда", santa: "Санта", aurora: "Северное сияние", confetti: "Конфетти", gifts: "Подарки", bells: "Колокольчики" };
+  const FX_PRE = [[5, 1, "5 мин"], [30, 1, "30 мин"], [1, 60, "1 ч"], [4, 60, "4 ч"]];
   const BOOST_PRE = [[5, 1, "5 мин"], [30, 1, "30 мин"], [1, 60, "1 ч"], [3, 60, "3 ч"], [24, 60, "24 ч"]];
   const HS_PRE = [[1, 60, "1 ч"], [6, 60, "6 ч"], [24, 60, "24 ч"], [72, 60, "3 дня"]];
 
@@ -183,11 +221,16 @@
         ${inp("abz-from", "от кого (по умолчанию твой ник)")}
         <textarea id="abz-text" maxlength="300" placeholder="Текст (до 300 знаков)" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-top:6px;min-height:60px;"></textarea>
         ${btn("abz-send", "Отправить всем", "#0284c7")}`)}
-      ${sect("✨ Эффект", `<div style="font-size:12px;opacity:.7;">Молнии, салют, босс появился или таймер. Видят все на любом экране.</div>
-        ${sel("abz-fx", `<option value="lightning">⚡ Молнии</option><option value="fireworks">🎆 Салют</option><option value="boss">🔥 Босс появился</option><option value="timer">⏱ Таймер с отсчётом до нуля</option>`)}
-        <div id="abz-fx-dur" style="display:none;">${durField("abz-fx-min", "Таймер: через сколько он закончится", 10, 1, MAX_TIMER, FX_PRE, "Когда таймер дойдёт до нуля, у всех сработает салют. Максимум 4 ч.")}</div>
-        ${inp("abz-fx-text", "подпись, например «Босс через 10 мин» (необязательно)")}
-        ${btn("abz-fx-go", "Запустить эффект", "#c2410c")}`)}
+      ${sect("✨ Эффект", `<div style="font-size:12px;opacity:.7;">Эффект виден всем на любом экране и идёт выбранное время. Зашедший позже тоже увидит, если он ещё идёт.</div>
+        ${sel("abz-fx", `<optgroup label="Классика"><option value="lightning">⚡ Молнии</option><option value="fireworks">🎆 Салют</option><option value="boss">🔥 Босс появился</option><option value="timer">⏱ Таймер до нуля (потом салют)</option></optgroup><optgroup label="Новый год"><option value="snow">❄ Снегопад</option><option value="garland">🎄 Новогодняя гирлянда</option><option value="santa">🛷 Санта пролетает</option><option value="aurora">🌌 Северное сияние</option><option value="confetti">🎊 Конфетти</option><option value="gifts">🎁 Дождь подарков</option><option value="bells">🔔 Звон колокольчиков</option></optgroup>`)}
+        ${durField("abz-fx-min", "Сколько показывать", 5, 1, MAX_TIMER, FX_PRE, "Для таймера — сколько минут он отсчитывает до нуля. Максимум 4 ч.")}
+        ${inp("abz-fx-text", "подпись (необязательно), например «Ивент через 10 мин»")}
+        ${btn("abz-fx-go", "Запустить эффект", "#c2410c")}
+        ${btn("abz-fx-stop", "⏹ Остановить все эффекты сейчас", "#475569")}`)}
+      ${sect("👾 Босс на сервере vrclicker #1", `<div style="font-size:12px;opacity:.7;">Босс появляется на сервере VRCL1. Заспавнить и убрать может только ты. Бой с игроками будет добавлен отдельно.</div>
+        <div id="abz-boss-st" style="font-size:13px;margin-top:6px;">Загрузка…</div>
+        ${btn("abz-boss-spawn", "Заспавнить босса (HP 1 000 000 000)", "#b91c1c")}
+        ${btn("abz-boss-remove", "Убрать босса", "#475569")}`)}
       ${sect("⚡ Буст дохода", `<div style="font-size:12px;opacity:.7;">Клики и доход в секунду умножаются у всех на выбранное время. В баланс не переносится: после срока пропадает.<br>Пример: ×2 на 1 час.</div>
         <div style="font-size:13px;font-weight:800;margin-top:8px;">Во сколько раз</div>
         ${sel("abz-boost-mult", `<option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="3">×3</option><option value="5">×5</option>`)}
@@ -218,12 +261,14 @@
     });
     win.addEventListener("input", refreshHints);
     win.addEventListener("change", e => {
-      if (e.target.id === "abz-fx") win.querySelector("#abz-fx-dur").style.display = e.target.value === "timer" ? "" : "none";
       refreshHints();
     });
     win.querySelector("#abz-close").onclick = hide;
     win.querySelector("#abz-send").onclick = () => ready() && sendText();
     win.querySelector("#abz-fx-go").onclick = () => ready() && sendFx();
+    win.querySelector("#abz-fx-stop").onclick = () => ready() && stopFx();
+    win.querySelector("#abz-boss-spawn").onclick = () => ready() && spawnBoss();
+    win.querySelector("#abz-boss-remove").onclick = () => ready() && removeBoss();
     win.querySelector("#abz-boost-go").onclick = () => ready() && startBoost();
     win.querySelector("#abz-boost-stop").onclick = () => ready() && stopBoost();
     win.querySelector("#abz-hs-go").onclick = () => ready() && giveTimedHs();
@@ -238,7 +283,7 @@
     document.body.appendChild(btnEl);
     built = true;
   }
-  function show() { win.style.display = "flex"; refreshHints(); }
+  function show() { win.style.display = "flex"; refreshHints(); watchBoss(); renderBoss(); }
   function hide() { win.style.display = "none"; }
 
   // кнопку показываем только владельцу базы

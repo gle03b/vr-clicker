@@ -547,6 +547,12 @@ function buildForest2(sc,col,dyn){
 /* ================================================================
    Руки от первого лица
    ================================================================ */
+// Зимняя арена босса (VRCL1): карта и коллизии — в boss_arena.js
+function buildWinter(sc,col,dyn){
+  const r=g.VRBossArena.build(sc,col,{lowFx:lmLevel()===0});
+  C.R=null;C.bound=r.bound;C.half=60;C.ceil=40;C.roam=0;
+  return {spawn:r.spawn,bossObj:r};
+}
 function buildNY(sc,col,dyn){
   const md=buildForest1(sc,col,dyn);
   // зимняя атмосфера: светлое небо, снег на земле, снегопад
@@ -914,6 +920,7 @@ function onLMB(x,y){
   C.pl.sw=.26;C.pl.actN=(C.pl.actN||0)+1;if(C.pl.cd>0)return;
   const fwd=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(C.pl.pitch,C.pl.yaw,0,"YXZ"));
   const eye=C.pl.pos.clone().add(new THREE.Vector3(0,1.55,0));
+  if(C.arena&&C.arena.tryHit(eye,fwd)){C.pl.cd=.3;return;}
   let hit=null,best=1e9,hitP=null;
   const canHit=(pos,reach)=>{const to=pos.clone().add(new THREE.Vector3(0,1.1,0)).sub(eye),d=to.length();if(d>reach)return -1;const dot=fwd.dot(to.clone().normalize());if(dot<.42&&d>1.6)return -1;return d;};
   for(const b of C.bots){
@@ -1305,6 +1312,7 @@ function loop(){
     }
     if(C.mp&&C.mp.tick)try{C.mp.tick(dt);}catch(e){}
   }
+  if(C.arena)C.arena.update(dt,el,C.fps.v);
   updateCamMod(el,dt);
   C.ren.render(C.sc,C.cam);
 }
@@ -1318,7 +1326,8 @@ const API={
     if(C.run)this.stop();
     const opt=typeof o==="string"?{mode:o}:(o||{});
     const key=String(opt.mode||opt.map||opt.mapId||"forest").toLowerCase();
-    C.mode=key.includes("ny")?"ny":(key.includes("2")?"forest2":"forest");
+    C.mode=key.includes("winter")?"winter":key.includes("ny")?"ny":(key.includes("2")?"forest2":"forest");
+    C.boss=opt.boss||null;C.arena=null;
     C.diff=C.mode==="forest2"?"forest2":String(opt.difficulty||opt.diff||"easy").toLowerCase();
     if(!DIFF[C.diff])C.diff="easy";
     C.rewardMult=Number(opt.rewardMult||opt.mult)||(C.mode==="forest2"?2.5:1);
@@ -1332,11 +1341,12 @@ const API={
     const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,.1,1500);sc.add(cam);
     const ren=new THREE.WebGLRenderer({antialias:settings().quality==="high",powerPreference:"high-performance",precision:settings().quality==="low"?"mediump":"highp"});ren.setSize(window.innerWidth,window.innerHeight);
     box.appendChild(ren.domElement);C.sc=sc;C.cam=cam;C.ren=ren;C.clk=new THREE.Clock();
-    const md0=C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):C.mode==="ny"?buildNY(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
+    const md0=C.mode==="winter"?buildWinter(sc,C.col,C.dyn):C.mode==="forest2"?buildForest2(sc,C.col,C.dyn):C.mode==="ny"?buildNY(sc,C.col,C.dyn):buildForest1(sc,C.col,C.dyn);
     C.pl.pos.copy(md0.spawn);C.pl.vel.set(0,0,0);C.pl.yaw=Math.PI;C.pl.pitch=0;C.pl.gnd=false;C.pl.imp={x:0,z:0};C.pl.stam=STAM_MAX;C.pl.climb=0;C.pl.lastWall=null;C.pl.wn=null;
     if(C.mpOpt&&C.mpOpt.spawnIndex){const si=C.mpOpt.spawnIndex,a=si*1.1;C.pl.pos.x+=Math.cos(a)*(2+si*.6);C.pl.pos.z+=Math.sin(a)*(2+si*.6);}
     if(g.VRSound)g.VRSound.music(C.mode==="ny"?"ny":(C.mode==="forest2"?"forest2":"forest"));
-    finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);if(lmLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
+    finalizeCols();optimizeScene(sc,cam);buildFPHands(cam);spawnBots(sc,C.mode,C.diff);
+    if(C.mode==="winter"&&C.boss&&g.VRBossArena){C.arena=g.VRBossArena.create({sc,cam,pl:C.pl,box,touch:C.touch,lowFx:lmLevel()===0,boss:C.boss,bossObj:md0.bossObj,now:C.boss.now,toast:(m,b)=>toast(m,b),sound:n=>{if(g.VRSound)g.VRSound.play(n);},sendDamage:C.boss.sendDamage,uid:C.boss.uid,name:C.boss.name,isPaused:()=>C.paused,onReturn:C.boss.onReturn});}if(lmLevel()<2)cheapenMaterials(sc);C.prCur=undefined;C.adT=0;
     C.cm=0;C.cmOpen=false;C.cmGrab=false;if(!C.cmOff)C.cmOff={x:0,y:-.05,z:.7};buildCamParts(sc);
     const D=diffOf(C.diff);
     const hud=document.createElement("div");hud.style.cssText="position:absolute;inset:0;pointer-events:none;font-family:monospace;color:#fff;z-index:10002;";
@@ -1366,6 +1376,8 @@ const API={
   resume(){setPaused(false);},
   /* ---- Мультиплеер (используется multiplayer.js) ---- */
   mpBind(h){C.mp=h||null;},
+  bossUpdate(s){if(C.arena&&s){C.arena.setBoss(s.boss);C.arena.setDamage(s.dmg);}},
+  bossResult(d){if(C.arena)C.arena.showResult(d);},
   mpAddPlayer(uid,name,fur,hat){
     if(!C.run||!C.sc||C.remotes[uid])return C.remotes[uid];
     const ch=P.char({fur:fur||0x3b82f6,hat:hat||0,hatCol:0xfacc15,lava:false});
@@ -1398,6 +1410,8 @@ const API={
     if(document.pointerLockElement)try{document.exitPointerLock();}catch(e){}
     if(C.touch)setOrientation("portrait");C.touchEl=null;C.tmove={x:0,y:0};
     if(C.mp&&C.mp.onStop)try{C.mp.onStop();}catch(e){}C.mp=null;C.remotes={};C.mpClient=false;C.mpOpt=null;
+    if(C.arena){try{C.arena.dispose();}catch(e){}C.arena=null;}
+    C.boss=null;
     if(C.ren)C.ren.dispose();if(C.boxEl&&C.boxEl.parentNode)C.boxEl.parentNode.removeChild(C.boxEl);
     C.boxEl=null;C.hud=null;C.pauseEl=null;C.fpsEl=null;C.stamEl=null;if(g.VRSound)g.VRSound.music("menu");C.sc=null;C.cam=null;C.ren=null;C.bots=[];C.col=[];C.grid=null;C.dyn=[];
     if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}

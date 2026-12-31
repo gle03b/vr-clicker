@@ -198,7 +198,7 @@
   function onAuthChanged() {
     setPill(); emit("vrauthchange", { user: !!user });
     if (!user) pulled = false;
-    if (user) { lastPushed = null; pullSave("login"); if (authEl) { authEl.remove(); authEl = null; } }
+    if (user) { lastPushed = null; pullSave("login"); if (authEl) { authEl.remove(); authEl = null; } if (g.VRBossNet && db) g.VRBossNet.start(db, user, myName()); }
     renderNetTab();
   }
   async function firstLaunchFlow() {
@@ -273,7 +273,7 @@
       room.info = info;
       if (info.persistent) room.isHost = info.host === user.uid;
       if (info.state === "playing" && !room.inGame) launchMatch();
-      if (info.state !== "playing" && room.inGame && !room.isHost) { room.inGame = false; try { FO().stop(); } catch (e) {} toast("Хост завершил матч"); }
+      if (info.state !== "playing" && room.inGame && !room.isHost && !room.inBoss) { room.inGame = false; try { FO().stop(); } catch (e) {} toast("Хост завершил матч"); }
       renderNetTab();
     });
     on(R.child("players"), "value", s => {
@@ -297,13 +297,14 @@
       if (e.by !== user.uid && e.type === "tagPlayer" && e.to !== user.uid) FO().mpToast(`${e.byName} затегал ${e.toName || "игрока"}`);
     });
     on(R.child("chat").limitToLast(40), "value", s => { if (room && room.code === code) { room.chat = s.val() || {}; renderChat(); } });
+    bossWatchFor(code);
     toast(room.isHost ? "Комната " + code + " создана. Скажи код друзьям!" : "Вы в комнате " + code, "#16a34a");
     renderNetTab();
     emit("vrroomchange", { code, isHost });
   }
   function emit(n, d) { try { g.dispatchEvent(new CustomEvent(n, { detail: d })); } catch (e) {} }
   async function leaveRoom(silent, closed) {
-    if (!room) return; const r = room; room = null;
+    if (!room) return; const r = room; room = null; bossWatchFor(null);
     r.refs.forEach(([ref, ev, fn]) => { try { ref.off(ev, fn); } catch (e) {} });
     try { if (r.inGame && FO()) { r.inGame = false; FO().mpBind(null); FO().stop(); } } catch (e) {}
     try {
@@ -315,6 +316,68 @@
   }
   async function startMatch() { if (!room || !room.isHost) return; await roomRef(room.code).child("info").update({ state: "playing", startedAt: g.firebase.database.ServerValue.TIMESTAMP }); }
   async function endMatchForAll() { if (!room || !room.isHost) return; try { await roomRef(room.code).child("info").update({ state: "lobby" }); await roomRef(room.code).child("pos").remove(); await roomRef(room.code).child("bots").remove(); } catch (e) {} }
+
+  /* ---------------- Босс-ёлка VRCL1: вход, бой, возврат ---------------- */
+  // Все, кто в комнате VRCL1 (и кто зашёл, пока босс жив), переходят на зимнюю арену.
+  let bossSub = null;
+  function bossWatchFor(code) {
+    if (bossSub) { try { bossSub(); } catch (e) {} bossSub = null; }
+    if (code !== "VRCL1" || !g.VRBossNet) return;
+    bossSub = g.VRBossNet.subscribe(s => bossOnState(code, s));
+  }
+  function bossOnState(code, s) {
+    if (!room || room.code !== code || !g.VRBossArena) return;
+    const F = FO(); if (!F) return;
+    if (s.alive && !room.inBoss) { launchBoss(s); return; }
+    if (!room.inBoss) return;
+    if (!s.alive && !s.dead) { endBoss(); return; }        // босса убрали
+    try { F.bossUpdate(s); } catch (e) {}
+    if (s.dead && !room.bossEnding) {
+      room.bossEnding = true;
+      const pz = g.VRBossCore.prizeFor(user.uid, s.dmg);
+      try { F.bossResult({ griss: pz.griss, place: pz.place }); } catch (e) {}
+    }
+  }
+  function launchBoss(s) {
+    const F = FO(); if (!F || !room || !user) return;
+    room.inBoss = true; room.bossEnding = false;
+    const bossT = s.boss.t, maxHp = s.boss.maxHp, code = room.code, idx = room.idx;
+    const R = roomRef(code), posRef = R.child("pos/" + user.uid);
+    g.VRBossArena.fade(true, 700, () => {
+      if (!room || !room.inBoss) return;
+      // снимаем обработчик матча, чтобы его выход не завершил матч для всей комнаты
+      try { F.mpBind(null); } catch (e) {}
+      try { if (F.active) F.stop(); } catch (e) {}
+      room.inGame = true;
+      let accP = 0;
+      F.start({ mode: "winter", withBots: false, mp: { client: true, spawnIndex: idx },
+        boss: { t: bossT, maxHp, uid: user.uid, name: myName(), now: () => g.VRBossNet.now(),
+          sendDamage: d => g.VRBossNet.sendDamage(d), onReturn: () => endBoss() } });
+      // отдельный обработчик: при выходе из боя не завершаем матч для всех и не трогаем бота-хоста
+      F.mpBind({
+        tick(dt) { accP += dt; if (accP >= 0.1) { accP = 0; posRef.set(F.mpSelf()); } },
+        onTagPlayer(uid, name) { R.child("events").push({ type: "tagPlayer", by: user.uid, byName: myName(), to: uid, toName: name, t: g.firebase.database.ServerValue.TIMESTAMP }); },
+        onStop() { try { posRef.remove(); } catch (e) {} }
+      });
+      for (const uid in room.players) if (uid !== user.uid) F.mpAddPlayer(uid, room.players[uid].name, FURS[(room.players[uid].idx || 0) % FURS.length], (room.players[uid].idx || 0) % 5);
+      F.bossUpdate(s);
+      g.VRBossArena.fade(false, 900);
+      setTimeout(() => { try { F.mpToast("Босс-ёлка! Бей тагом (ЛКМ). Сила тага — клавиша E"); } catch (e) {} }, 900);
+    });
+  }
+  // Возврат: в прежний матч комнаты (если он идёт), иначе в обычную игру
+  function endBoss() {
+    if (!room || !room.inBoss) return;
+    const F = FO();
+    room.inBoss = false;
+    g.VRBossArena.fade(true, 600, () => {
+      try { if (F && F.active) F.stop(); } catch (e) {}
+      if (!room) return;
+      room.inGame = false; room.bossEnding = false;
+      if (room.info && room.info.state === "playing") launchMatch();
+      g.VRBossArena.fade(false, 800);
+    });
+  }
 
   function launchMatch() {
     const F = FO(); if (!F || !room || !room.info) return;
