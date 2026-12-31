@@ -13,9 +13,13 @@
   const O = () => g.VROnline;
   const ready = () => O() && O().db && O().user;
 
+  // версия игры для вкладки «Активность игроков» (обновлять вместе с version.json)
+  const CLIENT_VER = "1.2";
+  const N = v => { v = Number(v); return isFinite(v) && v > 0 ? Math.floor(v) : 0; };
   function snapshot() {
     const s = g.gameState || {};
     const money = Math.max(0, Number(s.money) || 0);
+    const ups = Object.values(s.upgradeLevels || {}).reduce((a, b) => a + N(b), 0);
     return {
       name: O().myName(),
       money, moneyStr: fmt(money),
@@ -23,15 +27,27 @@
       best: (s.ny && s.ny.best) || 0,
       ach: s.ach ? Object.keys(s.ach).length : 0,
       griss: s.griss || 0,
-      hs: (s.ownedHeadsets || []).length
+      hs: (s.ownedHeadsets || []).length,
+      v: CLIENT_VER,
+      ups: ups,
+      clk: N(s.stats && s.stats.clicks),
+      reb: N(s.rebirth),
+      cos: (s.ownedCosmetics || []).length
     };
   }
+  // последняя успешная запись. Строку пишем при изменении и раз в 2 мин даже без изменений,
+  // чтобы по полю t было видно, что игрок в сети и запись доходит.
+  let lastOkAt = 0;
   function push(force) {
     if (!ready()) return;
     const d = snapshot(); const key = JSON.stringify(d);
-    if (!force && key === lastSent) return;
+    const idle = Date.now() - lastOkAt > 120000;
+    if (!force && !idle && key === lastSent) return;
     lastSent = key; d.t = g.firebase.database.ServerValue.TIMESTAMP;
-    O().db.ref("leaderboard/" + O().user.uid).set(d).catch(() => {});
+    O().db.ref("leaderboard/" + O().user.uid).set(d).then(
+      () => { lastOkAt = Date.now(); },
+      err => { lastSent = ""; console.warn("Таблица лидеров: запись не прошла", err && err.message); }   // повторим при следующей отправке
+    );
   }
   /* ---- Учёт законных доходов и жалобы ----
      VRExplain(n) вызывают игровые источники: клики, пассивный доход, теги, боссы, квесты, ачивки, бонус, админские выдачи.
