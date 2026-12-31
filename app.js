@@ -223,6 +223,16 @@
 
   window.VRShop = { HEADSETS, UPGRADES, COSMETICS, getStats: () => getStats(), renderTab: () => renderTab() };
 
+  // Убывающий доход: после DR_START уровня каждый следующий уровень улучшения даёт половину эффекта
+  const DR_START = 12, DR_RATE = 0.5;
+  const effLevel = (l) => (l <= DR_START ? l : DR_START + (l - DR_START) * DR_RATE);
+  // Цена растёт быстрее после UP_START уровня: +10% к цене за каждый уровень сверх порога
+  const UP_START = 10, UP_EXTRA = 0.1;
+  const upPrice = (u, lvl) => u.basePrice * Math.pow(u.mult, lvl) * (1 + UP_EXTRA * Math.max(0, lvl - UP_START));
+  window.VRUpgradeRules = { effLevel, upPrice, DR_START, UP_START };
+  // Буст дохода от админ-абьюза (1 если буста нет)
+  const boostMul = () => (typeof window.VRBoost === "function" ? window.VRBoost() : 1);
+
   function getStats() {
     const s = window.gameState;
     const h = HEADSETS[s.equippedHeadset] || HEADSETS[0];
@@ -233,7 +243,7 @@
       cpc = bc * h.gmult; cps = bs * h.gmult;
     }
     UPGRADES.forEach((u) => {
-      const lvl = s.upgradeLevels[u.id] || 0;
+      const lvl = effLevel(s.upgradeLevels[u.id] || 0);
       cpc += u.cpcAdd * lvl;
       cps += u.cpsAdd * lvl;
     });
@@ -313,7 +323,7 @@
     } else if (activeTab === "upgrades") {
       box.innerHTML = UPGRADES.map((u) => {
         const lvl = s.upgradeLevels[u.id] || 0;
-        const price = u.basePrice * Math.pow(u.mult, lvl);
+        const price = upPrice(u, lvl);
         return `<div class="item-card">
           <div class="item-info"><h4>${u.name} (Ур. ${lvl})</h4><p>${u.desc}</p></div>
           <button class="buy-btn ${s.money >= price ? "can" : "cant"}" data-act="buy-up" data-id="${u.id}" data-price="${price}">$${formatNumber(price)}</button>
@@ -456,7 +466,7 @@
         const id = actEl.getAttribute("data-id");
         const u = UPGRADES.find((x) => x.id === id);
         const lvl = s.upgradeLevels[id] || 0;
-        const pr = u.basePrice * Math.pow(u.mult, lvl);
+        const pr = upPrice(u, lvl);
         if (s.money >= pr) {
           if (window.VRSound) window.VRSound.play("buy");
           s.money -= pr;
@@ -568,8 +578,9 @@
       clickTimes.push(now);
       if (window.VRSound) window.VRSound.play("click");
       const { cpc } = getStats();
-      window.gameState.money += cpc;
-      (window.VRExplain && window.VRExplain(cpc));
+      const gc = cpc * boostMul();
+      window.gameState.money += gc;
+      (window.VRExplain && window.VRExplain(gc));
       updateUI();
       saveGame();
     });
@@ -589,6 +600,7 @@
       const { cpc, cps } = getStats();
       let gain = cps;
       if (window.gameState.autoClicker) gain += cpc * 4;
+      gain *= boostMul();
       if (gain > 0) {
         window.gameState.money += gain;
         (window.VRExplain && window.VRExplain(gain));

@@ -48,6 +48,21 @@
     const n = Math.floor(Number(c.amt));
     const okNum = Number.isFinite(n) && n > 0;
     const idx = n; // для шлемов: номер в списке игры
+    if (a === "timedHs") {
+      // временная лимитка: выдаётся на N часов и потом пропадает. Если шлем уже есть навсегда — не трогаем.
+      const hi = Math.floor(Number(c.amt));
+      const hrs = Math.min(72, Math.max(1, Math.floor(Number(c.hours)) || 24));
+      if (!(Number.isInteger(hi) && hi >= 0 && hi < HEADS().length)) return;
+      s.ownedHeadsets = s.ownedHeadsets || [];
+      s.timedHs = s.timedHs || {};
+      if (s.ownedHeadsets.includes(hi)) return;
+      s.ownedHeadsets.push(hi);
+      s.timedHs[hi] = { until: Date.now() + hrs * 3600000, name: String(c.name || "").slice(0, 60) };
+      try { g.saveGame && g.saveGame(); } catch (e) {}
+      try { g.updateUI && g.updateUI(); } catch (e) {}
+      toast("🎁 Временный шлем на " + hrs + " ч: " + (HEADS()[hi] && HEADS()[hi].name || ""));
+      return;
+    }
     const validHead = Number.isInteger(idx) && idx >= 0 && idx < HEADS().length;
     if (a === "moneyAdd" && okNum) { s.money = (Number(s.money) || 0) + n; (window.VRExplain && window.VRExplain(n)); }
     else if (a === "moneyTake" && okNum) s.money = Math.max(0, (Number(s.money) || 0) - n);

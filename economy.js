@@ -230,8 +230,10 @@
     Promise.all([db.ref("prizes/" + u.uid).once("value"), g.VRBoard && g.VRBoard.isDev ? g.VRBoard.isDev(u.uid) : false]).then(([snap, dev]) => {
       const p = snap.val(); const s = S(); if (!p || dev) return;
       // в базе: строка "griss" = лидер по грисси (GRISS VR), строка "ded" = места 2–10 (Дед Мороз Ultra VR), true = старый приз (Champion Snow)
-      const want = typeof p === "string" ? p : "champion";
-      const key = want === "champion" ? "prizeGot" : "prizeGot_" + want;
+      // объект {kind, season} = приз сезона (kind: "griss" или "champion"); ключ выдачи отдельный для каждого сезона
+      const isSeason = p && typeof p === "object" && p.season;
+      const want = typeof p === "string" ? p : (p && typeof p === "object" && p.kind) ? p.kind : "champion";
+      const key = isSeason ? "prizeGot_s_" + p.season + "_" + want : (want === "champion" ? "prizeGot" : "prizeGot_" + want);
       if (s[key]) return;
       const idx = want === "ded"
         ? g.VRShop.HEADSETS.findIndex(h => h.name === "Ded Moroz Ultra VR")
@@ -241,7 +243,7 @@
       s[key] = true; save(); refresh();
       sound("ach");
       const name = g.VRShop.HEADSETS[idx].name;
-      const why = want === "griss" ? "Лидер по грисси" : want === "ded" ? "Места 2–10 по грисси" : "Топ-" + (p.place || 10) + " по грисси";
+      const why = isSeason ? ("Место в сезоне " + p.season + " (" + (want === "griss" ? "1 место" : "топ-10") + ")") : want === "griss" ? "Лидер по грисси" : want === "ded" ? "Места 2–10 по грисси" : "Топ-" + (p.place || 10) + " по грисси";
       showModal("🏆 Приз ивента", `<div style="font-size:15px;">${why}</div>
         <div style="font-size:18px;font-weight:900;color:#7c3aed;margin:10px 0;">${name}</div>
         <div style="font-size:12px;color:#64748b;">Шлем в магазине.</div>`);

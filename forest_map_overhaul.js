@@ -875,7 +875,8 @@ function giveMoney(amount){
   if(nyOnly()){nyTagGriss();}
   else{
     if(typeof st.money!=="number"||!isFinite(st.money))st.money=0;
-    st.money+=amount;(window.VRExplain && window.VRExplain(amount));nyTagGriss();
+    const bm=typeof window.VRBoost==="function"?window.VRBoost():1;const ga=amount*bm;
+    st.money+=ga;(window.VRExplain && window.VRExplain(ga));nyTagGriss();
   }
   if(typeof g.updateUI==="function")try{g.updateUI();}catch(e){}
   if(typeof g.saveGame==="function")try{g.saveGame();}catch(e){}

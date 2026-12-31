@@ -100,12 +100,14 @@
     cache[c] = rows; cacheT[c] = Date.now(); cachePin[c] = pinned; return rows;
   }
 
+  // название текущего сезона (месяц): таблица обнуляется при закрытии сезона
+  function seasonName() { const m = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"]; const d = new Date(); return m[d.getMonth()] + " " + d.getFullYear(); }
   function render(box) {
     box = box || document.getElementById("tab-content"); if (!box) return;
     const me = ready() ? O().user.uid : null;
     const head = `<div style="text-align:center;padding:8px 6px 10px;">
         <div style="font-size:22px;font-weight:900;">📊 Таблица лидеров</div>
-        <div style="font-size:12px;color:#64748b;">Топ-50 игроков • обновляется каждые ~30 сек</div>
+        <div style="font-size:12px;color:#64748b;">Топ-50 игроков • обновляется каждые ~30 сек • сезон: ${seasonName()}</div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px;">${CATS.map(c => `<button data-lb="${c.id}" style="border:1px solid ${c.id === cat ? "#0284c7" : "#e2e8f0"};background:${c.id === cat ? "#0284c7" : "#fff"};color:${c.id === cat ? "#fff" : "#475569"};border-radius:10px;padding:7px 2px;font-weight:800;font-size:11px;cursor:pointer;">${c.icon} ${c.t}</button>`).join("")}</div>`;
     if (!O() || !O().configured) { box.innerHTML = head + `<div style="text-align:center;padding:20px;color:#64748b;font-size:13px;">Онлайн не настроен.</div>`; return; }
