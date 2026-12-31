@@ -51,16 +51,19 @@
     if (a === "timedHs") {
       // временная лимитка: выдаётся на N часов и потом пропадает. Если шлем уже есть навсегда — не трогаем.
       const hi = Math.floor(Number(c.amt));
-      const hrs = Math.min(72, Math.max(1, Math.floor(Number(c.hours)) || 24));
+      // длительность в минутах (новое поле minutes) или в часах (старое поле hours); до 72 ч
+      const mins = Number(c.minutes) > 0 ? Math.floor(Number(c.minutes)) : (Number(c.hours) > 0 ? Math.floor(Number(c.hours) * 60) : 1440);
+      const lim = Math.min(72 * 60, Math.max(1, mins));
+      const hrs = lim / 60;
       if (!(Number.isInteger(hi) && hi >= 0 && hi < HEADS().length)) return;
       s.ownedHeadsets = s.ownedHeadsets || [];
       s.timedHs = s.timedHs || {};
       if (s.ownedHeadsets.includes(hi)) return;
       s.ownedHeadsets.push(hi);
-      s.timedHs[hi] = { until: Date.now() + hrs * 3600000, name: String(c.name || "").slice(0, 60) };
+      s.timedHs[hi] = { until: Date.now() + lim * 60000, name: String(c.name || "").slice(0, 60) };
       try { g.saveGame && g.saveGame(); } catch (e) {}
       try { g.updateUI && g.updateUI(); } catch (e) {}
-      toast("🎁 Временный шлем на " + hrs + " ч: " + (HEADS()[hi] && HEADS()[hi].name || ""));
+      toast("🎁 Временный шлем на " + (lim >= 60 ? (Math.floor(lim / 60) + " ч" + (lim % 60 ? " " + lim % 60 + " мин" : "")) : lim + " мин") + ": " + (HEADS()[hi] && HEADS()[hi].name || ""));
       return;
     }
     const validHead = Number.isInteger(idx) && idx >= 0 && idx < HEADS().length;
@@ -122,7 +125,12 @@
     if (!selected) return toast("Сначала выбери игрока");
     if (on && !confirm("Забанить " + selected.name + "?")) return;
     const ref = O().db.ref("bans/" + selected.uid);
-    try { on ? await ref.set({ by: me, t: TS() }) : await ref.remove(); selected.banned = on; toast(on ? "Забанен" : "Разбанен"); render(); }
+    try {
+      on ? await ref.set({ by: me, t: TS() }) : await ref.remove();
+      // при бане сразу убираем онлайн-запись: сама она у забаненного не удалится
+      if (on) await O().db.ref("online/" + selected.uid).remove().catch(() => {});
+      selected.banned = on; toast(on ? "Забанен" : "Разбанен"); render();
+    }
     catch (e) { toast("Не получилось. Проверь правила базы"); }
   }
   async function setFlag(on, reason) {

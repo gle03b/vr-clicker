@@ -56,6 +56,10 @@
       val(db.ref("bans").once("value")).catch(() => null),
       val(db.ref("flags").once("value")).catch(() => null)
     ]);
+    // забаненные не могут быть онлайн: убираем записи, которые остались от сессий до бана
+    const stale = Object.keys(on).filter(uid => bans && bans[uid]);
+    await Promise.all(stale.map(uid => db.ref("online/" + uid).remove().catch(() => {})));
+    stale.forEach(uid => { delete on[uid]; });
     const now = Date.now();
     const uids = new Set([...Object.keys(lb), ...Object.keys(on), ...Object.keys(bans || {}), ...Object.keys(fl || {})]);
     const rows = [];
@@ -68,12 +72,12 @@
         money: N(v.money), griss: N(v.griss), tags: N(v.tags), best: N(v.best), ach: N(v.ach), hs: N(v.hs),
         ups: v.ups, clk: v.clk, reb: v.reb, cos: v.cos,
         ver: v.v || "", t: N(v.t),
-        online: !!on[uid], banned: !!(bans && bans[uid]), flagged: !!f, flagReason: f ? String(f.reason || "") : ""
+        online: !!on[uid] && !(bans && bans[uid]), banned: !!(bans && bans[uid]), flagged: !!f, flagReason: f ? String(f.reason || "") : ""
       };
       p.st = status(p, now);
       rows.push(p);
     });
-    return { rows, at: now, banDenied: !bans };
+    return { rows, at: now, banDenied: !bans, cleaned: stale.length };
   }
 
   function visible() {
@@ -116,6 +120,7 @@
         <span class="act-chip">$ всего: <b>${fmt(cnt.money)}</b></span>
         <span class="act-chip">🎩 гриссов всего: <b>${fmt(cnt.griss)}</b></span>
       </div>
+      ${data.cleaned ? `<div style="font-size:12px;color:#86efac;margin-bottom:6px;">Убрано из онлайна забаненных: ${data.cleaned}</div>` : ""}
       ${data.banDenied ? `<div style="font-size:12px;color:#fca5a5;margin-bottom:6px;">Список банов не читается: проверь правила базы (bans → .read для владельца).</div>` : ""}
       <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Строка «⚠ не пишет» = игрок онлайн, а его запись в таблице старше 10 мин: значит запись не проходит (правила или старая версия игры). «—» = поле ещё не записывалось новой версией.</div>`;
     const sel = (id, opts, cur) => `<select id="${id}" style="border-radius:8px;border:none;padding:7px;">${opts.map(o => `<option value="${o[0]}" ${o[0] === cur ? "selected" : ""}>${o[1]}</option>`).join("")}</select>`;

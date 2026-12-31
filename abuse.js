@@ -8,7 +8,7 @@
   "use strict";
 
   const LOADED_AT = Date.now();
-  const MAX_MULT = 5, MAX_BOOST_MIN = 240, MAX_TIMER_MIN = 60;
+  const MAX_MULT = 5, MAX_BOOST_MIN = 1440, MAX_TIMER_MIN = 240;
   let boost = { mult: 1, endAt: 0 };
   const seen = new Set();
   let rootEl = null, msgsEl = null, timerEl = null, boostEl = null, fxStarted = false;

@@ -1,6 +1,7 @@
 /* ==== ОКНО «АДМИН АБЬЮЗ» (только владелец базы) ====
    Кнопка появляется только у разработчика. Всё пишется в базу, а игроки получают это через abuse.js.
-   Разделы: текст всем, эффекты, буст дохода, временные лимитки онлайн-игрокам, закрытие сезона. */
+   Разделы: текст всем, эффекты, буст дохода, временные лимитки онлайн-игрокам, закрытие сезона.
+   Длительности: число + выбор «минут» или «часов», быстрые кнопки и подсказка, до какого времени будет действовать. */
 (function (g) {
   "use strict";
 
@@ -8,11 +9,13 @@
   const O = () => g.VROnline;
   const TS = () => g.firebase.database.ServerValue.TIMESTAMP;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+
+  // лимиты (в минутах): буст до 24 ч, таймер до 4 ч, лимитка до 72 ч
+  const MAX_BOOST = 1440, MAX_TIMER = 240, MAX_HS = 4320;
 
   function toast(msg) {
     const t = document.createElement("div");
-    t.style.cssText = "position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:14000;background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);";
+    t.style.cssText = "position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:14000;background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:90vw;text-align:center;";
     t.textContent = msg;
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 2600);
@@ -28,6 +31,51 @@
   function seasonId(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
   function eventRunning() { return !!(g.VREcon && g.VREcon.eventActive && g.VREcon.eventActive()); }
 
+  /* ---------- длительность ---------- */
+  // «1 ч 30 мин» из числа минут
+  function fmtDur(m) {
+    const h = Math.floor(m / 60), mm = m % 60;
+    if (!h) return mm + " мин";
+    return h + " ч" + (mm ? " " + mm + " мин" : "");
+  }
+  // читает поле «число + единица». Возвращает { ok, min, msg }
+  function durMin(id) {
+    const el = win.querySelector("#" + id), u = win.querySelector("#" + id + "-u");
+    const max = Number(el.getAttribute("data-max")) || 1440;
+    const raw = Math.floor(Number(String(el.value).replace(",", ".")) * Number(u.value));
+    if (!isFinite(raw) || raw < 1) return { ok: false, msg: "Введи число больше нуля" };
+    if (raw > max) return { ok: false, msg: "Максимум " + fmtDur(max) };
+    return { ok: true, min: raw, msg: "" };
+  }
+  // подсказка под полем: сколько будет действовать и до какого времени
+  function updHint(id) {
+    const hint = win && win.querySelector("#" + id + "-hint"); if (!hint) return;
+    const d = durMin(id);
+    if (!d.ok) { hint.style.color = "#fca5a5"; hint.textContent = d.msg; return; }
+    const end = new Date(Date.now() + d.min * 60000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    hint.style.color = "#c4b5fd";
+    hint.textContent = "Будет действовать " + fmtDur(d.min) + ", до " + end + " (по времени этого компьютера)";
+  }
+  function refreshHints() { ["abz-fx-min", "abz-boost-min", "abz-hs-min"].forEach(updHint); }
+
+  // поле «число + минут/часов», быстрые кнопки ставят и число, и единицу
+  function durField(id, label, def, unit, max, presets, help) {
+    const pr = presets.map(p => `<button type="button" data-pre="${id}" data-v="${p[0]}" data-u="${p[1]}" style="border:none;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;background:#1e293b;color:#fff;cursor:pointer;">${p[2]}</button>`).join("");
+    return `<div style="margin-top:10px;">
+      <div style="font-size:13px;font-weight:800;">${label}</div>
+      ${help ? `<div style="font-size:11px;opacity:.6;margin-top:2px;">${help}</div>` : ""}
+      <div style="display:flex;gap:6px;margin-top:5px;">
+        <input id="${id}" type="number" min="1" value="${def}" data-max="${max}" style="flex:1;min-width:0;border-radius:8px;border:none;padding:8px;">
+        <select id="${id}-u" style="border-radius:8px;border:none;padding:8px;">
+          <option value="1" ${unit === 1 ? "selected" : ""}>минут</option>
+          <option value="60" ${unit === 60 ? "selected" : ""}>часов</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">${pr}</div>
+      <div id="${id}-hint" style="font-size:12px;color:#c4b5fd;margin-top:4px;"></div>
+    </div>`;
+  }
+
   /* ---------- действия ---------- */
   function sendText() {
     const text = win.querySelector("#abz-text").value.trim().slice(0, 300);
@@ -39,20 +87,23 @@
   }
   function sendFx() {
     const type = win.querySelector("#abz-fx").value;
-    const minutes = Math.min(60, Math.max(1, Math.floor(Number(win.querySelector("#abz-fx-min").value)) || 10));
     const text = win.querySelector("#abz-fx-text").value.trim().slice(0, 200);
-    const from = myName();
-    const row = { type, text, from, by: O().user.uid, t: TS() };
-    if (type === "timer") row.minutes = minutes;
+    const row = { type, text, from: myName(), by: O().user.uid, t: TS() };
+    if (type === "timer") {
+      const d = durMin("abz-fx-min");
+      if (!d.ok) return toast(d.msg);
+      row.minutes = d.min;
+    }
     O().db.ref("abuse/fx").push(row)
-      .then(() => { note("Эффект «" + type + (type === "timer" ? " " + minutes + " мин" : "") + "»"); toast("Эффект запущен"); })
+      .then(() => { note("Эффект «" + type + (type === "timer" ? ", таймер " + fmtDur(row.minutes) : "") + "»"); toast("Эффект запущен"); })
       .catch(() => toast("Не получилось. Проверь правила базы"));
   }
   function startBoost() {
-    const mult = Number(win.querySelector("#abz-boost-mult").value) || 1.5;
-    const minutes = Math.min(240, Math.max(1, Math.floor(Number(win.querySelector("#abz-boost-min").value)) || 5));
-    O().db.ref("abuse/boost").set({ mult, minutes, by: O().user.uid, t: TS() })
-      .then(() => { note("Буст ×" + mult + " на " + minutes + " мин"); toast("Буст запущен"); })
+    const mult = Number(win.querySelector("#abz-boost-mult").value) || 2;
+    const d = durMin("abz-boost-min");
+    if (!d.ok) return toast(d.msg);
+    O().db.ref("abuse/boost").set({ mult, minutes: d.min, by: O().user.uid, t: TS() })
+      .then(() => { note("Буст ×" + mult + " на " + fmtDur(d.min)); toast("Буст запущен на " + fmtDur(d.min)); })
       .catch(() => toast("Не получилось. Проверь правила базы"));
   }
   function stopBoost() {
@@ -62,18 +113,19 @@
   }
   async function giveTimedHs() {
     const idx = Number(win.querySelector("#abz-hs").value);
-    const hours = Math.min(72, Math.max(1, Math.floor(Number(win.querySelector("#abz-hs-h").value)) || 24));
     const H = g.VRShop && g.VRShop.HEADSETS || [];
     const name = H[idx] ? H[idx].name : "";
     if (!H[idx]) return toast("Выбери шлем");
-    if (!confirm("Выдать «" + name + "» на " + hours + " ч всем, кто сейчас онлайн?")) return;
+    const d = durMin("abz-hs-min");
+    if (!d.ok) return toast(d.msg);
+    if (!confirm("Выдать «" + name + "» на " + fmtDur(d.min) + " всем, кто сейчас онлайн?")) return;
     try {
       const snap = await O().db.ref("online").once("value");
       const uids = []; snap.forEach(c => { uids.push(c.key); });
       for (const uid of uids) {
-        await O().db.ref("admin_cmd/" + uid).push({ act: "timedHs", amt: idx, hours, name, by: O().user.uid, t: TS() });
+        await O().db.ref("admin_cmd/" + uid).push({ act: "timedHs", amt: idx, minutes: d.min, name, by: O().user.uid, t: TS() });
       }
-      note("Лимитка «" + name + "» на " + hours + " ч → онлайн: " + uids.length);
+      note("Лимитка «" + name + "» на " + fmtDur(d.min) + " → онлайн: " + uids.length);
       toast("Выдано онлайн-игрокам: " + uids.length);
     } catch (e) { toast("Не получилось. Проверь правила базы"); }
   }
@@ -102,7 +154,7 @@
       for (const k of keys) await db.ref("leaderboard/" + k).remove();
       note("Сезон " + id + " закрыт: призы " + rows.length + ", таблица очищена");
       toast("Сезон " + id + " закрыт");
-    } catch (e) { toast("Ошибка сезона: " + (e && e.message || "см. правила")); }
+    } catch (e) { toast("Ошибка сезона: " + ((e && e.message) || "см. правила")); }
   }
 
   /* ---------- окно ---------- */
@@ -111,8 +163,12 @@
       <div style="font-weight:900;font-size:15px;margin-bottom:6px;">${title}</div>${body}</div>`;
   }
   const inp = (id, ph, extra) => `<input id="${id}" placeholder="${ph}" ${extra || ""} style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-top:6px;">`;
-  const btn = (id, label, col) => `<button id="${id}" style="width:100%;border:none;border-radius:10px;padding:9px;margin-top:6px;font-weight:800;background:${col || "#7c3aed"};color:#fff;cursor:pointer;">${label}</button>`;
+  const btn = (id, label, col) => `<button id="${id}" style="width:100%;border:none;border-radius:10px;padding:9px;margin-top:8px;font-weight:800;background:${col || "#7c3aed"};color:#fff;cursor:pointer;">${label}</button>`;
   const sel = (id, opts) => `<select id="${id}" style="width:100%;box-sizing:border-box;border-radius:8px;border:none;padding:8px;margin-top:6px;">${opts}</select>`;
+
+  const FX_PRE = [[5, 1, "5 мин"], [10, 1, "10 мин"], [30, 1, "30 мин"], [1, 60, "1 ч"], [4, 60, "4 ч"]];
+  const BOOST_PRE = [[5, 1, "5 мин"], [30, 1, "30 мин"], [1, 60, "1 ч"], [3, 60, "3 ч"], [24, 60, "24 ч"]];
+  const HS_PRE = [[1, 60, "1 ч"], [6, 60, "6 ч"], [24, 60, "24 ч"], [72, 60, "3 дня"]];
 
   function build() {
     if (win) return;
@@ -129,19 +185,20 @@
         ${btn("abz-send", "Отправить всем", "#0284c7")}`)}
       ${sect("✨ Эффект", `<div style="font-size:12px;opacity:.7;">Молнии, салют, босс появился или таймер. Видят все на любом экране.</div>
         ${sel("abz-fx", `<option value="lightning">⚡ Молнии</option><option value="fireworks">🎆 Салют</option><option value="boss">🔥 Босс появился</option><option value="timer">⏱ Таймер с отсчётом до нуля</option>`)}
-        ${inp("abz-fx-min", "минуты для таймера (1–60)", 'type="number" value="10" min="1" max="60"')}
-        ${inp("abz-fx-text", "подпись (необязательно)")}
+        <div id="abz-fx-dur" style="display:none;">${durField("abz-fx-min", "Таймер: через сколько он закончится", 10, 1, MAX_TIMER, FX_PRE, "Когда таймер дойдёт до нуля, у всех сработает салют. Максимум 4 ч.")}</div>
+        ${inp("abz-fx-text", "подпись, например «Босс через 10 мин» (необязательно)")}
         ${btn("abz-fx-go", "Запустить эффект", "#c2410c")}`)}
-      ${sect("⚡ Буст дохода", `<div style="font-size:12px;opacity:.7;">Усиливает клики и доход в секунду у всех. В баланс не переносится: после конца срока пропадает.</div>
-        ${sel("abz-boost-mult", `<option value="1.5">×1.5</option><option value="2">×2</option><option value="3">×3</option><option value="5">×5</option>`)}
-        ${inp("abz-boost-min", "минуты (1–240)", 'type="number" value="5" min="1" max="240"')}
+      ${sect("⚡ Буст дохода", `<div style="font-size:12px;opacity:.7;">Клики и доход в секунду умножаются у всех на выбранное время. В баланс не переносится: после срока пропадает.<br>Пример: ×2 на 1 час.</div>
+        <div style="font-size:13px;font-weight:800;margin-top:8px;">Во сколько раз</div>
+        ${sel("abz-boost-mult", `<option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="3">×3</option><option value="5">×5</option>`)}
+        ${durField("abz-boost-min", "Сколько действует", 5, 1, MAX_BOOST, BOOST_PRE, "Максимум 24 ч.")}
         ${btn("abz-boost-go", "Запустить буст", "#7c3aed")}
-        ${btn("abz-boost-stop", "Остановить буст", "#475569")}`)}
-      ${sect("🎁 Временная лимитка онлайн", `<div style="font-size:12px;opacity:.7;">Выдаётся только тем, кто онлайн сейчас. Через срок шлем пропадает.</div>
+        ${btn("abz-boost-stop", "Остановить буст сейчас", "#475569")}`)}
+      ${sect("🎁 Временная лимитка онлайн", `<div style="font-size:12px;opacity:.7;">Выдаётся только тем, кто онлайн сейчас. Через срок шлем пропадает. Купить или продать его нельзя.</div>
         ${sel("abz-hs", hsOpts)}
-        ${inp("abz-hs-h", "часов (1–72)", 'type="number" value="24" min="1" max="72"')}
+        ${durField("abz-hs-min", "Сколько действует шлем", 24, 60, MAX_HS, HS_PRE, "Максимум 72 ч (3 дня).")}
         ${btn("abz-hs-go", "Выдать онлайн-игрокам", "#15803d")}`)}
-      ${sect("🏁 Сезон", `<div style="font-size:12px;opacity:.7;">Таблица обнулится, призы: 1 место — GRISS VR, 2–10 — Champion Snow VR. Прошлые неполученные призы сгорят. <b style=\"color:#fcd34d;\">Не закрывай до 8 января: ивент идёт по таблице грисси.</b></div>
+      ${sect("🏁 Сезон", `<div style="font-size:12px;opacity:.7;">Таблица обнулится, призы: 1 место — GRISS VR, 2–10 — Champion Snow VR. Прошлые неполученные призы сгорят. <b style="color:#fcd34d;">Не закрывай до 8 января: ивент идёт по таблице грисси.</b></div>
         ${inp("abz-season", "сезон (например 2027-01)", `value="${seasonId(new Date())}"`)}
         ${btn("abz-season-go", "Закрыть сезон и выдать призы", "#b91c1c")}`)}
       <div style="font-weight:900;font-size:14px;margin:6px 0;">Журнал (этой сессии)</div>
@@ -149,7 +206,21 @@
     </div>`;
     document.body.appendChild(win);
     win.querySelector("#abz-from").value = myName();
-    win.addEventListener("click", e => { if (e.target === win) hide(); });
+    win.addEventListener("click", e => {
+      if (e.target === win) return hide();
+      const pre = e.target.closest && e.target.closest("[data-pre]");
+      if (pre) {
+        const id = pre.getAttribute("data-pre");
+        win.querySelector("#" + id).value = pre.getAttribute("data-v");
+        win.querySelector("#" + id + "-u").value = pre.getAttribute("data-u");
+        updHint(id);
+      }
+    });
+    win.addEventListener("input", refreshHints);
+    win.addEventListener("change", e => {
+      if (e.target.id === "abz-fx") win.querySelector("#abz-fx-dur").style.display = e.target.value === "timer" ? "" : "none";
+      refreshHints();
+    });
     win.querySelector("#abz-close").onclick = hide;
     win.querySelector("#abz-send").onclick = () => ready() && sendText();
     win.querySelector("#abz-fx-go").onclick = () => ready() && sendFx();
@@ -157,6 +228,7 @@
     win.querySelector("#abz-boost-stop").onclick = () => ready() && stopBoost();
     win.querySelector("#abz-hs-go").onclick = () => ready() && giveTimedHs();
     win.querySelector("#abz-season-go").onclick = () => ready() && closeSeason();
+    refreshHints();
 
     const btnEl = document.createElement("button");
     btnEl.id = "abz-open";
@@ -166,7 +238,7 @@
     document.body.appendChild(btnEl);
     built = true;
   }
-  function show() { win.style.display = "flex"; }
+  function show() { win.style.display = "flex"; refreshHints(); }
   function hide() { win.style.display = "none"; }
 
   // кнопку показываем только владельцу базы
@@ -176,5 +248,5 @@
     setTimeout(poll, 2000);
   }
   setTimeout(poll, 2000);
-  g.VRAbuseAdmin = { open: () => { if (built) show(); } };
+  g.VRAbuseAdmin = { open: () => { if (built) show(); }, _dur: durMin, _fmt: fmtDur };
 })(window);
