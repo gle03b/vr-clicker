@@ -34,28 +34,11 @@
       new THREE.MeshLambertMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
     rim.position.y = 2.5; sc.add(rim);
 
-    /* --- ёлка-босс (части в группах, чтобы анимировать) --- */
+    /* --- ёлка-босс: модель из boss_model.js (ярусы, шапка, глаз, пасть, руки) --- */
     const boss = new THREE.Group(); boss.userData.dyn = true; sc.add(boss);
-    const bark = new THREE.MeshLambertMaterial({ color: 0x5b3a1e });
-    const green = new THREE.MeshLambertMaterial({ color: 0x1f6b3a, emissive: 0x0a2a12, emissiveIntensity: 0.6 });
-    const lamps = [new THREE.MeshBasicMaterial({ color: 0xff3b3b }), new THREE.MeshBasicMaterial({ color: 0xffd166 }), new THREE.MeshBasicMaterial({ color: 0x60a5fa })];
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.1, 10, 8), bark); trunk.position.y = 5; boss.add(trunk);
-    const tiers = [];
-    for (let i = 0; i < 6; i++) {
-      const grp = new THREE.Group(); grp.position.y = 9 + i * 5.2; grp.userData.baseY = grp.position.y; boss.add(grp);
-      const r = 12 - i * 1.7, h = 10 - i * 0.9;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), green); cone.position.y = h / 2; grp.add(cone);
-      for (let k = 0; k < 6; k++) {
-        const a = k / 6 * Math.PI * 2 + i * 0.5;
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), lamps[(k + i) % 3]);
-        b.position.set(Math.cos(a) * r * 0.72, h * 0.42, Math.sin(a) * r * 0.72); grp.add(b);
-      }
-      tiers.push(grp);
-    }
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.6), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
-    star.position.y = 42; boss.add(star);
+    const bm = g.VRBossModel.build(THREE, boss, { lowFx });
     if (!lowFx) { const lt = new THREE.PointLight(0xffd27a, 2.5, 40); lt.position.set(0, 20, 0); boss.add(lt); }
-    const label = makeLabel(THREE, "🎄 БОСС-ЁЛКА", "#ff4d4d"); label.position.set(0, 46, 0); label.scale.set(14, 3.5, 1); boss.add(label);
+    const label = makeLabel(THREE, "🎄 БОСС-ЁЛКА", "#ff4d4d"); label.position.set(0, 57, 0); label.scale.set(14, 3.5, 1); boss.add(label);
     col.push({ t: "cyl", x: 0, z: 0, y0: 0, y1: 60, r: 2.2, cl: false });
 
     /* --- дома --- */
@@ -96,7 +79,7 @@
       const vn = v.x * nx + v.z * nz; if (vn > 0) { v.x -= nx * vn; v.z -= nz * vn; }
       return true;
     };
-    return { spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), bound, boss, tiers, star, green };
+    return { spawn: new THREE.Vector3(SPAWN.x, SPAWN.y, SPAWN.z), bound, boss, tiers: bm.tiers, star: bm.star, green: bm.green, model: bm };
   }
 
   function makeLabel(THREE, text, color) {
@@ -135,6 +118,17 @@
     const anim = { amp: 0, dirA: 0, wig: 0 };
     if (!pl.imp) pl.imp = { x: 0, z: 0 };
     const B = ctx.bossObj || {};             // меши босса из build()
+    // призрак: клон модели перед камерой — галлюцинация полностью закрывает обзор и выглядит как босс
+    const ghostRoot = new THREE.Group(); ghostRoot.visible = false; ghostRoot.userData.dyn = true; sc.add(ghostRoot);
+    const ghost = (!lowFx.on && B.model) ? B.model.root.clone(true) : null;
+    if (ghost) {
+      ghostRoot.add(ghost);
+      ghost.traverse(o => { o.renderOrder = 1000; });   // призрак рисуется поверх всего
+    }
+    const GS = 0.18, GD = 2.6, camDir = new THREE.Vector3();
+    // занавес за призраком: полностью закрывает обзор, рисуется поверх мира (не тень, а цвет тела босса)
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(10, 7), new THREE.MeshBasicMaterial({ color: 0x14502b, depthTest: false, depthWrite: false }));
+    curtain.renderOrder = 999; curtain.visible = false; curtain.frustumCulled = false; sc.add(curtain);
     const enemyM = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
     const activeM = new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
 
@@ -145,15 +139,6 @@
     const snowG = new THREE.BufferGeometry(); snowG.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
     const snow = new THREE.Points(snowG, new THREE.PointsMaterial({ color: 0xffffff, size: lowFx.on ? 0.22 : 0.16, transparent: true, opacity: 0.9, depthWrite: false }));
     sc.add(snow);
-
-    /* --- галлюцинации: лёгкий 2D-слой поверх 3D --- */
-    const cv = document.createElement("canvas");
-    const cvScale = (ctx.touch || lowFx.on) ? 0.4 : 0.6;
-    cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:10001;display:none;";
-    box.appendChild(cv);
-    const cx = cv.getContext("2d");
-    function sizeCanvas() { cv.width = Math.max(64, Math.floor(window.innerWidth * cvScale)); cv.height = Math.max(64, Math.floor(window.innerHeight * cvScale)); }
-    sizeCanvas();
 
     /* --- панели --- */
     const hpEl = document.createElement("div");
@@ -326,6 +311,7 @@
       if (dead) { // смерть: ёлка падает набок
         B.boss.rotation.z += (-Math.PI / 2 - B.boss.rotation.z) * 0.02;
       }
+      if (B.model) B.model.update(now, { amp: env, kind, osc, dirA: anim.dirA, strike: !!strike, dead, px: pl.pos.x, pz: pl.pos.z });
     }
     function bumpStep(now) {
       if (dead) return;
@@ -335,20 +321,35 @@
       lastBump = now;
       pushPlayer(b.x, b.z, b.strength, 4);
     }
-    function drawHallu(level, el) {
-      if (level <= 0 || lowFx.on) { if (cv.style.display !== "none") { cv.style.display = "none"; cx.clearRect(0, 0, cv.width, cv.height); } return; }
-      cv.style.display = "block";
-      const w = cv.width, h = cv.height;
-      cx.clearRect(0, 0, w, h);
-      cv.style.transform = `translate(${(Math.sin(el * 3) * level * 6).toFixed(1)}px, ${(Math.cos(el * 2.3) * level * 4).toFixed(1)}px) scale(${(1 + 0.02 * level).toFixed(3)})`;
-      cx.fillStyle = `rgba(190,255,215,${(0.12 * level).toFixed(3)})`;
-      for (let i = 0; i < 7; i++) {
-        const x = (i * 0.137 + 0.5 + Math.sin(el * 0.8 + i) * 0.08) * w % w;
-        const y = h * (0.55 + 0.15 * Math.sin(el * 0.5 + i * 1.7));
-        const s = h * (0.18 + 0.04 * Math.sin(el * 1.1 + i));
-        cx.beginPath(); cx.moveTo(x, y - s); cx.lineTo(x - s * 0.5, y); cx.lineTo(x + s * 0.5, y); cx.closePath(); cx.fill();
-        cx.fillRect(x - s * 0.06, y, s * 0.12, s * 0.25);
+    // копирует позы частей модели в призрак (клон сохраняет порядок детей)
+    function syncGhost(src, dst) {
+      for (let i = 0; i < src.children.length && i < dst.children.length; i++) {
+        const sc2 = src.children[i], dc = dst.children[i];
+        dc.position.copy(sc2.position); dc.quaternion.copy(sc2.quaternion); dc.scale.copy(sc2.scale); dc.visible = sc2.visible;
+        if (sc2.children.length) syncGhost(sc2, dc);
       }
+    }
+    function drawHallu(level, el) {
+      const show = !!ghost && level > 0 && !lowFx.on && (level > 0.35 || Math.sin(el * 37) > -0.3); // мерцание у края
+      ghostRoot.visible = show; curtain.visible = show;
+      // во время призрака прячем прозрачные контуры зоны и снег: они рисуются поверх занавеса
+      if (curMesh) curMesh.visible = !show;
+      snow.visible = !show && !lowFx.on;
+      if (!show) return;
+      syncGhost(B.model.root, ghost);
+      const cam = ctx.cam;
+      cam.getWorldDirection(camDir);
+      // призрак стоит перед камерой, лицом к ней; центр лица (высота 20 в модели) — в центре экрана
+      ghostRoot.position.copy(cam.position).addScaledVector(camDir, GD);
+      ghostRoot.position.y -= 20 * GS;
+      // поворот только по горизонтали: лицо к камере, призрак стоит прямо (иначе он ложится набок)
+      ghostRoot.lookAt(cam.position.x, ghostRoot.position.y, cam.position.z);
+      ghostRoot.scale.setScalar(GS * (1 + 0.05 * level * Math.sin(el * 9)));
+      ghostRoot.rotateZ(0.03 * level * Math.sin(el * 5));
+      // занавес за призраком: тело босса, мерцающий тёмно-зелёный
+      curtain.position.copy(cam.position).addScaledVector(camDir, GD + 1.0);
+      curtain.lookAt(cam.position);
+      curtain.material.color.setHSL(0.36, 0.55, 0.14 + 0.03 * Math.sin(el * 4));
     }
     function snowStep(dt) {
       const p = snowPos, cxp = pl.pos.x, czp = pl.pos.z;
@@ -369,10 +370,13 @@
       get dead() { return dead; },
       get zone() { return cur; },          // для проверок: текущая красная зона
       get hallu() { return hallUntil; },
+      _ghostObj() { return ghostRoot; },
+      _forceHallu(ms) { hallUntil = Date.now() + ms; },   // для проверок: включить галлюцинацию без зоны
+      get ghostInfo() { const wp = new THREE.Vector3(); ghostRoot.getWorldPosition(wp); const cp = ctx.cam.position; return { has: !!ghost, lowFx: lowFx.on, visible: ghostRoot.visible, worldPos: wp.toArray().map(v => +v.toFixed(2)), camPos: cp.toArray().map(v => +v.toFixed(2)), dist: +wp.distanceTo(cp).toFixed(2), scale: +ghostRoot.scale.x.toFixed(3), kids: ghostRoot.children.length }; },
       update(dt, el, fps) {
         if (stopped) return;
         const now = ctx.now();
-        if (fps && fps < 30 && !lowFx.on) { fpsLow += dt; if (fpsLow > 4) { lowFx.on = true; fpsLow = 0; cv.style.display = "none"; snow.visible = false; } }
+        if (fps && fps < 30 && !lowFx.on) { fpsLow += dt; if (fpsLow > 4) { lowFx.on = true; fpsLow = 0; ghostRoot.visible = false; curtain.visible = false; snow.visible = false; } }
         else if (fps >= 30) fpsLow = 0;   // считаем подряд идущие секунды низкого FPS, а не сумму за бой
         if (!dead) zoneStep(now);
         bumpStep(now);
@@ -455,7 +459,8 @@
         if (resultEl && resultEl.parentNode) resultEl.parentNode.removeChild(resultEl);
         disposeZone();
         sc.remove(snow); snowG.dispose();
-        [cv, hpEl, topEl, pwEl, warnEl].forEach(el => { if (el.parentNode) el.parentNode.removeChild(el); });
+        [hpEl, topEl, pwEl, warnEl].forEach(el => { if (el.parentNode) el.parentNode.removeChild(el); });
+        sc.remove(ghostRoot); sc.remove(curtain);
         
         pl.imp.x = 0; pl.imp.z = 0;
       }
